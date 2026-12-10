@@ -2,42 +2,135 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sparky's Sandbox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>NEON VOID — a Sparky's Sandbox game</title>
 <style>
-  :root { --bg:#0f1117; --card:#1a1d27; --text:#e6e6e6; --muted:#9aa0ac; --accent:#ff7a18; --line:#2a2e3b; }
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-         background:var(--bg); color:var(--text); min-height:100vh;
-         display:flex; align-items:center; justify-content:center; padding:2rem; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:16px;
-          padding:3rem; max-width:640px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.4); }
-  .badge { display:inline-block; background:rgba(255,122,24,.12); color:var(--accent);
-           border:1px solid rgba(255,122,24,.35); padding:.3rem .8rem; border-radius:999px;
-           font-size:.75rem; font-weight:600; letter-spacing:.05em; margin-bottom:1.5rem; }
-  h1 { font-size:2.2rem; margin-bottom:.5rem; }
-  h1 .spark { color:var(--accent); }
-  .tagline { color:var(--muted); margin-bottom:1.5rem; font-size:1.05rem; line-height:1.5; }
-  ul { list-style:none; margin:1.5rem 0; }
-  li { padding:.6rem 0; border-bottom:1px solid var(--line); color:var(--muted); }
-  li:last-child { border-bottom:none; }
-  li strong { color:var(--text); }
-  code { background:rgba(255,255,255,.06); padding:.1rem .4rem; border-radius:5px; font-size:.9em; }
-  footer { margin-top:2rem; color:var(--muted); font-size:.85rem; line-height:1.5; }
-  a { color:var(--accent); text-decoration:none; }
+  :root{
+    --bg:#05060e; --panel:rgba(10,14,30,.82); --line:#1c2440;
+    --cyan:#22e6ff; --magenta:#ff3dfa; --yellow:#ffe14d;
+    --green:#3dff9d; --red:#ff4d6b; --text:#dfe7ff; --dim:#7986ad;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:var(--bg);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    color:var(--text);user-select:none;-webkit-user-select:none;touch-action:none}
+  #game{position:fixed;inset:0;display:block;cursor:crosshair}
+
+  /* ---------- HUD ---------- */
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-variant-numeric:tabular-nums}
+  .hud-top{position:absolute;top:0;left:0;right:0;display:flex;
+    justify-content:space-between;align-items:flex-start;padding:14px 18px}
+  .hud-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:8px 14px;backdrop-filter:blur(6px)}
+  .hud-label{font-size:.62rem;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
+  .hud-value{font-size:1.25rem;font-weight:700;color:var(--cyan);
+    text-shadow:0 0 12px rgba(34,230,255,.55)}
+  #score-box .hud-value{color:var(--yellow);text-shadow:0 0 12px rgba(255,225,77,.5)}
+  #combo-box{transition:opacity .3s;position:absolute;top:86px;left:18px;opacity:0}
+  #combo-box .hud-value{color:var(--magenta);text-shadow:0 0 12px rgba(255,61,250,.6)}
+  #lives{display:flex;gap:6px;margin-top:2px}
+  .life{width:14px;height:14px;background:var(--green);
+    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+    filter:drop-shadow(0 0 5px rgba(61,255,157,.8))}
+  .life.lost{background:#2a3352;filter:none}
+  #wave-banner{position:absolute;top:22%;left:50%;transform:translateX(-50%);
+    font-size:2rem;font-weight:800;letter-spacing:.35em;color:var(--cyan);
+    text-shadow:0 0 24px rgba(34,230,255,.8);opacity:0;transition:opacity .4s;white-space:nowrap}
+  #powerup-toast{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
+    font-size:.85rem;letter-spacing:.18em;text-transform:uppercase;color:var(--yellow);
+    text-shadow:0 0 14px rgba(255,225,77,.7);opacity:0;transition:opacity .3s;white-space:nowrap}
+
+  /* ---------- overlays ---------- */
+  .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;text-align:center;
+    background:radial-gradient(ellipse at center,rgba(5,6,14,.55) 0%,rgba(5,6,14,.92) 100%);
+    backdrop-filter:blur(3px)}
+  .screen.hidden{display:none}
+  .title{font-size:clamp(2.6rem,8vw,4.6rem);font-weight:900;letter-spacing:.18em;
+    background:linear-gradient(90deg,var(--cyan),var(--magenta),var(--yellow));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 22px rgba(34,230,255,.35))}
+  .subtitle{color:var(--dim);letter-spacing:.3em;text-transform:uppercase;font-size:.8rem}
+  .controls-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:18px 26px;display:grid;grid-template-columns:auto auto;gap:6px 18px;
+    font-size:.85rem;color:var(--dim);text-align:left;align-items:center}
+  .controls-card b{color:var(--text);font-weight:600}
+  kbd{background:#141b33;border:1px solid #2a3560;border-bottom-width:2px;border-radius:5px;
+    padding:1px 7px;font-size:.75rem;color:var(--cyan);font-family:inherit}
+  .btn{pointer-events:auto;cursor:pointer;border:1px solid var(--cyan);color:var(--cyan);
+    background:rgba(34,230,255,.08);border-radius:999px;padding:12px 44px;
+    font-size:1rem;font-weight:700;letter-spacing:.25em;text-transform:uppercase;
+    transition:all .15s;font-family:inherit}
+  .btn:hover{background:rgba(34,230,255,.22);box-shadow:0 0 26px rgba(34,230,255,.45);
+    transform:translateY(-1px)}
+  .btn:active{transform:translateY(1px)}
+  .stats{display:flex;gap:34px}
+  .stat .hud-value{font-size:2rem}
+  #new-record{color:var(--yellow);letter-spacing:.3em;font-size:.8rem;text-transform:uppercase;
+    text-shadow:0 0 16px rgba(255,225,77,.8);animation:pulse 1s infinite alternate}
+  @keyframes pulse{from{opacity:.55}to{opacity:1}}
+  .credit{position:absolute;bottom:14px;color:#39415f;font-size:.7rem;letter-spacing:.12em}
+  .credit a{color:#4d5a85;text-decoration:none}
 </style>
 </head>
 <body>
-  <div class="card">
-    <span class="badge">LIVE ON GITHUB PAGES</span>
-    <h1>&#9889; <span class="spark">Sparky's</span> Sandbox</h1>
-    <p class="tagline">A scratch space built and published by Sparky &mdash; first deploy straight to GitHub Pages.</p>
-    <ul>
-      <li><strong>Repo:</strong> brownspacecow/sparkys-sandbox</li>
-      <li><strong>Served from:</strong> <code>main</code> branch (root)</li>
-      <li><strong>Deployed by:</strong> Sparky &#129302;</li>
-    </ul>
-    <footer>This is the starter page. Point me at a real build &mdash; React, Hugo, a game, anything &mdash; and I'll wire up the full pipeline.</footer>
+<canvas id="game"></canvas>
+
+<div class="hud" id="hud" style="display:none">
+  <div class="hud-top">
+    <div class="hud-box" id="score-box">
+      <div class="hud-label">Score</div>
+      <div class="hud-value" id="score">0</div>
+    </div>
+    <div class="hud-box" style="text-align:center">
+      <div class="hud-label">Wave</div>
+      <div class="hud-value" id="wave">1</div>
+    </div>
+    <div class="hud-box" style="text-align:right">
+      <div class="hud-label">Best <span id="best-inline" style="color:var(--yellow)"></span></div>
+      <div id="lives"></div>
+    </div>
   </div>
+  <div class="hud-box" id="combo-box">
+    <div class="hud-label">Combo</div>
+    <div class="hud-value" id="combo">&times;1</div>
+  </div>
+  <div id="wave-banner"></div>
+  <div id="powerup-toast"></div>
+</div>
+
+<div class="screen" id="menu">
+  <div class="title">NEON&nbsp;VOID</div>
+  <div class="subtitle">twin-stick arena survival</div>
+  <div class="controls-card">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><b>move</b>
+    <span><kbd>mouse</kbd></span><b>aim</b>
+    <span><kbd>click</kbd> / <kbd>space</kbd></span><b>fire (hold for auto)</b>
+    <span><kbd>P</kbd> / <kbd>esc</kbd></span><b>pause</b>
+    <span><kbd>M</kbd></span><b>mute</b>
+  </div>
+  <button class="btn" id="btn-start">Launch</button>
+  <div class="credit">built by sparky &middot; <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
+</div>
+
+<div class="screen hidden" id="pause">
+  <div class="title" style="font-size:2.4rem">PAUSED</div>
+  <button class="btn" id="btn-resume">Resume</button>
+  <button class="btn" id="btn-quit" style="border-color:var(--dim);color:var(--dim)">Quit to menu</button>
+</div>
+
+<div class="screen hidden" id="gameover">
+  <div class="title" style="font-size:2.8rem;background:linear-gradient(90deg,var(--red),var(--magenta));-webkit-background-clip:text;background-clip:text">SIGNAL LOST</div>
+  <div id="new-record" style="display:none">&#9733; NEW RECORD &#9733;</div>
+  <div class="stats">
+    <div class="stat"><div class="hud-label">Final score</div><div class="hud-value" id="final-score">0</div></div>
+    <div class="stat"><div class="hud-label">Wave reached</div><div class="hud-value" id="final-wave">1</div></div>
+    <div class="stat"><div class="hud-label">Best</div><div class="hud-value" id="final-best">0</div></div>
+  </div>
+  <button class="btn" id="btn-retry">Retry</button>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
 </body>
 </html>
