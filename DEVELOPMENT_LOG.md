@@ -749,3 +749,93 @@ win; the automap also completes the v0.5 milestone's navigation sub-goal.
 biome drones — atmosphere is half of D2's dread), then B-007b (sockets +
 runes, salvage, gold stacks — the loot loop's last mile), then B-011
 balance telemetry.
+
+---
+
+## Cycle 11 — 2026-12-10 — B-010 audio suite v2: combat bed + voices + ambient events
+
+**Changed:**
+- **B-010 implemented** — three additive layers in `js/audio.js` plus small
+  hooks in main/world/monsters/summons. No new files; zero assets.
+  - **Combat-intensity bed** — a persistent tension layer that rides under
+    the biome drone: a sub-bass cluster (55 / 55.7 Hz saw beating + 82.4 Hz
+    rough fifth) through a lowpass, with an LFO "heartbeat" on the filter.
+    `setCombatIntensity(0..1)` swells gain (→0.085), opens the filter
+    (240→1190 Hz), quickens the heartbeat (1.05→3.75 Hz) and deepens it
+    (35→205) as danger rises; near-silent when the depths are quiet. All
+    ramps are `setTargetAtTime` + a 0.004 change-threshold so a still scene
+    costs ~zero param churn. Started in `init()`, torn down in
+    `stopAmbient()` (death / victory / quit).
+  - **Intensity driver** — `computeCombatIntensity()` in main.js: awake,
+    non-dead monsters within a 14-tile earshot (bosses weighted ×2.5) ÷ 5,
+    capped at 1, with a floor of `GAME.combatHeat` — recent bloodshed. Heat
+    is set to 1 when the player is hit (world.js `hurtPlayer`) and ≥0.85
+    when a monster is hit (monsters.js `damageMonster`), and decays 0.3/s in
+    the frame loop. Called every playing-frame; exported read-only as
+    `AudioEngine.intensity` (B-011 telemetry can ride it).
+  - **Monster voice variety** — per-type hurt / die / wake voices for husk
+    (wet groan / crumple), rattler (chitter / skittering bones), imp (cackle
+    / burst + falling whistle), brute (bellow / heavy collapse), plus a
+    dedicated skeleton-shatter for minion deaths. `monsterHurt(type)` /
+    `monsterDie(type)` take an optional type and fall through to the old
+    generic voices for unknown types (bosses), so existing call sites are
+    safe. New `monsterWake(type)` aggro call — fires only for the monster
+    that *sees* the player (pack-woken monsters stay silent), gated to
+    <11 tiles and a 55% coin using `Math.random` (cosmetic, not the seeded
+    RNG) so a waking room doesn't become a growl storm.
+  - **Per-biome ambient events** — a quiet one-shot scheduler (8–20 s timer,
+    gated on the drone being live) flavored by the B-006 zone: Catacombs get
+    water drips / bone creaks, Ashen Halls wind + falling ash-grit, Ember
+    Keep coal pops + a heat inhale, King's Court a beating distant choir +
+    gilded glints. Sits under the bells, above silence.
+- Judgment calls (recorded):
+  - **Bosses keep the generic hurt/die voice** — they already own `bossRoar`
+    / `bossDie`; giving them a type voice would double up. The fallback path
+    makes this automatic.
+  - **Wake growl is seer-only + coin-gated** — a 6-monster pack waking at
+    once would otherwise stack 6 growls into one frame.
+  - **Combat bed is intensity-driven, not event-driven** — a smooth swell
+    reads as dread building; per-hit stings would fight the hit SFX.
+
+**Why:** Backlog #1 by ROI (promoted after cycle 10). The ambient bed became
+biome-aware in B-006, but the depths were still *static* — nothing reacted
+to a waking pack or a near-death. Atmosphere is half of D2's dread (Pillar 1
+feel, Pillar 3 readable danger): the player should *hear* danger close before
+they see it, and the horde should sound like distinct creatures.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (13 files).
+- Run start: `intensity 0`, `heat 0`, no errors; `AudioEngine.intensity` and
+  `setCombatIntensity` exported and callable.
+- **Intensity responds to threat**: damaging a monster flips it idle→chase
+  and sets heat 0.85; `intensity` climbs (0.66 observed, decaying with heat)
+  and tracks `computeCombatIntensity()` exactly. Waking 3 nearby monsters →
+  `intensity 0.6` (3/5); waking 1 → `0.2` (1/5). Clamps verified at both
+  ends (`setCombatIntensity(5)`→1, `(-2)`→0).
+- **Heat + player hurt**: `hurtPlayer(3)` drops hp and sets `combatHeat 1`.
+  In a 25 s free-play soak the player was killed by a pack; `intensity`
+  correctly fell to 0 on death (`P.alive` false) while heat held from the
+  last blow — the bed dies with the run, as designed.
+- **Voice sweep**: every hurt/die/wake entry point exercised for all 4 types
+  + `skeleton` + `boss` + `undefined`/`null` fallbacks — no exceptions.
+  Kill path confirmed (rattler death → corpse +1, kills +1); skeleton
+  summon→shatter uses the bone-shatter voice.
+- **Lifecycle**: death → "Rise Again" → fresh run resets heat/intensity/hp;
+  the combat layer rebuilds and re-responds to a new aggro (no orphaned
+  oscillators, no errors across the whole death→respawn cycle).
+- **Ambient scheduler**: ran through multiple soaks without error; gated on
+  the drone so it stays silent on the menu / after `stopAmbient`.
+- Screenshot-reviewed: isometric room, HUD orbs (55/30), skill bar, corner
+  minimap all render clean; no glitches or overlays.
+- **Honest limitation:** headless testing verifies the audio *graph* builds
+  and every parameter/value path is correct and exception-free — it cannot
+  judge the actual **mix or audibility**. Whether the bed sits at the right
+  level under the drone, and whether the voices read distinctly, needs human
+  ears on the live site. Logged as a low KNOWN_ISSUE.
+- Test server killed after the run; working tree limited to the 5 changed
+  files (audio/main/world/monsters/summons).
+
+**Next priorities:** B-007b (sockets + runes, salvage, gold stacks — the
+loot loop's last mile), then B-011 (balance telemetry — `AudioEngine.intensity`
+is now available as a live danger signal to log against deaths), then B-016
+(minion aggro/targeting — the summoner-completer).

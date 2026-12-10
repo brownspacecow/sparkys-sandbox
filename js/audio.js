@@ -62,6 +62,64 @@ const AudioEngine = (() => {
     src.start(t); src.stop(t + dur + 0.1);
   }
 
+  // B-010: voice variety — the horde sounds like distinct creatures.
+  // `type` is optional; unknown/absent types (bosses, skeletons) fall
+  // through to the generic voices so old call sites keep working.
+  const VOICE_HURT = {
+    husk: () => { // wet, low groan
+      tone({ type: "sawtooth", f0: 128, f1: 68, dur: 0.16, vol: 0.12 });
+      noise({ dur: 0.1, vol: 0.07, f0: 500, f1: 140 });
+    },
+    rattler: () => { // skeletal chitter
+      for (let i = 0; i < 3; i++)
+        setTimeout(() => noise({ dur: 0.03, vol: 0.09, f0: 2600, f1: 1400, type: "bandpass", q: 3 }), i * 42);
+    },
+    imp: () => { // high cackle
+      tone({ type: "square", f0: 660, f1: 980, dur: 0.09, vol: 0.07 });
+      setTimeout(() => tone({ type: "square", f0: 780, f1: 1120, dur: 0.08, vol: 0.06 }), 70);
+    },
+    brute: () => { // deep bellow
+      tone({ type: "sawtooth", f0: 88, f1: 48, dur: 0.24, vol: 0.16 });
+      noise({ dur: 0.16, vol: 0.08, f0: 350, f1: 90 });
+    },
+  };
+  const VOICE_DIE = {
+    husk: () => { // crumple
+      noise({ dur: 0.26, vol: 0.2, f0: 600, f1: 80 });
+      tone({ type: "sawtooth", f0: 96, f1: 36, dur: 0.3, vol: 0.15 });
+    },
+    rattler: () => { // bones skitter away
+      for (let i = 0; i < 5; i++)
+        setTimeout(() => noise({ dur: 0.025, vol: 0.08, f0: 2200 + Math.random() * 1600, f1: 900, type: "bandpass", q: 3.5 }), i * 55);
+      tone({ type: "sine", f0: 120, f1: 60, dur: 0.14, vol: 0.08 });
+    },
+    imp: () => { // burst + falling whistle
+      noise({ dur: 0.16, vol: 0.18, f0: 1800, f1: 300 });
+      tone({ type: "triangle", f0: 900, f1: 180, dur: 0.22, vol: 0.09 });
+    },
+    brute: () => { // heavy collapse
+      noise({ dur: 0.5, vol: 0.3, f0: 700, f1: 50 });
+      tone({ type: "sawtooth", f0: 70, f1: 26, dur: 0.55, vol: 0.22 });
+    },
+    skeleton: () => { // dry bone shatter (minion deaths)
+      for (let i = 0; i < 4; i++)
+        setTimeout(() => noise({ dur: 0.03, vol: 0.1, f0: 1600 + Math.random() * 1800, f1: 600, type: "bandpass", q: 2.6 }), i * 48);
+      tone({ type: "sine", f0: 140, f1: 55, dur: 0.16, vol: 0.09 });
+    },
+  };
+  const VOICE_WAKE = {
+    husk: () => tone({ type: "sawtooth", f0: 90, f1: 62, dur: 0.3, vol: 0.1 }),
+    rattler: () => {
+      noise({ dur: 0.05, vol: 0.08, f0: 2400, f1: 1200, type: "bandpass", q: 3 });
+      setTimeout(() => noise({ dur: 0.05, vol: 0.07, f0: 2000, f1: 1000, type: "bandpass", q: 3 }), 90);
+    },
+    imp: () => tone({ type: "square", f0: 520, f1: 860, dur: 0.14, vol: 0.07 }),
+    brute: () => {
+      tone({ type: "sawtooth", f0: 72, f1: 44, dur: 0.5, vol: 0.14 });
+      noise({ dur: 0.35, vol: 0.07, f0: 300, f1: 70 });
+    },
+  };
+
   const SFX = {
     swing() { noise({ dur: 0.13, vol: 0.16, f0: 800, f1: 2800, type: "bandpass", q: 0.6 }); },
     hit() {
@@ -72,10 +130,23 @@ const AudioEngine = (() => {
       SFX.hit();
       tone({ type: "triangle", f0: 1300, f1: 900, dur: 0.12, vol: 0.14 });
     },
-    monsterHurt() { tone({ type: "sawtooth", f0: 150, f1: 95, dur: 0.12, vol: 0.13 }); },
-    monsterDie() {
-      noise({ dur: 0.3, vol: 0.24, f0: 900, f1: 90 });
-      tone({ type: "sawtooth", f0: 115, f1: 42, dur: 0.35, vol: 0.18 });
+    monsterHurt(type) { // B-010: per-type voices, generic fallback
+      const v = VOICE_HURT[type];
+      if (v) v();
+      else tone({ type: "sawtooth", f0: 150, f1: 95, dur: 0.12, vol: 0.13 });
+    },
+    monsterDie(type) { // B-010: per-type deaths, generic fallback
+      const v = VOICE_DIE[type];
+      if (v) v();
+      else {
+        noise({ dur: 0.3, vol: 0.24, f0: 900, f1: 90 });
+        tone({ type: "sawtooth", f0: 115, f1: 42, dur: 0.35, vol: 0.18 });
+      }
+    },
+    monsterWake(type) { // B-010: short aggro call (caller distance-gates it)
+      const v = VOICE_WAKE[type];
+      if (v) v();
+      else tone({ type: "sawtooth", f0: 110, f1: 70, dur: 0.25, vol: 0.09 });
     },
     arrowShot() { noise({ dur: 0.1, vol: 0.1, f0: 2200, f1: 600, type: "bandpass", q: 2 }); },
     bolt() {
@@ -228,6 +299,8 @@ const AudioEngine = (() => {
   }
   function stopAmbient() {
     clearTimeout(bellTimer); bellTimer = null;
+    clearTimeout(ambientEvtTimer); ambientEvtTimer = null; // B-010
+    stopCombatLayer(); // B-010: the tension bed dies with the run
     if (drone && ctx) {
       try {
         drone.g.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + 1);
@@ -250,6 +323,100 @@ const AudioEngine = (() => {
     }, 9000 + Math.random() * 15000);
   }
 
+  // --- B-010: combat intensity bed ---
+  // A tense sub-bass cluster (beating detune + rough fifth) under an
+  // opening lowpass, with an LFO "heartbeat" that quickens and deepens as
+  // danger rises. Rides beneath the biome drone; near-silent when the
+  // depths are quiet. Driven every frame by the game loop via setCombatIntensity.
+  let combat = null; // {g, filter, lfo, lfoGain, nodes[]}
+  let combatTarget = 0;
+  let combatSent = -1; // throttle: skip redundant param ramps
+  function startCombatLayer() {
+    if (!ctx || combat) return;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.connect(master);
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass"; f.frequency.value = 240; f.Q.value = 1.1;
+    f.connect(g);
+    const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = 55;
+    const o2 = ctx.createOscillator(); o2.type = "sawtooth"; o2.frequency.value = 55.7; // beating detune
+    const o3 = ctx.createOscillator(); o3.type = "triangle"; o3.frequency.value = 82.4; // rough fifth = unease
+    [o1, o2, o3].forEach((o) => { o.connect(f); o.start(); });
+    const lfo = ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.value = 1.05;
+    const lg = ctx.createGain(); lg.gain.value = 35;
+    lfo.connect(lg); lg.connect(f.frequency); lfo.start();
+    combat = { g, filter: f, lfo, lfoGain: lg, nodes: [o1, o2, o3, lfo] };
+  }
+  function setCombatIntensity(x) {
+    combatTarget = clamp(x || 0, 0, 1);
+    if (Math.abs(combatTarget - combatSent) < 0.004) return; // throttle param churn
+    combatSent = combatTarget;
+    if (!ctx || !combat) return;
+    const t = ctx.currentTime, v = combatTarget;
+    combat.g.gain.setTargetAtTime(0.0001 + v * 0.085, t, 0.45);      // swell in, ease out
+    combat.filter.frequency.setTargetAtTime(240 + v * 950, t, 0.5);  // openness = alertness
+    combat.lfo.frequency.setTargetAtTime(1.05 + v * 2.7, t, 0.5);    // heartbeat quickens
+    combat.lfoGain.gain.setTargetAtTime(35 + v * 170, t, 0.5);       // pulse deepens
+  }
+  function stopCombatLayer() {
+    if (combat && ctx) {
+      try {
+        combat.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+        const nodes = combat.nodes;
+        setTimeout(() => nodes.forEach((n) => { try { n.stop(); } catch (e) {} }), 1600);
+      } catch (e) {}
+    }
+    combat = null;
+    combatSent = -1;
+    combatTarget = 0;
+  }
+
+  // --- B-010: per-biome ambient events — the depths mutter to themselves ---
+  // Quiet one-shots on a random timer, flavored by the zone (B-006 bands).
+  let ambientEvtTimer = null;
+  function scheduleAmbientEvent() {
+    clearTimeout(ambientEvtTimer);
+    ambientEvtTimer = setTimeout(() => {
+      if (ctx && !muted && drone) ambientEvent(ambientZone);
+      scheduleAmbientEvent();
+    }, 8000 + Math.random() * 12000);
+  }
+  function ambientEvent(z) {
+    if (z === 0) { // Catacombs: drips into dark water; bone creaks
+      if (Math.random() < 0.7) {
+        const drip = () => tone({ type: "sine", f0: 1150 + Math.random() * 500, f1: 420, dur: 0.09, vol: 0.045, attack: 0.004 });
+        drip();
+        if (Math.random() < 0.5) setTimeout(drip, 180 + Math.random() * 240);
+      } else {
+        noise({ dur: 0.7, vol: 0.05, f0: 300, f1: 120, type: "bandpass", q: 4, attack: 0.25 });
+      }
+    } else if (z === 1) { // Ashen Halls: wind through broken halls; falling ash-grit
+      if (Math.random() < 0.65) {
+        noise({ dur: 2.4, vol: 0.06, f0: 420, f1: 130, attack: 0.9 });
+      } else {
+        for (let i = 0; i < 3; i++)
+          setTimeout(() => noise({ dur: 0.03, vol: 0.035, f0: 3200, f1: 1500, type: "bandpass", q: 2 }), i * (60 + Math.random() * 90));
+      }
+    } else if (z === 2) { // Ember Keep: coals pop; heat breathes
+      if (Math.random() < 0.6) {
+        const n = 2 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++)
+          setTimeout(() => noise({ dur: 0.045, vol: 0.06, f0: 1500 + Math.random() * 1400, f1: 500, type: "bandpass", q: 2.2 }), i * (70 + Math.random() * 160));
+      } else {
+        noise({ dur: 1.6, vol: 0.05, f0: 250, f1: 620, type: "bandpass", q: 1.4, attack: 0.7 });
+      }
+    } else { // King's Court: a distant choir beats in place; gilded glints
+      if (Math.random() < 0.55) {
+        tone({ type: "sine", f0: 110, dur: 2.8, vol: 0.035, attack: 1.1 });
+        tone({ type: "sine", f0: 111.3, dur: 2.8, vol: 0.03, attack: 1.2 }); // beating = many voices
+        tone({ type: "sine", f0: 164.8, dur: 2.4, vol: 0.022, attack: 1.0 });
+      } else {
+        tone({ type: "triangle", f0: 1568 + Math.random() * 600, dur: 0.5, vol: 0.02, attack: 0.01 });
+      }
+    }
+  }
+
   function toggleMute() {
     muted = !muted;
     if (master) master.gain.value = muted ? 0 : 0.5;
@@ -257,10 +424,19 @@ const AudioEngine = (() => {
   }
 
   return {
-    init() { if (ensure()) { resume(); startAmbient(); } },
+    init() {
+      if (ensure()) {
+        resume();
+        startAmbient();
+        startCombatLayer(); // B-010: tension bed lives alongside the drone
+        scheduleAmbientEvent(); // B-010: biome ambient events
+      }
+    },
     resume,
     sfx: SFX,
     setZone,
+    setCombatIntensity, // B-010: 0..1 danger level, driven by the game loop
+    get intensity() { return combatTarget; }, // B-010: read-only (B-011 telemetry can ride this)
     stopAmbient,
     toggleMute,
     get muted() { return muted; },

@@ -242,6 +242,10 @@ function updateMonsters(dt, dun, P) {
         m.state = "chase";
         m.alertT = 0.85;
         if (m.champion) AudioEngine.sfx.champion();
+        // B-010: the horde stirs — only the seer calls out (pack-woken
+        // monsters stay silent), distance- and coin-gated so a waking room
+        // doesn't become a growl storm. Math.random, not the seeded RNG.
+        else if (d < 11 && Math.random() < 0.55) AudioEngine.sfx.monsterWake(m.type);
         // pack alert: monsters near an awakened one wake too
         for (const o of monsters) {
           if (o === m || o.dead || o.state !== "idle") continue;
@@ -375,15 +379,16 @@ function damageMonster(m, dmg, opts) {
   if (opts.fire) { m.burnT = Math.max(m.burnT, 2); m.burnDps = Math.max(m.burnDps, opts.burnDps || 2); }
   bloodBurst(m.x, m.y, opts.crit ? 14 : 8);
   if (opts.crit) AudioEngine.sfx.crit(); else AudioEngine.sfx.hit();
+  GAME.combatHeat = Math.max(GAME.combatHeat, 0.85); // B-010: blades connecting = tension
   if (m.hp <= 0) killMonster(m);
-  else AudioEngine.sfx.monsterHurt();
+  else AudioEngine.sfx.monsterHurt(m.type); // B-010: per-type hurt voices
 }
 
 function killMonster(m) {
   if (m.dead) return;
   m.dead = true;
   const big = !!m.champion || m.type === "brute";
-  AudioEngine.sfx.monsterDie();
+  AudioEngine.sfx.monsterDie(m.type); // B-010: per-type death voices (boss/skeleton fall back to generic)
   GAME.hitStop = Math.max(GAME.hitStop, big ? 0.06 : 0.038);
   shakeCamera(big ? 0.45 : 0.2);
   bloodDecals.push({

@@ -64,7 +64,7 @@ function hurtMinion(s, dmg) {
   addText(s.x, s.y - 0.9, "-" + dmg, "#d8d2b8", false);
   if (s.hp <= 0) {
     s.dead = true;
-    AudioEngine.sfx.monsterDie();
+    AudioEngine.sfx.monsterDie("skeleton"); // B-010: dry bone shatter
     burstParticles(s.x, s.y, "#d8d2b8", 16, 2.6);
     addText(s.x, s.y - 1.1, "shattered", "#9a917c", false);
   }

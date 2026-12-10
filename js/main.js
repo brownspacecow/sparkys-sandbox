@@ -9,6 +9,7 @@ const GAME = {
   classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
+  combatHeat: 0, // B-010: recent-bloodshed heat (0..1), decays ~3 s — feeds the combat audio bed
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
   hitStop: 0, // freeze-frame timer for combat impact
@@ -80,6 +81,7 @@ function newRun(classId) {
   GAME.hitStop = 0;
   GAME.warded = false; GAME.wardToastT = 0; // B-005
   GAME.mapOpen = false; GAME.mapOpenT = 0; // B-008
+  GAME.combatHeat = 0; // B-010
   GAME.best.runs++;
   localStorage.setItem("emberfall.runs", String(GAME.best.runs));
   loadDepth(1);
@@ -110,6 +112,7 @@ function loadDepth(d) {
   P.path = []; P.target = null;
   P.pickupItem = null; // B-007: the choir descends; so does the loot order — reset
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
+  GAME.combatHeat = 0; // B-010: tension resets with the floor
   // B-003: the choir descends with you — reposition minions around the entry
   for (const s of minions) {
     const a = mrand(0, TAU);
@@ -266,6 +269,20 @@ function handleGlobalKeys() {
 }
 
 // ---------- main loop ----------
+// B-010: combat intensity 0..1 — awake monsters within earshot of the player
+// plus recent bloodshed (GAME.combatHeat). Drives the tension bed under the
+// biome drone: quiet depths stay quiet, a waking pack swells the dread.
+function computeCombatIntensity() {
+  if (!P.alive || !GAME.dun) return 0;
+  let threat = 0;
+  for (const m of monsters) {
+    if (m.dead || m.state === "idle") continue;
+    if (dist2(m.x, m.y, P.x, P.y) < 196) threat += m.boss ? 2.5 : 1; // 14-tile earshot; bosses loom louder
+  }
+  let v = Math.min(1, threat / 5);
+  if (GAME.combatHeat > v) v = Math.min(1, GAME.combatHeat);
+  return v;
+}
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -300,6 +317,9 @@ function frame(now) {
       updateDecals(dt);
       updateCorpses(dt);
       updateExplored(GAME.dun, P.x, P.y);
+      // B-010: combat audio bed — heat decays ~3 s after the last blow
+      GAME.combatHeat = Math.max(0, GAME.combatHeat - dt * 0.3);
+      AudioEngine.setCombatIntensity(computeCombatIntensity());
       if (GAME.wardToastT > 0) GAME.wardToastT -= dt; // B-005
       UI.updateFrame();
       // B-005: the boss bar tracks the living boss once it wakes

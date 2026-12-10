@@ -215,6 +215,7 @@ function hurtPlayer(dmg, src) {
   }
   const thru = reduced - absorbed;
   P.invulnT = 0.5;
+  GAME.combatHeat = 1; // B-010: being hit keeps the tension bed roaring
   if (thru > 0) {
     P.hp -= thru;
     P.hitFlash = 0.3;

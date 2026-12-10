@@ -31,6 +31,12 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 - [low] Champion name/affix labels can overlap a boss's name/title labels when
   a champion spawns adjacent to the boss (seen in cycle-7 testing at depth 10).
   Pre-existing stacking behavior; D2 has the same clutter. Cosmetic.
+- [low] Audio suite v2 (B-010) is verified structurally, not aurally — headless
+  testing confirms the graph builds, values ramp/clamp correctly, and every
+  voice path is exception-free, but the *mix* (combat bed level under the
+  drone, voice distinctness, ambient-event volume) needs human ears on the
+  live site. If the bed reads too loud/quiet, the single knob is the 0.085
+  gain ceiling in `setCombatIntensity` (js/audio.js).
 
 ## Resolved
 

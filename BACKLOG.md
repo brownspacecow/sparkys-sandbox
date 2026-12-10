@@ -5,15 +5,14 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; the ambient bed is now biome-aware (B-006) — the missing layer is combat intensity under the drones | todo |
-| 2 | B-007b | Loot v2 remainder: sockets + simple runes, salvage for gold, /gold stacks | The loot loop's last mile; identification + click pickup shipped cycle 9 (B-007a). Big scope — keep split | todo |
-| 3 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
-| 4 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; biomes now give deaths a *place* | todo |
-| 5 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
-| 6 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; biome decor adds per-tile overlays (hash-gated, cheap) — the cache pass now pays off more | todo |
-| 7 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Optional refinement on top of B-004; minion targeting is the summoner-completer; bosses already path well via the shared A* | todo |
-| 8 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
-| 9 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 1 | B-007b | Loot v2 remainder: sockets + simple runes, salvage for gold, /gold stacks | The loot loop's last mile; also a prerequisite for B-009 (rune-modified skill forms need runes to exist). Big scope — keep split | todo |
+| 2 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; `AudioEngine.intensity` (cycle 11) now offers a live danger signal to log against deaths | todo |
+| 3 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Completes the summoner + clears two KNOWN_ISSUES entries (minion aggro, projectile pass-through); bosses already path well via the shared A* | todo |
+| 4 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; blocked on B-007b runes — design a shared rune-mod system first | todo |
+| 5 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; biome decor adds per-tile overlays (hash-gated, cheap) — the cache pass now pays off more | todo |
+| 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
+| 7 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
+| 8 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -66,3 +65,10 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   map, boss bar + depth banner yield to it, maps persist across descents.
   Two in-cycle layout fixes (legend vs bottom HUD; boss bar vs title).
   See DEVELOPMENT_LOG cycle 10.
+- **B-010 (cycle 11): audio suite v2** — combat-intensity tension bed under
+  the biome drone (swells with awake monsters in earshot + recent bloodshed,
+  heartbeat LFO quickens with danger); per-type monster voices (hurt/die/
+  wake growl for husk/rattler/imp/brute + skeleton shatter, generic fallback
+  for bosses); per-biome ambient event loops (drips/creaks, wind/ash-grit,
+  coal pops, distant choir) on an 8–20 s scheduler. `AudioEngine.intensity`
+  exported for future telemetry. See DEVELOPMENT_LOG cycle 11.
