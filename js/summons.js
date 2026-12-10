@@ -1,0 +1,229 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — B-003 Bone Choir: skeleton minions, bone armor,
+   corpse explosion. Minions are a light parallel entity system:
+   they hunt monsters, soak melee swings, and follow the player.
+   ============================================================ */
+
+let minions = [];
+
+const SUMMON_MANA = 12;
+const ARMOR_MANA = 20;
+const EXPLOSION_MANA = 14;
+const ARMOR_DURATION = 8;
+
+function maxMinions() {
+  return 1 + Math.floor(P.level / 4); // 1 @ Lv1-3, 2 @ Lv4-7, 3 @ Lv8+
+}
+
+// ---------- summon skeleton ----------
+function castSummon(aimX, aimY) {
+  if (!P.alive) return;
+  if (P.summonCd > 0) return;
+  const a = Math.atan2(aimY - P.y, aimX - P.x);
+  P.faceX = Math.cos(a); P.faceY = Math.sin(a);
+  if (minions.length >= maxMinions()) {
+    UI.toast("Your choir is at full strength (" + maxMinions() + ")");
+    return;
+  }
+  if (P.mp < SUMMON_MANA) { UI.toast("Not enough mana"); return; }
+  P.mp -= SUMMON_MANA;
+  P.summonCd = 1.2;
+  // spawn on a free tile near the player
+  let sx = P.x, sy = P.y;
+  if (GAME.dun) {
+    for (let i = 0; i < 10; i++) {
+      const ang = mrand(0, TAU), d = mrand(0.8, 1.6);
+      const tx = P.x + Math.cos(ang) * d, ty = P.y + Math.sin(ang) * d;
+      if (!isSolid(GAME.dun, tx, ty)) { sx = tx; sy = ty; break; }
+    }
+  }
+  spawnMinion(sx, sy);
+  AudioEngine.sfx.summon();
+  burstParticles(sx, sy, "#d8d2b8", 18, 2.4);
+  addText(sx, sy - 0.8, "rise", "#d8d2b8", false);
+}
+
+function spawnMinion(x, y) {
+  const hp = 16 + P.level * 5;
+  minions.push({
+    x, y, vx: 0, vy: 0, r: 0.32,
+    hp, maxHp: hp,
+    dmgMin: 2 + Math.floor(P.level * 0.7), dmgMax: 4 + P.level,
+    speed: 2.7, attackCd: 0.4, hitFlash: 0, dead: false,
+    wobble: mrand(0, 10), target: null, path: null, repathT: 0,
+    faceX: 1, faceY: 0,
+  });
+}
+
+function hurtMinion(s, dmg) {
+  if (s.dead) return;
+  s.hp -= dmg;
+  s.hitFlash = 0.15;
+  sparkBurst(s.x, s.y - 0.3, "#d8d2b8"); // bone chips, not blood
+  addText(s.x, s.y - 0.9, "-" + dmg, "#d8d2b8", false);
+  if (s.hp <= 0) {
+    s.dead = true;
+    AudioEngine.sfx.monsterDie();
+    burstParticles(s.x, s.y, "#d8d2b8", 16, 2.6);
+    addText(s.x, s.y - 1.1, "shattered", "#9a917c", false);
+  }
+}
+
+// ---------- minion AI ----------
+// Move a minion toward (tx,ty): direct steering with LoS, throttled A* when blind.
+function minionSeek(s, dt, dun, tx, ty) {
+  if (hasLineOfSight(dun, s.x, s.y, tx, ty)) {
+    s.path = null;
+    const dx = tx - s.x, dy = ty - s.y;
+    const d = Math.hypot(dx, dy) || 0.001;
+    s.vx = lerp(s.vx, (dx / d) * s.speed, 1 - Math.exp(-6 * dt));
+    s.vy = lerp(s.vy, (dy / d) * s.speed, 1 - Math.exp(-6 * dt));
+    moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
+    return true;
+  }
+  s.repathT -= dt;
+  if ((!s.path || !s.path.length || s.repathT <= 0) && pathBudget > 0) {
+    pathBudget--;
+    s.path = findPath(dun, Math.floor(s.x), Math.floor(s.y), Math.floor(tx), Math.floor(ty));
+    s.repathT = 0.5 + mrand(0, 0.3);
+  }
+  if (s.path && s.path.length) {
+    const wp = s.path[0];
+    const wx = wp.x + 0.5, wy = wp.y + 0.5;
+    const dx = wx - s.x, dy = wy - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.25) s.path.shift();
+    else {
+      s.vx = lerp(s.vx, (dx / d) * s.speed, 1 - Math.exp(-6 * dt));
+      s.vy = lerp(s.vy, (dy / d) * s.speed, 1 - Math.exp(-6 * dt));
+      moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
+    }
+  } else {
+    // no path (blocked / budget spent): drift as a last resort
+    const dx = tx - s.x, dy = ty - s.y;
+    const d = Math.hypot(dx, dy) || 1;
+    s.vx = lerp(s.vx, (dx / d) * s.speed * 0.7, 1 - Math.exp(-4 * dt));
+    s.vy = lerp(s.vy, (dy / d) * s.speed * 0.7, 1 - Math.exp(-4 * dt));
+    moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
+  }
+  return false;
+}
+
+function updateMinions(dt, dun) {
+  if (!minions.length) return;
+  pathBudget = Math.max(pathBudget, 4); // guarantee minion repaths even in heavy fights
+  minions = minions.filter((s) => !s.dead);
+  for (const s of minions) {
+    s.hitFlash = Math.max(0, s.hitFlash - dt);
+    s.attackCd -= dt;
+    s.wobble += dt * 3;
+    // pick/keep a target: nearest living monster within 9 tiles
+    if (s.target && (s.target.dead || dist2(s.target.x, s.target.y, s.x, s.y) > 144)) s.target = null;
+    if (!s.target) {
+      let bd = 81;
+      for (const m of monsters) {
+        if (m.dead) continue;
+        const d2 = dist2(m.x, m.y, s.x, s.y);
+        if (d2 < bd) { bd = d2; s.target = m; }
+      }
+    }
+    if (s.target) {
+      const m = s.target;
+      const dx = m.x - s.x, dy = m.y - s.y;
+      const d = Math.hypot(dx, dy) || 0.001;
+      s.faceX = dx / d; s.faceY = dy / d;
+      if (d > 1.15 + m.r) {
+        minionSeek(s, dt, dun, m.x, m.y);
+      } else {
+        s.path = null;
+        s.vx *= Math.exp(-8 * dt); s.vy *= Math.exp(-8 * dt);
+        moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
+        if (s.attackCd <= 0) {
+          s.attackCd = 0.9;
+          const dmg = randInt(s.dmgMin, s.dmgMax);
+          damageMonster(m, dmg, {}); // no burn — the choir does blunt bone damage
+          addText(m.x, m.y - m.r - 0.35, String(dmg), "#d8d2b8", false);
+          sparkBurst(m.x, m.y, "#d8d2b8");
+          const kd = d || 1;
+          m.vx += (dx / kd) * 1.6; m.vy += (dy / kd) * 1.6; // small knockback
+        }
+      }
+    } else {
+      // no work: hover near the player so the choir never gets left behind
+      const dx = P.x - s.x, dy = P.y - s.y;
+      const d = Math.hypot(dx, dy) || 0.001;
+      if (d > 3.2) {
+        s.faceX = dx / d; s.faceY = dy / d;
+        minionSeek(s, dt, dun, P.x, P.y);
+      } else {
+        s.vx *= Math.exp(-6 * dt); s.vy *= Math.exp(-6 * dt);
+        moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
+      }
+    }
+  }
+}
+
+// ---------- bone armor ----------
+function castBoneArmor() {
+  if (!P.alive) return;
+  if (P.level < 2) { UI.toast("Bone Armor unlocks at level 2"); return; }
+  if (P.armorCd > 0) return;
+  if (P.mp < ARMOR_MANA) { UI.toast("Not enough mana"); return; }
+  P.mp -= ARMOR_MANA;
+  P.armorCd = 12;
+  P.armorT = ARMOR_DURATION;
+  P.armorAbsorb = 25 + P.level * 4;
+  AudioEngine.sfx.boneArmor();
+  burstParticles(P.x, P.y, "#d8d2b8", 22, 2.0);
+  UI.toast("Bone Armor — absorbs " + P.armorAbsorb + " damage");
+}
+
+// ---------- corpse explosion ----------
+function boneRing(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    particles.push({
+      x, y, vx: Math.cos(a) * mrand(2, 4.2), vy: Math.sin(a) * mrand(1.4, 2.8) - 0.5,
+      life: mrand(0.4, 0.85), maxLife: 0.85,
+      color: Math.random() < 0.6 ? "#d8d2b8" : "#9a917c", size: mrand(2, 3.6),
+    });
+  }
+}
+
+function castCorpseExplosion() {
+  if (!P.alive) return;
+  if (P.level < 4) { UI.toast("Corpse Explosion unlocks at level 4"); return; }
+  if (P.explCd > 0) return;
+  // nearest corpse within ~5.5 tiles
+  let bi = -1, bd = 30.25;
+  for (let i = 0; i < corpses.length; i++) {
+    const c = corpses[i];
+    const d2 = dist2(c.x, c.y, P.x, P.y);
+    if (d2 < bd) { bd = d2; bi = i; }
+  }
+  if (bi < 0) { UI.toast("No corpse in range"); return; }
+  if (P.mp < EXPLOSION_MANA) { UI.toast("Not enough mana"); return; }
+  const c = corpses[bi];
+  corpses.splice(bi, 1);
+  P.mp -= EXPLOSION_MANA;
+  P.explCd = 3;
+  AudioEngine.sfx.corpseExplosion();
+  shakeCamera(0.5);
+  GAME.hitStop = Math.max(GAME.hitStop, 0.045);
+  boneRing(c.x, c.y, 26);
+  burstParticles(c.x, c.y, "#d8d2b8", 26, 3.6);
+  burstParticles(c.x, c.y, "#8a1622", 12, 2.6);
+  const R = 2.7;
+  const dmg = Math.round(10 + P.level * 2.5 + GAME.depth * 1.5);
+  for (const m of monsters) {
+    if (m.dead) continue;
+    if (dist2(m.x, m.y, c.x, c.y) < R * R) {
+      damageMonster(m, dmg, {});
+      addText(m.x, m.y - m.r - 0.35, String(dmg), "#e8e2d0", false);
+      const kd = Math.hypot(m.x - c.x, m.y - c.y) || 1;
+      m.vx += ((m.x - c.x) / kd) * 3.5;
+      m.vy += ((m.y - c.y) / kd) * 3.5;
+    }
+  }
+}

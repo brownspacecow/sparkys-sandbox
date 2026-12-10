@@ -6,6 +6,7 @@
 const GAME = {
   state: "menu", // menu | playing | inv | paused | dead
   seed: 0, depth: 1, runTime: 0,
+  classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
   hitStop: 0, // freeze-frame timer for combat impact
@@ -30,7 +31,9 @@ const GAME = {
 };
 
 // ---------- run lifecycle ----------
-function newRun() {
+function newRun(classId) {
+  if (classId) GAME.classId = classId; // B-003: class picked on the menu
+  localStorage.setItem("emberfall.class", GAME.classId);
   GAME.seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   GAME.depth = 1;
   GAME.runTime = 0;
@@ -38,7 +41,7 @@ function newRun() {
   P.gold = 0; P.kills = 0;
   P.potions = { hp: 3, mp: 2 };
   P.potionCd = 0;
-  P.equip = starterGear();
+  P.equip = starterGear(GAME.classId);
   P.inv = [];
   recalcStats();
   P.hp = P.stats.maxHp;
@@ -46,16 +49,20 @@ function newRun() {
   P.alive = true;
   P.target = null; P.path = [];
   P.attackCd = P.boltCd = P.novaCd = 0;
+  P.summonCd = P.armorCd = P.explCd = 0; // B-003
+  P.armorT = 0; P.armorAbsorb = 0;
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
   corpses = [];
+  minions = []; // B-003: the choir starts empty
   GAME.hitStop = 0;
   GAME.best.runs++;
   localStorage.setItem("emberfall.runs", String(GAME.best.runs));
   loadDepth(1);
   GAME.state = "playing";
   UI.showScreen("none");
+  UI.buildSkillbar(); // B-003: skill bar matches the chosen class
   UI.updateTop();
   UI.updateBelt();
   UI.updateBest();
@@ -70,6 +77,15 @@ function loadDepth(d) {
   P.vx = P.vy = 0;
   P.path = []; P.target = null;
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
+  // B-003: the choir descends with you — reposition minions around the entry
+  for (const s of minions) {
+    const a = mrand(0, TAU);
+    s.x = P.x + Math.cos(a) * mrand(0.6, 1.2);
+    s.y = P.y + Math.sin(a) * mrand(0.6, 1.2);
+    if (isSolid(GAME.dun, s.x, s.y)) { s.x = P.x; s.y = P.y; }
+    s.vx = s.vy = 0; s.path = null; s.target = null;
+    burstParticles(s.x, s.y, "#d8d2b8", 8, 1.6);
+  }
   projectiles = []; groundItems = []; groundGold = [];
   particles = []; texts = []; bloodDecals = [];
   corpses = [];
@@ -143,12 +159,22 @@ function handleInput() {
   }
   if (Input.rightClick) {
     const w = clickWorld(Input.rightClick.px, Input.rightClick.py);
-    castBolt(w.x, w.y);
+    if (GAME.classId === "bone") castSummon(w.x, w.y); // B-003
+    else castBolt(w.x, w.y);
     Input.rightClick = null;
   }
   const k = Input.keys;
-  if (k.KeyQ) { k.KeyQ = false; castBolt(Input.world.x, Input.world.y); }
-  if (k.KeyW) { k.KeyW = false; castNova(); }
+  if (k.KeyQ) {
+    k.KeyQ = false;
+    if (GAME.classId === "bone") castSummon(Input.world.x, Input.world.y);
+    else castBolt(Input.world.x, Input.world.y);
+  }
+  if (k.KeyW) {
+    k.KeyW = false;
+    if (GAME.classId === "bone") castBoneArmor(); // B-003
+    else castNova();
+  }
+  if (k.KeyE) { k.KeyE = false; if (GAME.classId === "bone") castCorpseExplosion(); } // B-003
   if (k.Digit1) { k.Digit1 = false; drinkPotion("hp"); }
   if (k.Digit2) { k.Digit2 = false; drinkPotion("mp"); }
 }
@@ -196,6 +222,7 @@ function frame(now) {
       handleInput();
       updatePlayer(dt, GAME.dun);
       updateMonsters(dt, GAME.dun, P);
+      updateMinions(dt, GAME.dun); // B-003: choir fights alongside the player
       updateProjectiles(dt, GAME.dun);
       updateGround(dt);
       updateParticles(dt);

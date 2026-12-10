@@ -303,3 +303,101 @@ danger) — you can see the threat radius before you step in it.
 
 **Next priorities:** B-003 Bone Choir (summoner — completes v0.2), then
 B-005 depth-5 boss ("The Whisperer Below"), then B-006 biomes.
+
+---
+
+## Cycle 6 — 2026-12-10 — B-003 second class: Bone Choir (summoner)
+
+**Changed:**
+- **B-003 implemented** — new `js/classes.js` + `js/summons.js`, touches in
+  world/main/monsters/items/render/ui/audio/index.html:
+  - **Class system**: `CLASSES` table (base stats, per-level growth, skill
+    metadata). Emberblade keeps its exact v0.1 curve (55hp/30mp, +9/+5 per
+    lvl, 4.3 spd); Bone Choir: 62hp/48mp, +11hp/+8mp per lvl, 4.1 spd, 4%
+    crit, weaker staff scaling — mana-hungry, tankier, delegation-focused.
+  - **Menu class picker**: two cards (Emberblade / Bone Choir), click to
+    select, persisted in localStorage; the menu controls card is now
+    generated per class from the skill table.
+  - **Bone Choir kit** (4 skills): Bone Rend (LMB — quick blunt staff
+    strike, no burn DoT, ivory damage numbers), Summon Skeleton (Q/RMB —
+    12 mana, 1.2 s cd, cap 1 + floor(lvl/4)), Bone Armor (W, Lv 2 — 20
+    mana, 8 s absorbing plate = 25 + 4×lvl), Corpse Explosion (E, Lv 4 —
+    14 mana, 3 s cd, detonates the nearest corpse ≤5.5 tiles for
+    10 + 2.5×lvl + 1.5×depth in a 2.7-tile blast, consumes the corpse).
+  - **Skeleton minions**: light parallel entity system — hunt nearest
+    monster ≤9 tiles (LoS steering + throttled A*, sharing the repath
+    budget with a guaranteed floor of 4/frame), melee every 0.9 s with
+    knockback, hover near the player when idle, descend with you across
+    depths (repositioned at entry). Stats scale with player level
+    (16+5×lvl hp, 2+⌊0.7×lvl⌋–4+lvl damage).
+  - **Monsters fight back**: melee windups now also hit the nearest
+    skeleton within atkRange+0.5 (player still takes its hit if in range).
+  - **Bone Armor in hurtPlayer**: absorption happens before defense
+    reduction output; "-N blocked" ivory text, clack sfx, shatter toast at
+    0; burn DoT deliberately bypasses armor (recorded judgment call).
+  - **Dynamic skill bar**: HUD buttons are generated from the class skill
+    table (glyph/key/lock/cd) instead of three hardcoded divs; level-up
+    unlock toasts are class-aware too.
+  - **New sfx**: summon (bone rattle), boneArmor (plates knitting),
+    corpseExplosion (thump + shrapnel), boneBlock (dry clack).
+  - **New visuals**: skeleton silhouette (ivory bones, choir-glow eyes,
+    rusty sword, hurt-only green hp bar), depth-sorted with everything
+    else; Bone Armor = ground ring + 3 orbiting bone shards split
+    front/back for iso depth.
+  - **Bug fix (real, found via testing): separation-pass NaN poisoning.**
+    The overlap guard `dd >= minD*minD` let NaN-coordinate pairs through
+    (NaN comparisons are always false), so one NaN entity poisoned every
+    monster it was paired with — O(n) corruption in a single frame. Guard
+    is now NaN-safe: `if (!(dd < minD*minD)) continue;`. Verified: a
+    NaN-positioned ghost injected among 11 real monsters no longer
+    corrupts any of them (pre-fix: all 11 went NaN within one frame).
+  - **Minor fix**: kills/level HUD went stale after a kill (only refreshed
+    on gold pickup / depth change) — `killMonster` now calls `UI.updateTop()`.
+- Judgment calls (recorded):
+  - Monsters still only target the player — skeletons don't draw aggro and
+    rattler arrows don't hit them (player-only projectile collision kept).
+    Tracked in KNOWN_ISSUES; proper minion aggro/targeting belongs to a
+    later AI cycle (B-016).
+  - Corpse Explosion consumes the corpse and has no friendly fire (D2
+    corpse-explosion behavior); with no corpse in range it toasts instead
+    of wasting mana (corpse lookup precedes the mana check).
+  - At the summon cap the skill toasts "choir at full strength" rather
+    than silently replacing the oldest skeleton — explicit feedback.
+  - Skeleton melee knockback is gentle (1.6 impulse) so the choir nudges
+    packs without scattering them into the player.
+
+**Why:** Backlog #1 by ROI — class variety is core D2 soul, summoners read
+great on screen, and this was the last big piece of the v0.2 milestone
+(4/5 now done; only skill variants B-009 remain).
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- Menu: both cards render, selection + controls card swap per class,
+  screenshot-verified (Bone Choir highlighted, 4-skill controls list).
+- Bone Choir run boots: 62/62 hp, 48/48 mp, dmg 3–8, Cracked Bone Staff,
+  4 skill buttons with correct locks.
+- Summon via real Q-key path: minion appears (21 hp @ Lv1), mana 48→36,
+  cd 1.2 ticking. Minion then **killed a natural husk unaided** (kills 1,
+  +8 xp) and a 60-hp test dummy 60→0 over ~15 s.
+- Monster→minion damage: invuln-player isolation test — husk swings took
+  skeleton 36→23 while the player took 0; skeleton dealt 34 back.
+- Bone Armor: cast (20 mana, absorb 33 @ Lv2); 10-dmg hit fully absorbed
+  (hp 62→62, absorb 33→23); 100-dmg hit absorbed 23 then leaked 77 →
+  death screen rendered correctly (armor death path crash-free).
+- Corpse Explosion: corpse consumed, dummy took exactly the formula damage
+  (22 = 10 + 4×2.5 + 1×1.5), mana 14, cd 3; second cast during cd is a
+  no-op.
+- Emberblade regression: identical v0.1 stats (55/30, 4–10 dmg, 4.3 spd,
+  5 crit), 3-button bar, Cinder Bolt applies burn (3.6/s @ Lv4) and hits
+  for ~18, Immolate Nova lands (~32 on the same dummy), 0 errors.
+- Rise Again preserves the chosen class; newRun resets minions/armor/cds.
+- Test-harness lessons (not game bugs): a probe dummy missing the `speed`
+  field went NaN and — pre-fix — poisoned the whole roster via separation;
+  point-only solidity checks can spawn entities in 0.36-radius-unfriendly
+  nooks (use corner-aware spot checks). Both fed directly into the
+  separation-guard fix above.
+
+**Next priorities:** B-005 depth-5 boss ("The Whisperer Below") + depth-10
+win condition (runs need arcs; the natural next payoff), then B-007 loot v2,
+then B-006 biomes. B-009 skill variants now doubles in scope (two classes)
+— consider a shared rune-mod system when it rises.

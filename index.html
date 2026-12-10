@@ -160,6 +160,20 @@
   .btn.ghost:hover{border-color:var(--gold-dim);color:var(--text);box-shadow:none}
   #menu-best{color:var(--dim);font-size:.8rem}
   #menu-best b{color:var(--gold)}
+  /* B-003: class picker */
+  .class-pick{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+  .class-card{pointer-events:auto;cursor:pointer;width:236px;background:rgba(14,11,20,.8);
+    border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-align:center;
+    transition:all .15s}
+  .class-card:hover{border-color:var(--gold-dim);transform:translateY(-1px)}
+  .class-card.selected{border-color:var(--ember);background:rgba(255,138,61,.06);
+    box-shadow:0 0 26px rgba(255,138,61,.18)}
+  .cc-glyph{font-size:1.7rem;line-height:1;color:var(--gold);text-shadow:0 0 10px rgba(200,166,96,.5)}
+  .cc-name{font-family:Georgia,serif;font-weight:700;letter-spacing:.12em;color:var(--text);
+    margin-top:6px;font-size:1.02rem}
+  .cc-tag{font-size:.72rem;color:var(--dim);font-style:italic;font-family:Georgia,serif;
+    margin-top:4px;min-height:2.3em}
+  .cc-skills{font-size:.68rem;color:#6a6252;margin-top:6px;letter-spacing:.04em}
   .credit{position:absolute;bottom:14px;color:#3d3850;font-size:.7rem;letter-spacing:.1em}
   .credit a{color:#57506a;text-decoration:none}
   .credit a:hover{color:var(--gold-dim)}
@@ -188,11 +202,7 @@
   <div id="bottombar">
     <div class="orb" id="life-orb"><div class="orb-fill" id="life-fill"></div><span class="orb-num" id="life-num">60</span></div>
     <div id="center-bottom">
-      <div id="skills">
-        <div class="skill" id="sk-strike"><span class="glyph">⚔</span><span class="key">LMB</span><div class="cd"></div></div>
-        <div class="skill locked" id="sk-bolt"><span class="glyph">☄</span><span class="key">Q / RMB</span><div class="cd"></div><span class="lock">Lv 2</span></div>
-        <div class="skill locked" id="sk-nova"><span class="glyph">✹</span><span class="key">W</span><div class="cd"></div><span class="lock">Lv 4</span></div>
-      </div>
+      <div id="skills"></div>
       <div id="belt">
         <div class="slot" id="slot-hp"><div class="potion hp"></div><span class="count" id="hp-count">3</span><span class="key">1</span></div>
         <div class="slot" id="slot-mp"><div class="potion mp"></div><span class="count" id="mp-count">2</span><span class="key">2</span></div>
@@ -221,16 +231,23 @@
   <div class="game-title">EMBERFALL</div>
   <div class="game-sub">an original diablo-inspired roguelike</div>
   <div class="lore">The ash-choked court of the Ember King lies twelve depths down.
-    What you carry in — a worn sword and three potions — is what you carry out.
-    Nothing else survives the dark. Not even you.</div>
-  <div class="controls-card">
-    <span><kbd>LMB</kbd></span><b>move / attack (click a foe to hunt it)</b>
-    <span><kbd>Q</kbd> <kbd>RMB</kbd></span><b>Cinder Bolt — unlocked at Lv 2</b>
-    <span><kbd>W</kbd></span><b>Immolate Nova — unlocked at Lv 4</b>
-    <span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>
-    <span><kbd>I</kbd></span><b>inventory &amp; equipment</b>
-    <span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>
+     What you carry in — a worn weapon and three potions — is what you carry out.
+     Nothing else survives the dark. Not even you.</div>
+  <div class="class-pick">
+    <div class="class-card selected" data-class="ember">
+      <div class="cc-glyph">⚔</div>
+      <div class="cc-name">EMBERBLADE</div>
+      <div class="cc-tag">Fire in the vein, steel in the hand.</div>
+      <div class="cc-skills">Strike · Cinder Bolt · Immolate Nova</div>
+    </div>
+    <div class="class-card" data-class="bone">
+      <div class="cc-glyph">☠</div>
+      <div class="cc-name">BONE CHOIR</div>
+      <div class="cc-tag">The dead remember your name.</div>
+      <div class="cc-skills">Summon Skeleton · Bone Armor · Corpse Explosion</div>
+    </div>
   </div>
+  <div class="controls-card" id="controls-card"></div>
   <button class="btn" id="btn-descend">Descend</button>
   <div id="menu-best"></div>
   <div class="credit">built by sparky · <a href="neon-void/">previously: NEON VOID ↗</a> · <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
@@ -259,9 +276,11 @@
 <script src="js/core.js"></script>
 <script src="js/dungeon.js"></script>
 <script src="js/items.js"></script>
+<script src="js/classes.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/monsters.js"></script>
 <script src="js/world.js"></script>
+<script src="js/summons.js"></script>
 <script src="js/render.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

@@ -121,6 +121,26 @@ const AudioEngine = (() => {
       noise({ dur: 0.12, vol: 0.2, f0: 3400, f1: 800, type: "bandpass", q: 1.6 });
       tone({ type: "square", f0: 1500, f1: 240, dur: 0.13, vol: 0.09 });
     },
+    // B-003: Bone Choir
+    summon() { // bone rattle + rising grave-chill
+      noise({ dur: 0.07, vol: 0.14, f0: 1900, f1: 500, type: "bandpass", q: 2.4 });
+      setTimeout(() => noise({ dur: 0.07, vol: 0.12, f0: 1500, f1: 420, type: "bandpass", q: 2.4 }), 85);
+      tone({ type: "sine", f0: 92, f1: 58, dur: 0.4, vol: 0.16 });
+    },
+    boneArmor() { // plates knitting together
+      tone({ type: "triangle", f0: 210, f1: 320, dur: 0.22, vol: 0.11 });
+      setTimeout(() => tone({ type: "triangle", f0: 320, f1: 430, dur: 0.2, vol: 0.09 }), 100);
+      noise({ dur: 0.18, vol: 0.07, f0: 950, f1: 320 });
+    },
+    corpseExplosion() { // ruptured corpse: thump + bone shrapnel
+      noise({ dur: 0.45, vol: 0.4, f0: 1200, f1: 55 });
+      tone({ type: "sine", f0: 112, f1: 28, dur: 0.5, vol: 0.34 });
+      setTimeout(() => noise({ dur: 0.22, vol: 0.15, f0: 2600, f1: 500, type: "bandpass", q: 1.1 }), 55);
+    },
+    boneBlock() { // armor soak: dry clack
+      tone({ type: "square", f0: 880, f1: 480, dur: 0.05, vol: 0.055 });
+      noise({ dur: 0.05, vol: 0.09, f0: 2100, f1: 750, type: "bandpass", q: 3 });
+    },
     uiClick() { tone({ type: "triangle", f0: 480, f1: 700, dur: 0.06, vol: 0.1 }); },
   };
 

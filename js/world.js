@@ -16,6 +16,8 @@ const P = {
   faceX: 1, faceY: 0,
   hitFlash: 0, invulnT: 0, alive: true, moving: false,
   burnT: 0, burnDps: 0, slowT: 0, // B-002: champion aura effects on the player
+  summonCd: 0, armorCd: 0, explCd: 0,       // B-003: Bone Choir skill cooldowns
+  armorT: 0, armorAbsorb: 0,                // B-003: Bone Armor buff
 };
 
 let projectiles = [];
@@ -27,15 +29,19 @@ let bloodDecals = [];
 let corpses = []; // B-015: monster corpses as props — linger ~25s, then fade
 
 // ---------- stats ----------
+// B-003: base stats live in CLASSES (classes.js); this is the fallback before
+// a class is chosen (menu state — recalcStats only runs inside a run).
 const BASE = { hp: 55, mp: 30, dmg: [2, 5], crit: 5, spd: 4.3 };
 
 function recalcStats() {
+  const cb = classOf(GAME.classId);
+  const b = cb.base;
   const eq = P.equip || {};
-  let hp = BASE.hp + (P.level - 1) * 9;
-  let mp = BASE.mp + (P.level -1) * 5;
-  let dmgMin = BASE.dmg[0] + (P.level - 1);
-  let dmgMax = BASE.dmg[1] + (P.level - 1) * 2;
-  let def = 0, crit = BASE.crit, spd = BASE.spd, lifesteal = 0;
+  let hp = b.hp + (P.level - 1) * b.hpLvl;
+  let mp = b.mp + (P.level - 1) * b.mpLvl;
+  let dmgMin = b.dmg[0] + (P.level - 1) * b.dmgMinLvl;
+  let dmgMax = b.dmg[1] + (P.level - 1) * b.dmgMaxLvl;
+  let def = 0, crit = b.crit, spd = b.spd, lifesteal = 0;
   let fireMin = 0, fireMax = 0, dmgP = 0;
   for (const slot of EQUIP_SLOTS) {
     const it = eq[slot];
@@ -76,8 +82,12 @@ function gainXp(n, x, y) {
     P.mp = P.stats.maxMp;
     AudioEngine.sfx.levelUp();
     UI.banner("LEVEL " + P.level, 1500);
-    if (P.level === 2) UI.toast("Skill unlocked — Cinder Bolt (Q / right-click)");
-    if (P.level === 4) UI.toast("Skill unlocked — Immolate Nova (W)");
+    // B-003: class-aware unlock toasts
+    for (const sk of classOf(GAME.classId).skills) {
+      if (sk.unlock === P.level && sk.unlock > 1) {
+        UI.toast("Skill unlocked — " + sk.name + " (" + sk.key + ")");
+      }
+    }
     burstParticles(P.x, P.y, "#ffe14d", 34, 3.2);
   }
 }
@@ -93,7 +103,8 @@ function playerDamageRoll() {
 
 function tryStrike(dun) {
   if (P.attackCd > 0 || !P.alive) return false;
-  P.attackCd = 0.42;
+  const isBone = GAME.classId === "bone"; // B-003: Bone Choir flanks with blunt bone damage
+  P.attackCd = isBone ? 0.38 : 0.42;
   P.swingT = 0.22;
   P.swingDir *= -1;
   AudioEngine.sfx.swing();
@@ -110,9 +121,11 @@ function tryStrike(dun) {
     if (dot < arcCos) continue;
     const roll = playerDamageRoll();
     GAME.hitStop = Math.max(GAME.hitStop, roll.crit ? 0.045 : 0.02);
-    damageMonster(m, roll.total, { crit: roll.crit, fire: roll.fire > 0, burnDps: 2 + P.level * 0.5 });
+    damageMonster(m, roll.total, isBone
+      ? { crit: roll.crit } // no burn DoT — the choir does blunt damage
+      : { crit: roll.crit, fire: roll.fire > 0, burnDps: 2 + P.level * 0.5 });
     addText(m.x, m.y - m.r - 0.35, String(roll.total),
-      roll.crit ? "#ffe14d" : roll.fire > 0 ? "#ff9a4d" : "#e8e2d0", roll.crit);
+      roll.crit ? "#ffe14d" : roll.fire > 0 ? "#ff9a4d" : isBone ? "#d8d2b8" : "#e8e2d0", roll.crit);
     if (P.stats.lifesteal > 0) {
       const heal = Math.max(1, Math.round(roll.total * P.stats.lifesteal / 100));
       P.hp = Math.min(P.stats.maxHp, P.hp + heal);
@@ -187,24 +200,39 @@ function drinkPotion(which) {
 function hurtPlayer(dmg, src) {
   if (!P.alive || P.invulnT > 0) return;
   const reduced = Math.max(1, Math.round(dmg * (1 - P.stats.def / (P.stats.def + 60))));
-  P.hp -= reduced;
-  P.invulnT = 0.5;
-  P.hitFlash = 0.3;
-  GAME.hitStop = Math.max(GAME.hitStop, 0.09);
-  if (src && GAME.dun) { // knockback away from the attacker
-    const kdx = P.x - src.x, kdy = P.y - src.y;
-    const kd = Math.hypot(kdx, kdy) || 1;
-    moveWithCollision(P, (kdx / kd) * 0.34, (kdy / kd) * 0.34, P.r, GAME.dun);
+  // B-003: Bone Armor plates absorb damage before life does
+  let absorbed = 0;
+  if (P.armorT > 0 && P.armorAbsorb > 0) {
+    absorbed = Math.min(P.armorAbsorb, reduced);
+    P.armorAbsorb -= absorbed;
+    if (absorbed > 0) {
+      addText(P.x, P.y - 1.15, "-" + absorbed + " blocked", "#d8d2b8", false);
+      sparkBurst(P.x, P.y - 0.4, "#d8d2b8");
+      AudioEngine.sfx.boneBlock();
+      if (P.armorAbsorb <= 0) { P.armorT = 0; UI.toast("Bone Armor shattered"); }
+    }
   }
-  addText(P.x, P.y - 0.9, "-" + reduced, "#ff4d6b", false);
-  AudioEngine.sfx.playerHurt();
-  shakeCamera(0.42);
-  bloodBurst(P.x, P.y, 10);
-  UI.flashDamage();
-  if (P.hp <= 0) {
-    P.hp = 0;
-    P.alive = false;
-    GAME.onPlayerDeath();
+  const thru = reduced - absorbed;
+  P.invulnT = 0.5;
+  if (thru > 0) {
+    P.hp -= thru;
+    P.hitFlash = 0.3;
+    GAME.hitStop = Math.max(GAME.hitStop, 0.09);
+    if (src && GAME.dun) { // knockback away from the attacker
+      const kdx = P.x - src.x, kdy = P.y - src.y;
+      const kd = Math.hypot(kdx, kdy) || 1;
+      moveWithCollision(P, (kdx / kd) * 0.34, (kdy / kd) * 0.34, P.r, GAME.dun);
+    }
+    addText(P.x, P.y - 0.9, "-" + thru, "#ff4d6b", false);
+    AudioEngine.sfx.playerHurt();
+    shakeCamera(0.42);
+    bloodBurst(P.x, P.y, 10);
+    UI.flashDamage();
+    if (P.hp <= 0) {
+      P.hp = 0;
+      P.alive = false;
+      GAME.onPlayerDeath();
+    }
   }
 }
 
@@ -435,6 +463,11 @@ function updatePlayer(dt, dun) {
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.boltCd = Math.max(0, P.boltCd - dt);
   P.novaCd = Math.max(0, P.novaCd - dt);
+  P.summonCd = Math.max(0, P.summonCd - dt); // B-003
+  P.armorCd = Math.max(0, P.armorCd - dt);
+  P.explCd = Math.max(0, P.explCd - dt);
+  P.armorT = Math.max(0, P.armorT - dt);
+  if (P.armorT <= 0) P.armorAbsorb = 0;
   P.potionCd = Math.max(0, P.potionCd - dt);
   P.invulnT = Math.max(0, P.invulnT - dt);
   P.hitFlash = Math.max(0, P.hitFlash - dt);

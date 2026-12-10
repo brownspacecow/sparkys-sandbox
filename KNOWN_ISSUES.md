@@ -18,9 +18,26 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 - [low] Champion affixes are random per spawn — no player-facing "bestiary"
   preview of what a champion's affixes mean yet. Rings/labels teach it
   implicitly; a codex could ride a later UI cycle.
+- [low] Minions don't draw monster aggro (B-003 scope): monsters only target
+  the player, so skeletons deal damage safely while kiting, and rattler
+  arrows pass through them (projectile collision is player-only). Melee
+  swings do hit skeletons. Proper minion targeting/aggro → B-016.
+- [low] Bone Choir's Corpse Explosion needs a corpse within 5.5 tiles — on a
+  fresh depth with nothing dead yet the skill is unusable until the first
+  kill. By design (necromancer loop), but a "bone shard" fallback could be
+  considered if playtests flag it.
 
 ## Resolved
 
+- [med] **Separation pass could poison an entire monster roster with NaN** —
+  the overlap guard `dd >= minD*minD` let NaN-coordinate pairs through (NaN
+  comparisons are always false), so one NaN entity corrupted every monster
+  paired with it in a single frame. Found cycle 6 via B-003 minion testing
+  (a probe dummy with a missing field went NaN; all 11 monsters poisoned);
+  fixed with a NaN-safe guard `!(dd < minD*minD)`. Verified: a NaN ghost
+  injected among 11 real monsters corrupts none of them.
+- [low] Kills/level HUD went stale after a kill — refreshed only on gold
+  pickup / depth change; fixed cycle 6 (killMonster calls UI.updateTop()).
 - [med] Monsters stack/overlap while chasing the player (no separation
   force) — fixed cycle 3 (B-004): pairwise separation pass; verified a
   stacked trio spreads to ≥0.687 pairwise distance in 1 s.

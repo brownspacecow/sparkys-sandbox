@@ -5,19 +5,18 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-003 | Second class: **Bone Choir** (summoner — skeletal minions, bone armor, corpse explosion) | Class variety is core D2 soul; summoners read great on screen; completes v0.2 | todo |
-| 2 | B-005 | Boss at depth 5 ("The Whisperer Below") + depth-10 win condition (The Ashen King) | Runs need arcs and payoff; bosses = clip-worthy moments | todo |
+| 1 | B-005 | Boss at depth 5 ("The Whisperer Below") + depth-10 win condition (The Ashen King) | Runs need arcs and payoff; bosses = clip-worthy moments; the natural next milestone after two classes | todo |
+| 2 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) — the other half of the D2 soul | todo |
 | 3 | B-006 | Biomes per depth band: Catacombs / Ashen Halls / Ember Keep / King's Court — palettes, tile decor, ambient audio shifts | Depth progression needs visible identity; natural home for door frames (B-017) | todo |
-| 4 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) | todo |
-| 5 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths | todo |
-| 6 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread | todo |
-| 7 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class | todo |
-| 8 | B-011 | Balance telemetry: log death depth/cause/killer to localStorage; auto-balance report | Data-driven tuning instead of vibes; champion aura deaths now a new cause class to track | todo |
-| 9 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame | todo |
-| 10 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; aura particles/rings add draw calls (caps help) | todo |
-| 11 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers | Optional refinement on top of B-004 | todo |
-| 12 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Deferred from B-015 (iso artifact risk); pairs with B-006 biomes | todo |
-| 13 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 4 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths | todo |
+| 5 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread | todo |
+| 6 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
+| 7 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; now two classes to track separately; champion aura deaths a cause class to track | todo |
+| 8 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame | todo |
+| 9 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; aura particles/rings + minions add draw calls (caps help) | todo |
+| 10 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Optional refinement on top of B-004; minion targeting is the summoner-completer | todo |
+| 11 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Deferred from B-015 (iso artifact risk); pairs with B-006 biomes | todo |
+| 12 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -39,3 +38,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   depths, 2 from depth 4; pulsing danger-radius rings (storm rim only when
   player in range); name + affix label stack; zap sfx; guaranteed champion
   item drops with better rarity odds. See DEVELOPMENT_LOG cycle 5.
+- **B-003 (cycle 6): Bone Choir second class** — class picker + class-driven
+  skill bars; skeleton minions (hunt/follow/soak/descend with you), Bone
+  Armor absorption, Corpse Explosion; monsters' melee swings hit skeletons;
+  NaN-safe separation guard fix. See DEVELOPMENT_LOG cycle 6.

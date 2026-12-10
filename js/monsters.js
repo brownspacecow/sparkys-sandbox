@@ -266,6 +266,15 @@ function updateMonsters(dt, dun, P) {
           if (dist(m.x, m.y, P.x, P.y) < t.atkRange + 0.4) {
             hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
           }
+          // B-003: skeletons caught in the swing take the hit too (nearest first)
+          let bs = null, bd = 1e9;
+          const sr = t.atkRange + 0.5;
+          for (const s of minions) {
+            if (s.dead) continue;
+            const sd2 = dist2(m.x, m.y, s.x, s.y);
+            if (sd2 < sr * sr && sd2 < bd) { bd = sd2; bs = s; }
+          }
+          if (bs) hurtMinion(bs, randInt(m.dmg[0], m.dmg[1]));
           AudioEngine.sfx.swing();
         }
       }
@@ -333,7 +342,10 @@ function updateMonsters(dt, dun, P) {
       const dx = b.x - a.x, dy = b.y - a.y;
       const minD = a.r + b.r + 0.05;
       const dd = dx * dx + dy * dy;
-      if (dd >= minD * minD) continue;
+      // NB: !(dd < x) — a NaN-safe overlap test. `dd >= minD*minD` would let
+      // NaN-coordinate pairs slip through the guard and poison BOTH monsters
+      // (NaN comparisons are always false). Found via B-003 minion testing.
+      if (!(dd < minD * minD)) continue;
       if (dd < 1e-9) { moveWithCollision(b, 0.05, 0, b.r, dun); continue; }
       const sep = Math.sqrt(dd);
       const push = (minD - sep) * 0.35; // gentle, split between the pair
@@ -382,6 +394,7 @@ function killMonster(m) {
   bloodBurst(m.x, m.y, m.champion ? 40 : 20);
   burstParticles(m.x, m.y, MTYPES[m.type].color, 10, 2.2);
   P.kills++;
+  UI.updateTop(); // keep the kills/level HUD fresh (was stale until next gold pickup)
   gainXp(m.xp + (m.champion ? m.champion.xpBonus || 0 : 0), m.x, m.y);
   dropLoot(m);
 }

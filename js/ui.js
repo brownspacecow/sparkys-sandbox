@@ -22,7 +22,7 @@ const UI = {
       goldLabel: $("gold-label"), killsLabel: $("kills-label"), seedLabel: $("seed-label"),
       lifeFill: $("life-fill"), lifeNum: $("life-num"),
       manaFill: $("mana-fill"), manaNum: $("mana-num"),
-      skStrike: $("sk-strike"), skBolt: $("sk-bolt"), skNova: $("sk-nova"),
+      skills: $("skills"), controlsCard: $("controls-card"),
       hpCount: $("hp-count"), mpCount: $("mp-count"),
       equipGrid: $("equip-grid"), invGrid: $("inv-grid"), statList: $("stat-list"),
       banner: $("banner"), toasts: $("toasts"), dmgFlash: $("dmg-flash"), fade: $("fade"),
@@ -36,6 +36,11 @@ const UI = {
     $("btn-resume").addEventListener("click", () => resumeGame());
     $("btn-quit-menu").addEventListener("click", () => quitToMenu());
     $("inv-close").addEventListener("click", () => toggleInventory(false));
+    // B-003: class picker
+    for (const card of document.querySelectorAll(".class-card")) {
+      card.addEventListener("click", () => selectClass(card.dataset.class));
+    }
+    selectClass(GAME.classId, true); // sync cards + controls to the stored choice
     // inventory delegation
     this.el.invGrid.addEventListener("click", (e) => {
       const cell = e.target.closest("[data-idx]");
@@ -69,6 +74,37 @@ const UI = {
       "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>";
   },
 
+  // ---------- B-003: class picker + dynamic skill bar ----------
+  buildSkillbar() {
+    const cls = classOf(GAME.classId);
+    const box = this.el.skills;
+    box.innerHTML = "";
+    for (const sk of cls.skills) {
+      const d = document.createElement("div");
+      d.className = "skill" + (P.level < sk.unlock ? " locked" : "");
+      d.id = "sk-" + sk.id;
+      d.innerHTML =
+        '<span class="glyph">' + sk.glyph + '</span>' +
+        '<span class="key">' + sk.key + '</span>' +
+        '<div class="cd"></div>' +
+        '<span class="lock">Lv ' + sk.unlock + '</span>';
+      box.appendChild(d);
+    }
+  },
+
+  // 0,1 cooldown state for a skill button
+  skillCdOf(sk) {
+    switch (sk.id) {
+      case "strike": case "rend": return [P.attackCd, sk.cd];
+      case "bolt": return [P.boltCd, sk.cd];
+      case "summon": return [P.summonCd, sk.cd];
+      case "nova": return [P.novaCd, sk.cd];
+      case "armor": return [P.armorCd, sk.cd];
+      case "explosion": return [P.explCd, sk.cd];
+      default: return [0, 1];
+    }
+  },
+
   // ---------- per-frame ----------
   updateFrame() {
     const e = this.el;
@@ -79,12 +115,14 @@ const UI = {
     e.lifeNum.textContent = Math.ceil(P.hp);
     e.manaNum.textContent = Math.ceil(P.mp);
     e.xpFill.style.width = (clamp(P.xp / P.xpNeed, 0, 1) * 100).toFixed(1) + "%";
-    // skill cooldowns (conic wipe)
-    this.setCooldown(e.skStrike, P.attackCd, 0.42);
-    this.setCooldown(e.skBolt, P.boltCd, 0.55);
-    this.setCooldown(e.skNova, P.novaCd, 5);
-    e.skBolt.classList.toggle("locked", P.level < 2);
-    e.skNova.classList.toggle("locked", P.level < 4);
+    // skill cooldowns + locks (B-003: class-driven skill bar)
+    for (const sk of classOf(GAME.classId).skills) {
+      const btn = document.getElementById("sk-" + sk.id);
+      if (!btn) continue;
+      const [cd, max] = this.skillCdOf(sk);
+      this.setCooldown(btn, cd, max);
+      btn.classList.toggle("locked", P.level < sk.unlock);
+    }
   },
 
   setCooldown(btn, cd, max) {
@@ -258,4 +296,29 @@ function toggleInventory(open) {
     UI.hideTooltip();
     AudioEngine.sfx.uiClick();
   }
+}
+
+// ---------- B-003: class selection (menu) ----------
+function selectClass(id, silent) {
+  if (!CLASSES[id]) id = "ember";
+  GAME.classId = id;
+  localStorage.setItem("emberfall.class", id);
+  for (const card of document.querySelectorAll(".class-card")) {
+    card.classList.toggle("selected", card.dataset.class === id);
+  }
+  renderClassControls();
+  if (!silent) AudioEngine.sfx.uiClick();
+}
+
+function renderClassControls() {
+  const cls = classOf(GAME.classId);
+  let html = "";
+  for (const sk of cls.skills) {
+    const keys = sk.key.split(" / ").map((k) => "<kbd>" + k.trim() + "</kbd>").join(" ");
+    html += "<span>" + keys + "</span><b>" + sk.name + " — " + sk.desc + "</b>";
+  }
+  html += "<span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>";
+  html += "<span><kbd>I</kbd></span><b>inventory &amp; equipment</b>";
+  html += "<span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>";
+  UI.el.controlsCard.innerHTML = html;
 }

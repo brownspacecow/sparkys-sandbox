@@ -635,6 +635,73 @@ function drawMonster(c, m) {
 }
 
 // ---------- player ----------
+// B-003: skeleton minion — ivory bones, choir-glow eyes, rusty sword
+function drawSkeleton(c, s) {
+  const sx = isoX(s.x, s.y), sy = isoY(s.x, s.y);
+  c.save();
+  c.fillStyle = "rgba(0,0,0,0.35)";
+  c.beginPath(); c.ellipse(sx, sy + 3, 11, 5.5, 0, 0, TAU); c.fill();
+  const bob = Math.sin(s.wobble * 2.2) * 1.2;
+  const py = sy - 12 + bob;
+  const flash = s.hitFlash > 0;
+  const bone = flash ? "#ffffff" : "#d8d2b8";
+  const boneDim = flash ? "#efe8d8" : "#a89f84";
+  c.lineCap = "round";
+  // leg bones
+  c.strokeStyle = boneDim; c.lineWidth = 2;
+  c.beginPath();
+  c.moveTo(sx - 3, py + 6); c.lineTo(sx - 4.5, py + 12);
+  c.moveTo(sx + 3, py + 6); c.lineTo(sx + 4.5, py + 12);
+  c.stroke();
+  // pelvis
+  c.fillStyle = boneDim;
+  c.beginPath(); c.ellipse(sx, py + 5, 4.5, 2.6, 0, 0, TAU); c.fill();
+  // spine
+  c.strokeStyle = bone; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(sx, py + 5); c.lineTo(sx, py - 6); c.stroke();
+  // ribs
+  c.lineWidth = 1.4;
+  for (let i = 0; i < 3; i++) {
+    const ry = py - 4 + i * 3;
+    c.beginPath();
+    c.moveTo(sx - 4.5 + i * 0.7, ry);
+    c.quadraticCurveTo(sx, ry + 2.4, sx + 4.5 - i * 0.7, ry);
+    c.stroke();
+  }
+  // arm bones
+  c.lineWidth = 1.8;
+  c.beginPath();
+  c.moveTo(sx - 4, py - 5); c.lineTo(sx - 7.5, py + 1);
+  c.moveTo(sx + 4, py - 5); c.lineTo(sx + 7.5, py + 1);
+  c.stroke();
+  // rusty sword in the right hand
+  c.strokeStyle = "#8a6a4a"; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(sx + 7.5, py + 1); c.lineTo(sx + 10.5, py - 6); c.stroke();
+  // skull + jaw
+  c.fillStyle = bone;
+  c.beginPath(); c.arc(sx, py - 10, 4.6, 0, TAU); c.fill();
+  c.beginPath(); c.ellipse(sx, py - 6.4, 2.6, 1.6, 0, 0, TAU); c.fill();
+  // eye sockets with a faint choir-glow
+  c.fillStyle = "#14101c";
+  c.fillRect(sx - 2.8, py - 11.6, 2, 2.2);
+  c.fillRect(sx + 0.8, py - 11.6, 2, 2.2);
+  c.fillStyle = "rgba(168,232,160,0.85)";
+  c.shadowColor = "rgba(168,232,160,0.8)"; c.shadowBlur = 4;
+  c.fillRect(sx - 2.3, py - 11.1, 1, 1);
+  c.fillRect(sx + 1.3, py - 11.1, 1, 1);
+  c.shadowBlur = 0;
+  // hp bar (only when hurt — matches monster bar styling)
+  if (s.hp < s.maxHp) {
+    const w = 24, frac = clamp(s.hp / s.maxHp, 0, 1);
+    const bx = sx - w / 2, byy = py - 22;
+    c.fillStyle = "rgba(0,0,0,0.6)";
+    c.fillRect(bx - 1, byy - 1, w + 2, 5);
+    c.fillStyle = "#8fd8a0";
+    c.fillRect(bx, byy, w * frac, 3);
+  }
+  c.restore();
+}
+
 function drawWeapon(c, sx, py) {
   const dxs = (P.faceX - P.faceY) * TW2;
   const dys = (P.faceX + P.faceY) * TH2;
@@ -671,6 +738,22 @@ function drawPlayer(c) {
   if (P.invulnT > 0 && Math.floor(Render.time * 16) % 2 === 0) c.globalAlpha = 0.45;
   const bob = P.moving ? Math.sin(Render.time * 12) * 1.5 : Math.sin(Render.time * 2) * 0.8;
   const py = sy - 14 + bob;
+  // B-003: Bone Armor — ground ring + bone shards orbiting the body (split
+  // front/back so the orbit reads in iso depth)
+  const shards = [];
+  if (P.armorT > 0) {
+    c.save();
+    c.globalAlpha = 0.22 + 0.08 * Math.sin(Render.time * 6);
+    c.strokeStyle = "#d8d2b8";
+    c.lineWidth = 2;
+    c.beginPath(); c.ellipse(sx, sy + 2, 17, 8.5, 0, 0, TAU); c.stroke();
+    c.restore();
+    for (let i = 0; i < 3; i++) {
+      const a = Render.time * 2.4 + (i * TAU) / 3;
+      shards.push({ a, bx: sx + Math.cos(a) * 15, by: py - 4 + Math.sin(a) * 7, back: Math.sin(a) < 0 });
+    }
+    for (const sh of shards) if (sh.back) drawBoneShard(c, sh);
+  }
   // cloak
   c.fillStyle = P.hitFlash > 0 ? "#7a2030" : "#2b2438";
   c.strokeStyle = "#4a3f66";
@@ -693,6 +776,19 @@ function drawPlayer(c) {
   c.fillRect(sx + 1, py - 10, 2, 2);
   c.shadowBlur = 0;
   drawWeapon(c, sx, py);
+  for (const sh of shards) if (!sh.back) drawBoneShard(c, sh);
+  c.restore();
+}
+
+function drawBoneShard(c, sh) {
+  c.save();
+  c.translate(sh.bx, sh.by);
+  c.rotate(sh.a + Math.PI / 2);
+  c.fillStyle = "#d8d2b8";
+  c.shadowColor = "rgba(216,210,184,0.6)"; c.shadowBlur = 5;
+  c.beginPath();
+  c.moveTo(0, -4.5); c.lineTo(1.7, 0); c.lineTo(0, 4.5); c.lineTo(-1.7, 0);
+  c.closePath(); c.fill();
   c.restore();
 }
 
@@ -984,6 +1080,10 @@ function drawDepthSorted(c, dun, ox, oy) {
   for (const m of monsters) {
     if (!dun.explored[Math.floor(m.y) * dun.w + Math.floor(m.x)]) continue;
     list.push({ k: m.x + m.y + 0.2, f: () => drawMonster(c, m) });
+  }
+  for (const s of minions) { // B-003: the choir is depth-sorted with everything else
+    if (!dun.explored[Math.floor(s.y) * dun.w + Math.floor(s.x)]) continue;
+    list.push({ k: s.x + s.y + 0.25, f: () => drawSkeleton(c, s) });
   }
   if (P.alive) list.push({ k: P.x + P.y + 0.3, f: () => drawPlayer(c) });
   list.push({ k: 1e9, f: () => drawProjectiles(c) });
