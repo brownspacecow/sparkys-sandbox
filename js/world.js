@@ -22,6 +22,7 @@ let particles = [];
 let texts = [];
 let groundItems = [];
 let groundGold = [];
+let bloodDecals = [];
 
 // ---------- stats ----------
 const BASE = { hp: 55, mp: 30, dmg: [2, 5], crit: 5, spd: 4.3 };
@@ -88,12 +89,14 @@ function playerDamageRoll() {
   return { total: dmg + fire, phys: dmg, fire, crit };
 }
 
-function tryStrike() {
+function tryStrike(dun) {
   if (P.attackCd > 0 || !P.alive) return false;
   P.attackCd = 0.42;
   P.swingT = 0.22;
   P.swingDir *= -1;
   AudioEngine.sfx.swing();
+  // small forward lunge for presence
+  if (dun) moveWithCollision(P, P.faceX * 0.13, P.faceY * 0.13, P.r, dun);
   const range = 1.85, arcCos = Math.cos(1.15);
   let hitAny = false;
   for (const m of monsters) {
@@ -104,6 +107,7 @@ function tryStrike() {
     const dot = (dx * P.faceX + dy * P.faceY) / (d || 1);
     if (dot < arcCos) continue;
     const roll = playerDamageRoll();
+    GAME.hitStop = Math.max(GAME.hitStop, roll.crit ? 0.045 : 0.02);
     damageMonster(m, roll.total, { crit: roll.crit, fire: roll.fire > 0, burnDps: 2 + P.level * 0.5 });
     addText(m.x, m.y - m.r - 0.35, String(roll.total),
       roll.crit ? "#ffe14d" : roll.fire > 0 ? "#ff9a4d" : "#e8e2d0", roll.crit);
@@ -113,7 +117,7 @@ function tryStrike() {
     }
     const kd = Math.hypot(dx, dy) || 1;
     m.vx += (dx / kd) * 3.2; m.vy += (dy / kd) * 3.2;
-    shakeCamera(roll.crit ? 0.28 : 0.12);
+    shakeCamera(roll.crit ? 0.32 : 0.16);
     hitAny = true;
   }
   return hitAny;
@@ -184,6 +188,12 @@ function hurtPlayer(dmg, src) {
   P.hp -= reduced;
   P.invulnT = 0.5;
   P.hitFlash = 0.3;
+  GAME.hitStop = Math.max(GAME.hitStop, 0.09);
+  if (src && GAME.dun) { // knockback away from the attacker
+    const kdx = P.x - src.x, kdy = P.y - src.y;
+    const kd = Math.hypot(kdx, kdy) || 1;
+    moveWithCollision(P, (kdx / kd) * 0.34, (kdy / kd) * 0.34, P.r, GAME.dun);
+  }
   addText(P.x, P.y - 0.9, "-" + reduced, "#ff4d6b", false);
   AudioEngine.sfx.playerHurt();
   shakeCamera(0.42);
@@ -333,6 +343,13 @@ function updateTexts(dt) {
   }
 }
 
+function updateDecals(dt) {
+  for (let i = bloodDecals.length - 1; i >= 0; i--) {
+    bloodDecals[i].life -= dt;
+    if (bloodDecals[i].life <= 0) bloodDecals.splice(i, 1);
+  }
+}
+
 // ---------- loot drops ----------
 function dropLoot(m) {
   if (chance(m.champion ? 1 : 0.55)) {
@@ -442,7 +459,7 @@ function updatePlayer(dt, dun) {
     } else {
       P.path = [];
       P.vx = P.vy = 0;
-      if (P.attackCd <= 0) tryStrike();
+      if (P.attackCd <= 0) tryStrike(dun);
     }
   } else if (P.path.length) {
     P.moving = followPath(dt, dun);

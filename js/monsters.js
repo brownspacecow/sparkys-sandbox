@@ -52,6 +52,7 @@ function spawnMonsters(dun, depth) {
     const t = MTYPES[type];
     const m = {
       type, x, y, vx: 0, vy: 0,
+      r: t.r,
       hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
       dmg: t.dmg, xp: t.xp, speed: t.speed * rand(0.9, 1.1),
       state: "idle", windupT: 0, attackCd: rand(0, 1), dashT: 0, dashVX: 0, dashVY: 0,
@@ -64,6 +65,7 @@ function spawnMonsters(dun, depth) {
       m.champion = {
         name: pick(CHAMP_PRE) + " " + t.n + " " + pick(CHAMP_SUF),
       };
+      m.r *= 1.25; // champions are visibly bigger
       m.hp = Math.round(m.hp * 2.4); m.maxHp = m.hp;
       m.dmg = [m.dmg[0] * 1.5, m.dmg[1] * 1.5];
       m.speed *= 1.15;
@@ -185,7 +187,8 @@ function damageMonster(m, dmg, opts) {
   opts = opts || {};
   if (m.dead) return;
   m.hp -= dmg;
-  m.hitFlash = 0.12;
+  m.hitFlash = 0.15;
+  shakeCamera(0.05); // micro-shake per hit
   if (m.state === "idle") m.state = "chase";
   if (opts.fire) { m.burnT = Math.max(m.burnT, 2); m.burnDps = Math.max(m.burnDps, opts.burnDps || 2); }
   bloodBurst(m.x, m.y, opts.crit ? 14 : 8);
@@ -197,11 +200,18 @@ function damageMonster(m, dmg, opts) {
 function killMonster(m) {
   if (m.dead) return;
   m.dead = true;
+  const big = !!m.champion || m.type === "brute";
   AudioEngine.sfx.monsterDie();
+  GAME.hitStop = Math.max(GAME.hitStop, big ? 0.06 : 0.038);
+  shakeCamera(big ? 0.45 : 0.2);
+  bloodDecals.push({
+    x: m.x + rand(-0.15, 0.15), y: m.y + rand(-0.15, 0.15),
+    r: m.r * (1.5 + rnd() * 0.9), life: 12, maxLife: 12,
+  });
+  if (bloodDecals.length > 70) bloodDecals.shift();
   bloodBurst(m.x, m.y, m.champion ? 40 : 20);
   burstParticles(m.x, m.y, MTYPES[m.type].color, 10, 2.2);
   P.kills++;
   gainXp(m.xp + (m.champion ? m.champion.xpBonus || 0 : 0), m.x, m.y);
   dropLoot(m);
-  if (m.champion) { shakeCamera(0.5); }
 }

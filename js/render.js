@@ -519,6 +519,20 @@ function drawGroundItems(c, list) {
 }
 
 // ---------- particles / texts / cursor ----------
+function drawDecals(c) {
+  c.save();
+  for (const d of bloodDecals) {
+    const a = clamp(d.life / d.maxLife, 0, 1) * 0.45;
+    c.globalAlpha = a;
+    c.fillStyle = "#3a0a10";
+    const sx = isoX(d.x, d.y), sy = isoY(d.x, d.y);
+    c.beginPath();
+    c.ellipse(sx, sy, d.r * TW2 * 0.9, d.r * TH2 * 0.9, 0, 0, TAU);
+    c.fill();
+  }
+  c.restore();
+}
+
 function drawParticlesWorld(c) {
   c.save();
   c.globalCompositeOperation = "lighter";
@@ -540,7 +554,7 @@ function drawTextsWorld(c) {
   for (const t of texts) {
     const a = clamp(t.life / t.maxLife, 0, 1);
     c.globalAlpha = a;
-    c.font = (t.crit ? "800 17px " : "700 13px ") + "Georgia, serif";
+    c.font = (t.crit ? "800 " + Math.round(16 + 9 * (t.life / t.maxLife)) + "px " : "700 13px ") + "Georgia, serif";
     c.fillStyle = t.color;
     c.shadowColor = "rgba(0,0,0,0.9)";
     c.shadowBlur = 4;
@@ -685,6 +699,7 @@ function renderGame(dun, dt) {
   c.save();
   c.translate(ox, oy);
   drawFloor(c, dun, baseOx, baseOy);
+  drawDecals(c);
   drawDepthSorted(c, dun, ox, oy);
   drawParticlesWorld(c);
   drawTextsWorld(c);

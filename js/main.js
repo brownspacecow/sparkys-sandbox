@@ -8,6 +8,7 @@ const GAME = {
   seed: 0, depth: 1, runTime: 0,
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
+  hitStop: 0, // freeze-frame timer for combat impact
   best: {
     depth: +(localStorage.getItem("emberfall.bestDepth") || 0),
     gold: +(localStorage.getItem("emberfall.bestGold") || 0),
@@ -46,6 +47,8 @@ function newRun() {
   P.target = null; P.path = [];
   P.attackCd = P.boltCd = P.novaCd = 0;
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
+  bloodDecals = [];
+  GAME.hitStop = 0;
   GAME.best.runs++;
   localStorage.setItem("emberfall.runs", String(GAME.best.runs));
   loadDepth(1);
@@ -65,7 +68,7 @@ function loadDepth(d) {
   P.vx = P.vy = 0;
   P.path = []; P.target = null;
   projectiles = []; groundItems = []; groundGold = [];
-  particles = []; texts = [];
+  particles = []; texts = []; bloodDecals = [];
   Render.camX = isoX(P.x, P.y);
   Render.camY = isoY(P.x, P.y) - 24;
   updateExplored(GAME.dun, P.x, P.y);
@@ -182,17 +185,22 @@ function frame(now) {
   if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "paused") handleGlobalKeys();
 
   if (GAME.state === "playing") {
-    GAME.runTime += dt;
-    handleInput();
-    updatePlayer(dt, GAME.dun);
-    updateMonsters(dt, GAME.dun, P);
-    updateProjectiles(dt, GAME.dun);
-    updateGround(dt);
-    updateParticles(dt);
-    updateTexts(dt);
-    updateExplored(GAME.dun, P.x, P.y);
-    UI.updateFrame();
-    if (tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) descend();
+    if (GAME.hitStop > 0) {
+      GAME.hitStop = Math.max(0, GAME.hitStop - dt); // freeze-frame: world pauses, rendering continues
+    } else {
+      GAME.runTime += dt;
+      handleInput();
+      updatePlayer(dt, GAME.dun);
+      updateMonsters(dt, GAME.dun, P);
+      updateProjectiles(dt, GAME.dun);
+      updateGround(dt);
+      updateParticles(dt);
+      updateTexts(dt);
+      updateDecals(dt);
+      updateExplored(GAME.dun, P.x, P.y);
+      UI.updateFrame();
+      if (tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) descend();
+    }
   } else if (GAME.state === "dead") {
     updateParticles(dt);
     updateTexts(dt);

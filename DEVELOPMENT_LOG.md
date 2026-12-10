@@ -68,3 +68,39 @@ avoid copying IP outright.
 **Next priorities:** B-001 combat feel (hit-stop/knockback), B-004 AI v2
 (monster stacking during chases confirmed in testing — needs separation +
 LoS aggro), B-002 champion affixes/auras.
+
+---
+
+## Cycle 2 — 2026-12-10 — B-001 combat feel pass (+ critical bug found)
+
+**Changed:**
+- **B-001 implemented:** hit-stop freeze frames (hit 20ms, crit 45ms, kill
+  38–60ms, player-hit 90ms), micro-shake per hit, kill shake tuning (0.2
+  normal / 0.45 big), forward lunge on strike (0.13 tiles), player knockback
+  when hit (0.34 tiles), blood decals (12s decay, cap 70), crit damage-text
+  pop, champions +25% size. hitStop clamped ≥ 0.
+- **CRITICAL FIX: monsters had no `r` (radius) field.** `spawnMonsters` never
+  set it. One missing field silently broke: player projectile collisions
+  (NaN → bolts/bullets never hit monsters), monster contact damage, champion
+  rings, windup telegraph rings, monster shadows, enemy hover highlight.
+  Melee "worked" only because `d > range + NaN` is false, skipping the range
+  check. Found via cycle-2 testing (decal radius serialized as `null` →
+  traced to `undefined m.r`).
+
+**Why:** Standing directive: infinite improvement loop, highest-ROI first.
+B-001 was backlog #1. The `r` bug surfaced during B-001 verification and was
+fixed immediately — it blocked all ranged combat.
+
+**Results:**
+- Verified in headless browser: bolt hit on frozen dummy (hp 50 → 39.6 incl.
+  burn DoT), contact damage on player (64 → 51), blood decals spawn/decay
+  with valid radii, champion ring + name label render (screenshot-confirmed),
+  zero JS errors.
+- Test-hygiene lessons (false alarms, not game bugs): decals expired between
+  test calls; my test script double-applied the champion transform to a
+  natural champion (17→41→98 hp); a dead-state freeze invalidated one bolt
+  test (re-verified clean). Always check GAME.state before combat probes.
+
+**Next priorities:** B-004 AI v2 (separation force, LoS aggro, monster
+pathfinding), then B-015 visual fidelity pass (screenshot review flagged
+"prototype-y" visuals), then B-002 champion affixes/auras.

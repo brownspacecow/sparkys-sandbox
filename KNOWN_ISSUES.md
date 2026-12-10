@@ -21,6 +21,11 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [high] **Monsters had no radius field (`r`)** — one missing field silently
+  broke projectile collisions (bolts/bullets never hit), contact damage,
+  champion rings, windup telegraphs, and shadows (all NaN geometry). Found
+  cycle 2 via decal-radius probe; fixed in spawnMonsters (+ champion size
+  bump). Verified: bolt hit, contact damage, rings render.
 - [high] Monster windup deadlock — monsters froze in `windup` state on top
   of the player, never attacking (chase branch reset the timer each frame).
   Fixed cycle 1: windup is now an exclusive AI state with `continue`.
