@@ -56,6 +56,8 @@ function newRun(classId) {
   P.gold = 0; P.kills = 0;
   P.potions = { hp: 3, mp: 2 };
   P.potionCd = 0;
+  P.scrolls = 2; // B-007: two scrolls to open with — the identify loop must be teachable
+  P.pickupItem = null; // B-007
   P.equip = starterGear(GAME.classId);
   P.inv = [];
   recalcStats();
@@ -102,6 +104,7 @@ function loadDepth(d) {
   P.y = GAME.dun.entry.y + 0.5;
   P.vx = P.vy = 0;
   P.path = []; P.target = null;
+  P.pickupItem = null; // B-007: the choir descends; so does the loot order — reset
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
   // B-003: the choir descends with you — reposition minions around the entry
   for (const s of minions) {
@@ -164,6 +167,30 @@ function clickWorld(px, py) {
 
 function handleInput() {
   if (Input.leftClick) {
+    // B-007: ground gear is click-pickup (D2-style) — hit-test items first,
+    // so a click on loot never doubles as a move/attack order
+    const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
+    let bestG = null, bestGD = 40 * 40;
+    for (const g of groundItems) {
+      if (g.kind !== "item" || g.noPickup > 0) continue;
+      const gx = isoX(g.x, g.y) + vox, gy = isoY(g.x, g.y) + voy - 5;
+      const ddx = gx - Input.leftClick.px, ddy = gy - Input.leftClick.py;
+      const dd = ddx * ddx + ddy * ddy;
+      if (dd < bestGD) { bestGD = dd; bestG = g; }
+    }
+    if (bestG) {
+      if (dist2(bestG.x, bestG.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE) {
+        pickupGroundItem(bestG); // in reach — take it now
+      } else {
+        // out of reach — walk over and claim it on arrival
+        P.target = null;
+        const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
+        if (path.length) { P.pickupItem = bestG; P.path = path; }
+        else if (dist2(bestG.x, bestG.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE) pickupGroundItem(bestG);
+      }
+      Input.leftClick = null;
+      return;
+    }
     // screen-space hit test: nearest monster within 52px of the click (D2-style generous radius)
     const ox = Render.W / 2 - Render.camX, oy = Render.H / 2 - Render.camY;
     let bestM = null, bestD = 52 * 52;
@@ -178,8 +205,10 @@ function handleInput() {
     if (bestM) {
       P.target = bestM;
       P.path = [];
+      P.pickupItem = null; // B-007: a new order cancels any walk-to-pickup
     } else if (GAME.dun && !isSolid(GAME.dun, w.x, w.y)) {
       P.target = null;
+      P.pickupItem = null; // B-007
       P.path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(w.x), Math.floor(w.y));
     }
     Input.leftClick = null;

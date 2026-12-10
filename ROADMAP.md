@@ -33,7 +33,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       ("Bone Choir" summoner), skill variants.
 - [ ] **v0.3 — Loot depth**: uniques pool expansion, item identification
       (scrolls), sockets + runes, salvage, set pieces, ground-item control
-      (D2-style click pickup, /gold stacks).
+      (D2-style click pickup, /gold stacks). *(cycle 9: identification +
+      click pickup landed — B-007a; sockets/runes/salvage/gold stacks remain
+      as B-007b.)*
 - [x] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
       Ember Keep → King's Court) with palette/tileset variation, boss at depth
       5, win-condition boss at depth 10. *(cycle 7: both bosses — The

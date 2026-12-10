@@ -576,3 +576,92 @@ pickup first — the other half of the D2 soul and the v0.3 milestone opener),
 then B-008 minimap/automap (boss depths are the biggest rooms in the game),
 then B-010 audio suite v2 (combat intensity layer — the ambient bed is now
 biome-aware, so the next audio win is fight-aware).
+
+---
+
+## Cycle 9 — 2026-12-10 — B-007a loot v2 part 1: identification + click pickup
+
+**Changed:**
+- **B-007 split and part 1 shipped** (items/world/main/ui/render/audio/
+  bosses/index.html). Scope per the backlog note: identification + ground-item
+  click pickup first; sockets/runes/salvage/gold-stacks remain as B-007b.
+  - **Item identification**: magic/rare/unique gear now drops **unidentified**
+    (`item.unid`). Unidentified gear displays its **base type only**
+    (`dispName()` — affix names never leak), tooltips hide all properties and
+    show "Unidentified · click to read an Identify Scroll over it (N in
+    reserve)", inventory cells get a dashed border + "click to read a scroll"
+    sub-line, and `equipFromInv` refuses unidentified gear. Clicking an
+    unidentified inventory cell reads a scroll: consumes 1, reveals the true
+    name/stats, particles + a three-note revelation arpeggio (`sfx.identify`).
+  - **Identify Scrolls**: a new belt slot (parchment icon + count, no hotkey —
+    they're consumed by clicking gear, not drunk). Runs open with **2 scrolls**
+    (teachable economy; menu lore updated). Drops: ~6% of normal kills, 30% of
+    champion kills, and every boss hoard drops 2. Scrolls are walk-over
+    consumables like potions (`sfx.scroll`, parchment rustle).
+  - **Ground-item click pickup (D2-style)**: gear is **no longer auto-picked-up
+    on walk-over**. Clicking a ground item within 1.7 tiles takes it instantly;
+    clicking from farther walks the path over and claims it on arrival
+    (`P.pickupItem`, cancelled by any move/attack order, cleared on depth
+    change). Hovering an item brightens it, draws a take-me ring, and shows
+    "Click to take" / "Click — walk over & take". Gold, potions and scrolls
+    keep walk-over pickup (consumable flow — recorded judgment call).
+  - **Ground labels reworked**: nearby/hovered gear shows base-name-or-full-name
+    + "Unidentified" or rarity/iLvl line + hover hint, stacked without collision;
+    scrolls render as a rolled-parchment sprite with an "Identify Scroll" label.
+- **Bug fixed (pre-existing, found by this cycle's tooltip test): ring slot
+  labels read "undefined".** Dropped rings carry `slot: "ring"` until equipped,
+  but `SLOT_LABEL` has no `"ring"` key — every direct `SLOT_LABEL[it.slot]`
+  lookup (tooltips, both rarity branches) printed "undefined · iLvl N". Fixed
+  with `slotLabelOf(it)` (normalizes ring → ringA), used in tooltips + inventory.
+- Judgment calls (recorded):
+  - **Unidentified gear cannot be equipped** (D2 lets you wear unids with hidden
+    stats; we can't model "hidden but applied" cleanly in a list inventory, and
+    the gate makes scrolls matter). The rarity **color still shows** on ground
+    diamonds + inventory borders — the rarity tease survives, the name doesn't.
+  - Scrolls are a **counter, not inventory items** — they never eat a grid slot
+    (bounded scope; a stackable inventory system is B-007b+ territory).
+  - Hover hint text lives in the **canvas label layer**, not the DOM tooltip —
+    ground items have no DOM nodes, and the canvas label already tracks them.
+  - Label/sprite occlusion (a ground label passing behind the player) is
+    unchanged depth-sort behavior — same as D2; not chased this cycle.
+
+**Why:** Backlog #1 by ROI, split as its own note directed. Identification +
+click pickup are the two halves of the D2 loot soul that were missing: right
+now loot was a walk-over formality; now every non-common drop is a decision
+(take it? identify it? it might be great — or you're out of scrolls).
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- Run boots: `P.scrolls` 2, belt slot renders count 2; menu lore updated.
+- **No auto-pickup**: magic item placed on the player's feet stayed on the
+  ground for 1.6 s of live frames (inv 0); scroll placed on feet WAS collected
+  (2 → 3, belt synced) — consumable flow preserved.
+- **Click pickup (real mousedown on canvas)**: in-reach item (dist² 0) →
+  instant pickup, unid flag intact, ground cleared. Far item (4 tiles, 4-waypoint
+  path) → `pickupItem` set, walked to (28.3, 28.5), claimed on arrival, target
+  cleared.
+- **Identify loop**: inventory shows base names ("Silver Ring", "Bone Amulet")
+  + dashed unid cells; click → scroll 2→1, belt synced, full name revealed,
+  cell re-rendered. Zero-scroll click → "You need an Identify Scroll" toast,
+  item untouched, and direct `equipFromInv` on unids is blocked (no ring
+  equipped). Identified item still equips normally (regression).
+- **Tooltip fix verified**: ring tooltip now reads "Unidentified · Ring ·
+  iLvl 4" — no "undefined" anywhere; identified rare shows "Rare · Weapon ·
+  iLvl 4" + stat list.
+- **Drop economy**: 200 normal dropLoot rolls → 14 scrolls / 22 items / 27
+  potions; 100 champion rolls → 33 scrolls — matches the 6% / 30% design.
+- **Boss loot**: fake-warden `bossLoot` → unique Gravebound Chains (**unid**)
+  + 2 potions + 2 scrolls.
+- **Regression**: plain click-to-move still paths and walks (4 waypoints,
+  completed); `GAME.state` playing throughout; error array empty at every step.
+- Screenshot-reviewed twice: hover stack ("Click to take" / "Unidentified" /
+  gold base name) renders cleanly with the take-me ring; second item shows
+  blue name + rarity line; scroll parchment sprite renders; HUD shows the new
+  scroll slot. First review pass flagged "label collision" — crop inspection
+  showed it was the player sprite occluding a distant label (normal depth
+  sorting), not text-on-text; staging had also placed items adjacent.
+
+**Next priorities:** B-008 minimap/automap (small scope, boss depths are the
+biggest rooms; now the top of the ranking), then B-010 combat-intensity audio,
+then B-007b (sockets + runes, salvage, /gold stacks) — the loot loop's last
+mile.

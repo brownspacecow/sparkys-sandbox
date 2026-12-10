@@ -5,9 +5,9 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) — the other half of the D2 soul; big scope, consider splitting (identify + click-pickup first) | todo |
-| 2 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths; boss depths are the biggest rooms in the game | todo |
-| 3 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; the ambient bed is now biome-aware (B-006) — the missing layer is combat intensity under the drones | todo |
+| 1 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths; boss depths are the biggest rooms in the game. Small scope, quick win — promoted to #1 after cycle 9 | todo |
+| 2 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; the ambient bed is now biome-aware (B-006) — the missing layer is combat intensity under the drones | todo |
+| 3 | B-007b | Loot v2 remainder: sockets + simple runes, salvage for gold, /gold stacks | The loot loop's last mile; identification + click pickup shipped cycle 9 (B-007a). Big scope — keep split | todo |
 | 4 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
 | 5 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; biomes now give deaths a *place* | todo |
 | 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
@@ -51,3 +51,11 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   drone tuning + bell scales via `AudioEngine.setZone`. Also fixed the King's
   ember-rain scatter zones landing on walls (floor re-roll). See
   DEVELOPMENT_LOG cycle 8. Completes the v0.4 milestone.
+- **B-007a (cycle 9): loot v2 part 1 — identification + click pickup** —
+  non-common gear drops unidentified (base name only, no stats, can't equip);
+  Identify Scrolls (belt counter, 2 to start, ~6%/30% normal/champ drops, boss
+  hoards +2) are read by clicking unidentified gear; ground gear is now
+  click-pickup D2-style (in-reach click takes it, far click walks over &
+  claims) with hover labels + take-me ring; gold/potions/scrolls stay
+  walk-over. Also fixed the pre-existing ring-slot "undefined" tooltip label.
+  See DEVELOPMENT_LOG cycle 9. Remainder split out as B-007b.

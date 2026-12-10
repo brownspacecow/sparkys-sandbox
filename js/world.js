@@ -8,6 +8,7 @@ const P = {
   hp: 1, mp: 1, level: 1, xp: 0, xpNeed: 40,
   gold: 0, kills: 0,
   potions: { hp: 3, mp: 2 }, potionCd: 0,
+  scrolls: 0, pickupItem: null,           // B-007: identify scrolls + walk-to-pickup target
   equip: null, inv: [],
   stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
   path: [], target: null, repathT: 0,
@@ -240,6 +241,7 @@ function hurtPlayer(dmg, src) {
 function equipFromInv(i) {
   const it = P.inv[i];
   if (!it) return;
+  if (it.unid) { UI.toast("Unidentified — read an Identify Scroll over it first", "#d8d2b8"); return; } // B-007
   let slot = it.slot;
   if (slot === "ring") slot = !P.equip.ringA ? "ringA" : !P.equip.ringB ? "ringB" : "ringA";
   const old = P.equip[slot];
@@ -405,9 +407,15 @@ function dropLoot(m) {
     if (m.champion) rarity = chance(0.35) ? "unique" : chance(0.55) ? "rare" : "magic"; // B-002: better odds
     groundItems.push({ x: m.x, y: m.y, kind: "item", item: rollItem(GAME.depth, rarity), bob: rand(0, 6), noPickup: 0 });
   }
+  // B-007: identify scrolls — the fuel for the identify loop
+  if (chance(m.champion ? 0.3 : 0.06)) {
+    groundItems.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), kind: "scroll", bob: rand(0, 6), noPickup: 0 });
+  }
 }
 
 function updateGround(dt) {
+  // B-007: a walk-to-pickup target that left the ground (or the depth) is dropped
+  if (P.pickupItem && groundItems.indexOf(P.pickupItem) < 0) P.pickupItem = null;
   for (let i = groundGold.length - 1; i >= 0; i--) {
     const g = groundGold[i];
     g.bob += dt * 3;
@@ -423,24 +431,68 @@ function updateGround(dt) {
     const g = groundItems[i];
     g.bob += dt * 3;
     if (g.noPickup > 0) { g.noPickup -= dt; continue; }
-    if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
-      if (g.kind === "potion") {
+    if (g.kind === "scroll") {
+      // B-007: scrolls are consumables — they ride along on walk-over
+      if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
+        P.scrolls++;
+        AudioEngine.sfx.scroll();
+        UI.toast("Identify Scroll", "#d8d2b8");
+        UI.updateBelt();
+        groundItems.splice(i, 1);
+      }
+      continue;
+    }
+    if (g.kind === "potion") {
+      if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
         if (P.potions[g.potionType] >= 8) { UI.toast("Potion belt full"); continue; }
         P.potions[g.potionType]++;
         AudioEngine.sfx.pickup("common");
         UI.toast((g.potionType === "hp" ? "Health" : "Mana") + " potion");
         UI.updateBelt();
         groundItems.splice(i, 1);
-      } else {
-        if (P.inv.length >= INV_MAX) { UI.toast("Inventory full — item left on the ground"); continue; }
-        P.inv.push(g.item);
-        AudioEngine.sfx.pickup(g.item.rarity);
-        UI.toast("Picked up: " + g.item.name, RARITY_COLOR[g.item.rarity]);
-        UI.updateInv();
-        groundItems.splice(i, 1);
       }
+      continue;
+    }
+    // B-007: gear is NO LONGER auto-picked-up — it is clicked (D2-style).
+    // Walking onto a walk-to-pickup target claims it on arrival.
+    if (P.pickupItem === g && dist2(g.x, g.y, P.x, P.y) < PICKUP_RANGE * PICKUP_RANGE) {
+      pickupGroundItem(g);
     }
   }
+}
+
+// B-007: D2-style ground-item control — click to take, or click from afar to
+// walk over and claim. Gold and potions stay walk-over (consumable flow).
+const PICKUP_RANGE = 1.7;
+
+function pickupGroundItem(g) {
+  const i = groundItems.indexOf(g);
+  if (i < 0) return;
+  if (P.inv.length >= INV_MAX) {
+    if (P.pickupItem === g) P.pickupItem = null;
+    UI.toast("Inventory full — item left on the ground");
+    return;
+  }
+  groundItems.splice(i, 1);
+  P.inv.push(g.item);
+  if (P.pickupItem === g) P.pickupItem = null;
+  AudioEngine.sfx.pickup(g.item.rarity);
+  UI.toast("Picked up: " + dispName(g.item), RARITY_COLOR[g.item.rarity]);
+  UI.updateInv();
+}
+
+// B-007: read an Identify Scroll over an unidentified item
+function identifyItem(i) {
+  const it = P.inv[i];
+  if (!it || !it.unid) return;
+  if (P.scrolls <= 0) { UI.toast("You need an Identify Scroll", "#d8d2b8"); return; }
+  P.scrolls--;
+  it.unid = false;
+  AudioEngine.sfx.identify();
+  burstParticles(P.x, P.y - 0.4, "#d8d2b8", 16, 2.2);
+  UI.toast("Identified: " + it.name, RARITY_COLOR[it.rarity]);
+  UI.updateBelt();
+  UI.updateInv();
 }
 
 // ---------- player update ----------

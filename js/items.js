@@ -105,6 +105,7 @@ function rollItem(depth, forceRarity) {
   const item = {
     id: ++ITEM_UID, slot, rarity, ilvl,
     base: base.n, name: base.n, stats: {}, affixes: [], flavor: "",
+    unid: rarity !== "common", // B-007: non-common drops land unidentified
   };
   if (base.dmg) { item.stats.dmgMin = base.dmg[0]; item.stats.dmgMax = base.dmg[1]; }
   if (base.fire) { item.stats.fireMin = base.fire[0]; item.stats.fireMax = base.fire[1]; }
@@ -153,6 +154,12 @@ function rollItem(depth, forceRarity) {
   return item;
 }
 
+// B-007: display name — unidentified gear shows its base type only (D2 style),
+// so affix names never leak before a scroll is read over the item.
+function dispName(it) {
+  return it.unid ? it.base : it.name;
+}
+
 // tooltip lines for an item
 function itemStatLines(it) {
   const s = it.stats, lines = [];
@@ -173,6 +180,11 @@ const SLOT_LABEL = {
   weapon: "Weapon", helm: "Helm", chest: "Armor", boots: "Boots",
   ringA: "Ring", ringB: "Ring", amulet: "Amulet",
 };
+// B-007 fix: dropped rings carry slot "ring" until equipped — SLOT_LABEL has
+// no "ring" key, so every direct SLOT_LABEL[it.slot] lookup read "undefined"
+function slotLabelOf(it) {
+  return SLOT_LABEL[it.slot === "ring" ? "ringA" : it.slot] || it.slot;
+}
 
 function starterGear(classId) {
   // B-003: each class opens with its own worn weapon

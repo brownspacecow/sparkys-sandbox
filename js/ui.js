@@ -24,6 +24,7 @@ const UI = {
       manaFill: $("mana-fill"), manaNum: $("mana-num"),
       skills: $("skills"), controlsCard: $("controls-card"),
       hpCount: $("hp-count"), mpCount: $("mp-count"),
+      scrollCount: $("scroll-count"), // B-007
       equipGrid: $("equip-grid"), invGrid: $("inv-grid"), statList: $("stat-list"),
       banner: $("banner"), toasts: $("toasts"), dmgFlash: $("dmg-flash"), fade: $("fade"),
       menuBest: $("menu-best"),
@@ -43,10 +44,14 @@ const UI = {
       card.addEventListener("click", () => selectClass(card.dataset.class));
     }
     selectClass(GAME.classId, true); // sync cards + controls to the stored choice
-    // inventory delegation
+    // inventory delegation — B-007: clicking an unidentified item reads a
+    // scroll over it; clicking identified gear equips it
     this.el.invGrid.addEventListener("click", (e) => {
       const cell = e.target.closest("[data-idx]");
-      if (cell) equipFromInv(+cell.dataset.idx);
+      if (!cell) return;
+      const it = P.inv[+cell.dataset.idx];
+      if (it && it.unid) identifyItem(+cell.dataset.idx);
+      else equipFromInv(+cell.dataset.idx);
     });
     this.el.invGrid.addEventListener("contextmenu", (e) => {
       const cell = e.target.closest("[data-idx]");
@@ -159,6 +164,7 @@ const UI = {
   updateBelt() {
     this.el.hpCount.textContent = P.potions.hp;
     this.el.mpCount.textContent = P.potions.mp;
+    if (this.el.scrollCount) this.el.scrollCount.textContent = P.scrolls; // B-007
   },
 
   // ---------- inventory ----------
@@ -180,15 +186,18 @@ const UI = {
       const it = P.equip[node.dataset.slot];
       if (it) attachTooltip(node, it);
     }
-    // inventory grid
+    // inventory grid — B-007: unidentified gear shows its base type only
     let invHtml = "";
     for (let i = 0; i < INV_MAX; i++) {
       const it = P.inv[i];
       if (it) {
         const col = RARITY_COLOR[it.rarity];
-        invHtml += '<div class="inv-cell filled" data-idx="' + i + '" style="border-color:' + col + '">' +
-          '<span class="inv-name" style="color:' + col + '">' + it.name + "</span>" +
-          '<span class="inv-sub">' + SLOT_LABEL[it.slot === "ring" ? "ringA" : it.slot] + " · iLvl " + it.ilvl + "</span></div>";
+        const sub = it.unid
+          ? "Unidentified · click to read a scroll"
+          : slotLabelOf(it) + " · iLvl " + it.ilvl;
+        invHtml += '<div class="inv-cell filled' + (it.unid ? " unid" : "") + '" data-idx="' + i + '" style="border-color:' + col + '">' +
+          '<span class="inv-name" style="color:' + col + '">' + dispName(it) + "</span>" +
+          '<span class="inv-sub">' + sub + "</span></div>";
       } else {
         invHtml += '<div class="inv-cell"></div>';
       }
@@ -210,16 +219,26 @@ const UI = {
       "<div><span>Critical</span><b>" + s.crit + "%</b></div>" +
       "<div><span>Movement</span><b>" + s.spd.toFixed(1) + "</b></div>" +
       (s.lifesteal > 0 ? "<div><span>Life steal</span><b>" + s.lifesteal + "%</b></div>" : "") +
-      "<div class='inv-hint'>Click item: equip · Right-click: drop</div>";
+      "<div class='inv-hint'>Click item: identify (scroll) / equip · Right-click: drop · Scrolls: " + P.scrolls + "</div>";
   },
 
   showTooltip(it, x, y) {
     const t = this.el.tooltip;
     const col = RARITY_COLOR[it.rarity];
-    let html = '<div class="tt-name" style="color:' + col + '">' + it.name + "</div>";
+    let html = '<div class="tt-name" style="color:' + col + '">' + dispName(it) + "</div>";
+    if (it.unid) {
+      // B-007: unidentified — base type only, no properties revealed
+      html += '<div class="tt-rarity">Unidentified · ' + slotLabelOf(it) + " · iLvl " + it.ilvl + "</div>";
+      html += '<div class="tt-unid">Click to read an Identify Scroll over it<br>(' + P.scrolls + " in reserve)</div>";
+      t.innerHTML = html;
+      t.classList.remove("hidden");
+      t.style.left = clamp(x + 16, 8, window.innerWidth - 280) + "px";
+      t.style.top = clamp(y + 12, 8, window.innerHeight - 200) + "px";
+      return;
+    }
     if (it.rarity !== "common")
-      html += '<div class="tt-rarity">' + RARITY_LABEL[it.rarity] + " · " + SLOT_LABEL[it.slot] + " · iLvl " + it.ilvl + "</div>";
-    else html += '<div class="tt-rarity">' + SLOT_LABEL[it.slot] + " · iLvl " + it.ilvl + "</div>";
+      html += '<div class="tt-rarity">' + RARITY_LABEL[it.rarity] + " · " + slotLabelOf(it) + " · iLvl " + it.ilvl + "</div>";
+    else html += '<div class="tt-rarity">' + slotLabelOf(it) + " · iLvl " + it.ilvl + "</div>";
     html += "<ul>";
     for (const line of itemStatLines(it)) html += "<li>" + line + "</li>";
     html += "</ul>";

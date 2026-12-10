@@ -339,6 +339,9 @@ function bossLoot(m) {
   });
   groundItems.push({ x: m.x, y: m.y + 0.6, kind: "potion", potionType: "hp", bob: rand(0, 6), noPickup: 0 });
   groundItems.push({ x: m.x + 0.6, y: m.y - 0.3, kind: "potion", potionType: "mp", bob: rand(0, 6), noPickup: 0 });
+  // B-007: a warden's hoard includes the tools to read it
+  groundItems.push({ x: m.x - 0.6, y: m.y - 0.4, kind: "scroll", bob: rand(0, 6), noPickup: 0.4 });
+  groundItems.push({ x: m.x + 0.2, y: m.y + 0.9, kind: "scroll", bob: rand(0, 6), noPickup: 0.4 });
 }
 
 // ---------- rendering ----------

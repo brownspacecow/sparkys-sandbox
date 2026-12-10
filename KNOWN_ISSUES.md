@@ -7,8 +7,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 - [low] Monster A* is 4-directional — blind-chase paths can look boxy in
   open areas. Cosmetic; B-016 may add 8-dir smoothing.
-- [low] Loot is auto-picked-up on walk-over (D2 uses click pickup) — v0.1
-  simplification; B-007 adds proper ground control.
 - [low] Inventory is a list, not D2's grid — deliberate v0.1 simplification.
 - [low] Audio starts only after the first user gesture (browser autoplay
   policy) — handled: AudioEngine.init() runs on the Descend click.
@@ -36,6 +34,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] Loot was auto-picked-up on walk-over (D2 uses click pickup) — fixed
+  cycle 9 (B-007a): ground gear is now click-pickup (in-reach click takes it,
+  far click walks over & claims on arrival, with hover labels + take-me ring);
+  gold/potions/identify-scrolls deliberately stay walk-over consumables.
+- [low] Ring tooltips/inventory read "undefined · iLvl N" — dropped rings carry
+  `slot: "ring"` but SLOT_LABEL has no "ring" key; found cycle 9 via the
+  identify tooltip test, fixed with `slotLabelOf()` normalization.
 - [low] King's Ember Rain scatter zones could land on wall tiles (wasted
   telegraphs) — fixed cycle 8 (B-006): scatter zones re-roll onto floor tiles
   (up to 8 tries); verified 5/5 zones on floor at depth 10. The first zone

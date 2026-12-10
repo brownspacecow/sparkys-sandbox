@@ -70,6 +70,9 @@
     background:#3a3048;border-radius:2px 2px 0 0}
   .potion.hp{background:linear-gradient(180deg,#ff5d78,#8a1226);box-shadow:0 0 8px rgba(255,60,90,.5)}
   .potion.mp{background:linear-gradient(180deg,#6f8cff,#1a2a6a);box-shadow:0 0 8px rgba(90,120,255,.5)}
+  .scroll-ico{width:11px;height:14px;border-radius:2px;position:relative; /* B-007: identify scroll */
+    background:linear-gradient(180deg,#e8e0c8,#b8ad8c);box-shadow:0 0 7px rgba(216,210,184,.35)}
+  .scroll-ico::before{content:"";position:absolute;top:2px;left:2px;right:2px;height:1px;background:rgba(70,58,34,.55);box-shadow:0 3px 0 rgba(70,58,34,.55),0 6px 0 rgba(70,58,34,.55)}
   .slot .count{position:absolute;bottom:2px;right:5px;font-size:.68rem;color:var(--text);font-weight:700}
   .slot .key{position:absolute;top:2px;left:5px;font-size:.58rem;color:var(--dim)}
 
@@ -130,6 +133,8 @@
   .inv-name{display:block;font-family:Georgia,serif;font-size:.72rem;line-height:1.25;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .inv-sub{display:block;font-size:.58rem;color:var(--dim);margin-top:3px}
+  .inv-cell.unid{border-style:dashed} /* B-007: unidentified gear reads as "unread" */
+  .inv-cell.unid .inv-sub{color:#8a7f5c;font-style:italic}
 
   /* ---------- tooltip ---------- */
   #tooltip{position:fixed;z-index:20;max-width:270px;background:rgba(12,9,17,.96);
@@ -141,6 +146,8 @@
   #tooltip li{font-size:.78rem;color:#a8d8a8;padding:1.5px 0}
   .tt-flavor{margin-top:8px;font-size:.72rem;color:#6a6252;font-style:italic;
     font-family:Georgia,serif;border-top:1px solid var(--line);padding-top:6px}
+  .tt-unid{margin-top:6px;font-size:.72rem;color:#8a7f5c;font-style:italic;
+    font-family:Georgia,serif;border-top:1px dashed var(--line);padding-top:6px} /* B-007 */
 
   /* ---------- overlays ---------- */
   .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
@@ -224,6 +231,7 @@
       <div id="belt">
         <div class="slot" id="slot-hp"><div class="potion hp"></div><span class="count" id="hp-count">3</span><span class="key">1</span></div>
         <div class="slot" id="slot-mp"><div class="potion mp"></div><span class="count" id="mp-count">2</span><span class="key">2</span></div>
+        <div class="slot" id="slot-scroll" title="Identify Scrolls — click unidentified gear in the inventory to read it"><div class="scroll-ico"></div><span class="count" id="scroll-count">2</span></div>
       </div>
     </div>
     <div class="orb" id="mana-orb"><div class="orb-fill" id="mana-fill"></div><span class="orb-num" id="mana-num">30</span></div>
@@ -249,8 +257,8 @@
   <div class="game-title">EMBERFALL</div>
   <div class="game-sub">an original diablo-inspired roguelike</div>
   <div class="lore">The ash-choked court of the Ashen King lies ten depths down.
-     What you carry in — a worn weapon and three potions — is what you carry out.
-     Nothing else survives the dark. Not even you.</div>
+     What you carry in — a worn weapon, three potions, two scrolls of identification —
+     is what you carry out. Nothing else survives the dark. Not even you.</div>
   <div class="class-pick">
     <div class="class-card selected" data-class="ember">
       <div class="cc-glyph">⚔</div>

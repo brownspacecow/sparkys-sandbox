@@ -101,6 +101,12 @@ const AudioEngine = (() => {
         setTimeout(() => tone({ type: "triangle", f0: base * 1.5, dur: 0.14, vol: 0.13 }), 85);
     },
     gold() { tone({ type: "square", f0: 1150, f1: 1650, dur: 0.06, vol: 0.07 }); },
+    scroll() { noise({ dur: 0.14, vol: 0.09, f0: 2600, f1: 900, type: "bandpass", q: 1.4 }); }, // B-007: parchment rustle
+    identify() { // B-007: a short revelation arpeggio
+      tone({ type: "triangle", f0: 659.3, dur: 0.1, vol: 0.14 });
+      setTimeout(() => tone({ type: "triangle", f0: 880, dur: 0.12, vol: 0.14 }), 90);
+      setTimeout(() => tone({ type: "triangle", f0: 1318.5, dur: 0.2, vol: 0.12 }), 185);
+    },
     stairs() {
       noise({ dur: 0.8, vol: 0.28, f0: 320, f1: 45 });
       tone({ type: "sine", f0: 72, f1: 38, dur: 0.8, vol: 0.3 });

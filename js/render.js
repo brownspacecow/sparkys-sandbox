@@ -1032,7 +1032,7 @@ function lootLabel(c, x, y, text, color) {
   c.restore();
 }
 
-function drawGroundItems(c, list) {
+function drawGroundItems(c, list, ox, oy) {
   for (const g of groundGold) {
     const sx = isoX(g.x, g.y), sy = isoY(g.x, g.y) - 4 + Math.sin(g.bob) * 1.5;
     list.push({
@@ -1071,14 +1071,42 @@ function drawGroundItems(c, list) {
           if (dist2(g.x, g.y, P.x, P.y) < 9) lootLabel(c, sx, sy - 14, nm, col);
         },
       });
+    } else if (g.kind === "scroll") {
+      // B-007: identify scroll — a rolled parchment, walk-over consumable
+      list.push({
+        k: g.x + g.y + 0.1,
+        f: () => {
+          c.save();
+          c.shadowColor = "rgba(216,210,184,0.75)";
+          c.shadowBlur = 8;
+          c.fillStyle = "#d8d2b8";
+          c.fillRect(sx - 4, sy - 5, 8, 10);
+          c.shadowBlur = 0;
+          c.fillStyle = "#8a7f5c";
+          c.fillRect(sx - 5.5, sy - 6.5, 11, 2.2);
+          c.fillRect(sx - 5.5, sy + 4.3, 11, 2.2);
+          c.strokeStyle = "rgba(70,58,34,0.65)";
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(sx - 2, sy - 2); c.lineTo(sx + 2, sy - 2);
+          c.moveTo(sx - 2, sy); c.lineTo(sx + 2, sy);
+          c.moveTo(sx - 2, sy + 2); c.lineTo(sx + 1, sy + 2);
+          c.stroke();
+          c.restore();
+          if (dist2(g.x, g.y, P.x, P.y) < 9) lootLabel(c, sx, sy - 14, "Identify Scroll", "#d8d2b8");
+        },
+      });
     } else {
       const col = RARITY_COLOR[g.item.rarity];
+      // B-007: hover hit-test in screen space — hovered gear gets a hint line
+      // and a brighter ring; nearby gear keeps its name label as before
+      const hov = Math.hypot(Input.mouse.x - (sx + ox), Input.mouse.y - (sy + oy)) < 34;
       list.push({
         k: g.x + g.y + 0.1,
         f: () => {
           c.save();
           c.shadowColor = col;
-          c.shadowBlur = 12;
+          c.shadowBlur = hov ? 18 : 12;
           c.strokeStyle = col;
           c.fillStyle = col;
           c.lineWidth = 1.5;
@@ -1088,11 +1116,28 @@ function drawGroundItems(c, list) {
           c.closePath();
           c.globalAlpha = 0.35; c.fill();
           c.globalAlpha = 1; c.stroke();
+          if (hov) { // take-me ring
+            c.strokeStyle = "rgba(255,255,255,0.55)";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.ellipse(sx, sy + 2, 11, 6, 0, 0, TAU);
+            c.stroke();
+          }
           c.restore();
-          if (dist2(g.x, g.y, P.x, P.y) < 14) {
-            lootLabel(c, sx, sy - 15, g.item.name, col);
-            if (g.item.rarity !== "common")
-              lootLabel(c, sx, sy - 27, RARITY_LABEL[g.item.rarity] + " · iLvl " + g.item.ilvl, "#9a8f78");
+          const near = dist2(g.x, g.y, P.x, P.y) < 14;
+          if (hov || near) {
+            lootLabel(c, sx, sy - 15, dispName(g.item), col);
+            let ly = sy - 27;
+            if (g.item.unid) {
+              lootLabel(c, sx, ly, "Unidentified", "#9a8f78");
+              ly -= 12;
+            } else if (g.item.rarity !== "common") {
+              lootLabel(c, sx, ly, RARITY_LABEL[g.item.rarity] + " · iLvl " + g.item.ilvl, "#9a8f78");
+              ly -= 12;
+            }
+            if (hov) {
+              lootLabel(c, sx, ly, near ? "Click to take" : "Click — walk over & take", "#cfc9ba");
+            }
           }
         },
       });
@@ -1283,7 +1328,7 @@ function drawDepthSorted(c, dun, ox, oy) {
     // k biased above neighbouring wall blocks so the flame is never buried
     list.push({ k: tr.x + tr.y + 1.25, f: () => drawTorch(c, tr) });
   }
-  drawGroundItems(c, list);
+  drawGroundItems(c, list, ox, oy);
   for (const m of monsters) {
     if (!dun.explored[Math.floor(m.y) * dun.w + Math.floor(m.x)]) continue;
     list.push({ k: m.x + m.y + 0.2, f: () => drawMonster(c, m) });
