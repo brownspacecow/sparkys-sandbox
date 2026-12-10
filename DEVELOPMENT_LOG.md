@@ -207,3 +207,34 @@ cheapest available upgrade (pure rendering, no gameplay risk).
 **Next priorities:** B-002 champion affixes/auras (D2 identity; the natural
 next visual payoff now that champions are bigger and their corpses linger),
 then B-003 Bone Choir (completes v0.2), then B-005 depth-5 boss.
+
+---
+
+## Incident — 2026-12-10 — commit misattribution to a stranger's account
+
+**What happened:** All commits made by this repo's agent process used the
+author email `sparky@users.noreply.github.com`. That bare-username noreply
+address belongs to a **real, unrelated GitHub user (@sparky, Przemysław
+Iskra)** — GitHub linked every commit in this repo to his account. The repo
+owner flagged it.
+
+**Root cause:** Assumed `<anything>@users.noreply.github.com` was a neutral
+placeholder. It is not: GitHub resolves bare-username noreply addresses to
+the account holding that username. Squatted/common names silently mis-
+attribute commits.
+
+**Fix (forward):** Global git identity changed to the repo owner's own
+canonical noreply address: `sparky <231959649+brownspacecow@users.noreply.github.com>`
+(`<GitHub user ID>+<username>@users.noreply.github.com`). Display name stays
+"sparky" per the owner's earlier instruction; commits now link to the owner's
+account. Future cycles (including cron runs) inherit this via the global
+config.
+
+**Outstanding (needs owner decision):** The 6 existing commits still carry
+the stranger's email. Re-attributing them requires rewriting history
+(`git filter-branch`/`filter-repo` + force push) — irreversible-ish, so it
+awaits explicit owner approval per the standing "ask when irreversible" rule.
+
+**Lesson recorded in the github skill** (references/publish-github-pages.md):
+never use a generic `<name>@users.noreply.github.com` as a commit email;
+always use the repo owner's `<ID>+<username>@users.noreply.github.com`.
