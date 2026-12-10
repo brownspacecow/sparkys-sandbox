@@ -349,6 +349,10 @@ function drawTorch(c, tr) {
 }
 
 // ---------- monsters ----------
+// B-002: hex color + alpha helper (for aura rings)
+function withAlpha(hex, a) {
+  return "rgba(" + parseInt(hex.slice(1, 3), 16) + "," + parseInt(hex.slice(3, 5), 16) + "," + parseInt(hex.slice(5, 7), 16) + "," + a + ")";
+}
 function drawMonster(c, m) {
   const t = MTYPES[m.type];
   const sx = isoX(m.x, m.y), sy = isoY(m.x, m.y);
@@ -367,6 +371,50 @@ function drawMonster(c, m) {
     c.lineWidth = 1.2;
     c.beginPath(); c.ellipse(sx, sy + 2, m.r * 42, m.r * 21, 0, 0, TAU); c.stroke();
     c.restore();
+    // B-002: elemental aura rings — the danger radius, readable at a glance
+    for (const af of m.champion.affixes || []) {
+      if (!af.radius) continue;
+      const rx = af.radius * 45.25, ry = af.radius * 22.6; // √2 · TW2 / √2 · TH2
+      const pulse = 0.5 + 0.5 * Math.sin(Render.time * (af.id === "storm" ? 7 : 3) + m.wobble);
+      c.save();
+      if (af.id === "storm") {
+        // Storm: the 4.5-tile zap range shows as a faint rim ONLY while the
+        // player is inside it ("you are in range" warning); the body crackle
+        // is always on so it reads as discharge, not stray lines.
+        const inRange = dist2(P.x, P.y, m.x, m.y) < af.radius * af.radius;
+        if (inRange) {
+          c.strokeStyle = withAlpha(af.color, 0.14 + pulse * 0.12);
+          c.lineWidth = 1.4;
+          c.beginPath(); c.ellipse(sx, sy + 2, rx, ry, 0, 0, TAU); c.stroke();
+        }
+        const bodyR = m.r * 58;
+        const seed = Math.floor(Render.time * 9);
+        c.strokeStyle = withAlpha("#fff6d8", 0.5 + pulse * 0.3);
+        c.lineWidth = 1.2;
+        for (let k = 0; k < 3; k++) {
+          const a0 = ((seed * 37 + k * 131) % 628) / 100;
+          c.beginPath();
+          c.moveTo(sx + Math.cos(a0) * bodyR * 0.4, by + Math.sin(a0) * bodyR * 0.2);
+          for (let s2 = 1; s2 <= 3; s2++) {
+            const a1 = a0 + (s2 / 3) * 0.9;
+            const rr = bodyR * (0.4 + s2 * 0.22);
+            c.lineTo(
+              sx + Math.cos(a1) * rr,
+              by + Math.sin(a1) * rr * 0.5 + (((seed + k * 7 + s2) % 5) - 2)
+            );
+          }
+          c.stroke();
+        }
+      } else {
+        // area auras (fire/frost): soft filled disc + bright rim
+        c.fillStyle = withAlpha(af.color, 0.06 + pulse * 0.04);
+        c.beginPath(); c.ellipse(sx, sy + 2, rx, ry, 0, 0, TAU); c.fill();
+        c.strokeStyle = withAlpha(af.color, 0.3 + pulse * 0.25);
+        c.lineWidth = 1.8;
+        c.beginPath(); c.ellipse(sx, sy + 2, rx, ry, 0, 0, TAU); c.stroke();
+      }
+      c.restore();
+    }
   }
   // windup telegraph
   if (m.state === "windup") {
@@ -555,15 +603,21 @@ function drawMonster(c, m) {
     c.fillStyle = m.champion ? "#e8c34d" : "#b03040";
     c.fillRect(bx, byy, w * frac, 3);
   }
-  // champion name
+  // champion name + affix labels (B-002: stack above the hp bar)
   if (m.champion) {
     c.save();
-    c.font = "600 10px Georgia, serif";
     c.textAlign = "center";
-    c.fillStyle = "#e8c34d";
     c.shadowColor = "rgba(0,0,0,0.9)";
     c.shadowBlur = 3;
-    c.fillText(m.champion.name, sx, sy - 40);
+    c.font = "600 10px Georgia, serif";
+    c.fillStyle = "#e8c34d";
+    c.fillText(m.champion.name, sx, sy - 48);
+    const afs = m.champion.affixes || [];
+    if (afs.length) {
+      c.font = "600 8.5px Georgia, serif";
+      c.fillStyle = afs[0].color;
+      c.fillText(afs.map((a) => a.label).join(" · "), sx, sy - 39);
+    }
     c.restore();
   }
   // B-004: aggro alert pop — readable "this one just noticed you"
@@ -575,7 +629,7 @@ function drawMonster(c, m) {
     c.fillStyle = "rgba(255,96,64," + a.toFixed(3) + ")";
     c.shadowColor = "rgba(0,0,0,0.9)";
     c.shadowBlur = 3;
-    c.fillText("!", sx, sy - 46 - (0.85 - m.alertT) * 12);
+    c.fillText("!", sx, sy - 56 - (0.85 - m.alertT) * 12);
     c.restore();
   }
 }

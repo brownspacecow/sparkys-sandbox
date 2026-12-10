@@ -15,6 +15,7 @@ const P = {
   boltCd: 0, novaCd: 0,
   faceX: 1, faceY: 0,
   hitFlash: 0, invulnT: 0, alive: true, moving: false,
+  burnT: 0, burnDps: 0, slowT: 0, // B-002: champion aura effects on the player
 };
 
 let projectiles = [];
@@ -370,10 +371,10 @@ function dropLoot(m) {
       potionType: chance(0.62) ? "hp" : "mp", bob: rand(0, 6), noPickup: 0,
     });
   }
-  const itemChance = m.champion ? 0.5 : m.type === "brute" ? 0.22 : 0.09;
+  const itemChance = m.champion ? 1 : m.type === "brute" ? 0.22 : 0.09; // B-002: champions always drop an item
   if (chance(itemChance)) {
     let rarity = null;
-    if (m.champion) rarity = chance(0.3) ? "unique" : chance(0.5) ? "rare" : "magic";
+    if (m.champion) rarity = chance(0.35) ? "unique" : chance(0.55) ? "rare" : "magic"; // B-002: better odds
     groundItems.push({ x: m.x, y: m.y, kind: "item", item: rollItem(GAME.depth, rarity), bob: rand(0, 6), noPickup: 0 });
   }
 }
@@ -422,7 +423,7 @@ function followPath(dt, dun) {
   const dx = tx - P.x, dy = ty - P.y;
   const d = Math.hypot(dx, dy);
   if (d < 0.2) { P.path.shift(); return P.path.length > 0; }
-  const sp = P.stats.spd;
+  const sp = P.stats.spd * (P.slowT > 0 ? 0.55 : 1); // B-002: frost aura slow
   const vx = (dx / d) * sp, vy = (dy / d) * sp;
   moveWithCollision(P, vx * dt, vy * dt, P.r, dun);
   P.vx = vx; P.vy = vy;
@@ -438,6 +439,21 @@ function updatePlayer(dt, dun) {
   P.invulnT = Math.max(0, P.invulnT - dt);
   P.hitFlash = Math.max(0, P.hitFlash - dt);
   P.swingT = Math.max(0, P.swingT - dt);
+  // B-002: champion auras — frost slows, embers burn
+  P.slowT = Math.max(0, P.slowT - dt);
+  if (P.burnT > 0) {
+    P.burnT -= dt;
+    P.hp -= P.burnDps * dt;
+    if (Math.random() < dt * 7 && particles.length < 650) {
+      particles.push({ x: P.x + mrand(-0.2, 0.2), y: P.y + mrand(-0.2, 0.2), vx: 0, vy: -0.8, life: 0.35, maxLife: 0.35, color: "#ff8a3d", size: 2 });
+    }
+    if (P.hp <= 0) {
+      P.hp = 0;
+      P.alive = false;
+      GAME.onPlayerDeath();
+      return;
+    }
+  }
   P.mp = Math.min(P.stats.maxMp, P.mp + dt * (1.1 + P.level * 0.12));
 
   // facing: target, else mouse

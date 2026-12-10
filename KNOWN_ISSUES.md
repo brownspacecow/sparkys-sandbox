@@ -12,6 +12,12 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 - [low] Inventory is a list, not D2's grid — deliberate v0.1 simplification.
 - [low] Audio starts only after the first user gesture (browser autoplay
   policy) — handled: AudioEngine.init() runs on the Descend click.
+- [low] Storm-aura zaps route through hurtPlayer's 0.5 s invuln window, so
+  overlapping zaps from multiple storm champions partially absorb each other.
+  Deliberate (prevents zap-lock); revisit in balance telemetry (B-011).
+- [low] Champion affixes are random per spawn — no player-facing "bestiary"
+  preview of what a champion's affixes mean yet. Rings/labels teach it
+  implicitly; a codex could ride a later UI cycle.
 
 ## Resolved
 

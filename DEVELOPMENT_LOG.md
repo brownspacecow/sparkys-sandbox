@@ -241,3 +241,65 @@ after verification.
 **Lesson recorded in the github skill** (references/publish-github-pages.md):
 never use a generic `<name>@users.noreply.github.com` as a commit email;
 always use the repo owner's `<ID>+<username>@users.noreply.github.com`.
+
+---
+
+## Cycle 5 — 2026-12-10 — B-002 champion affixes & auras
+
+**Changed:**
+- **B-002 implemented** (monsters.js + world.js + render.js + audio.js + main.js):
+  - **Champion affix pool** (`CHAMP_AFFIXES`): 3 elemental auras + 2 stat mods —
+    Ember Aura (burns player in 1.9-tile radius), Frost Aura (slows player to
+    55% in 2.3 tiles), Storm Aura (zaps player for 4–10 dmg every 2.4 s within
+    4.5 tiles, LoS-gated), Stoneskin (+90% HP), Swift (+32% speed). Champions
+    roll 1 affix below depth 4, 2 from depth 4 (no duplicates).
+  - **Player-side aura effects**: `P.burnT/burnDps` DoT (ticks in updatePlayer,
+    can kill → routes through the normal death path), `P.slowT` (followPath
+    speed × 0.55). Both reset on newRun and loadDepth.
+  - **Aura visuals**: fire/frost = pulsing filled iso ellipse at the true
+    danger radius (√2·TW2/TH2 projected) + ambient ember/frost-mote particles;
+    storm = white crackle arcs hugging the body + a faint range rim shown ONLY
+    while the player stands inside zap range. Champion label stack: gold name
+    (sy−48) + colored affix line (sy−39) above the hp bar; aggro "!" moved up
+    to sy−56 so it never collides with the labels.
+  - **New sfx**: `zap()` (bandpass noise + square drop) for storm discharges.
+  - **Guaranteed champion drops**: item chance 0.5 → 1.0; rarity odds up
+    (unique 0.30 → 0.35, then rare 0.50 → 0.55 of the remainder). Gold was
+    already guaranteed.
+- Judgment calls (recorded):
+  - Storm's 4.5-tile rim is drawn only when the player is in range — the first
+    screenshot review flagged an always-on 408px-wide ellipse + rim-skittering
+    arcs as "stray garbage across the room". Range-conditional rim keeps the
+    screen clean while preserving readable danger (Pillar 3).
+  - Auras tick only on non-idle champions — no invisible damage through walls
+    or from sleeping monsters.
+  - Fire aura lethality is intentional (standing in it kills you in ~20 s at
+    depth 1) — discovered accidentally when a test left the player parked in
+    one; burn DoT + un-clamped real time is handled by the existing 0.05 s
+    dt clamp in the main loop.
+
+**Why:** Backlog #1 by ROI. Champions are D2's loot-hunting spice and the
+last big piece of v0.2 combat depth; auras also serve Pillar 3 (readable
+danger) — you can see the threat radius before you step in it.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- Spawn (depth 6): every champion got exactly 2 distinct affixes; Stoneskin
+  HP math exact (23 base → ×2.4 champ → ×1.9 stone = 105); Swift speed boosted.
+- Fire aura: burnT refreshed to 1.4 s at 2.6 dps (depth-1 formula), player HP
+  55 → 50.3 while standing in radius; verified lethal over ~20 s (accidental).
+- Frost aura: measured move speed 1.97 tiles / 0.9 s (≈ 2.2 t/s) vs 4.3 base
+  — matches the 0.55 slow factor; slowT decays correctly after leaving.
+- Storm aura: 2 zaps in 2.9 s (8 dmg total = 2 × min roll 4), LoS-gated,
+  zap sfx wired, player survived.
+- Drops: 5/5 champion kills dropped an item (2 unique, 1 rare, 2 magic) +
+  5/5 gold stacks — guarantee + better odds confirmed.
+- Screenshot-reviewed twice: first pass flagged oversized storm visuals →
+  redesigned (body-hugging crackle + range-conditional rim); second pass
+  clean: orange/blue filled auras, single faint yellow rim, legible
+  name + affix labels, no stray geometry, no corruption.
+- Real-input smoke test: synthetic click-to-attack → target set → kill landed
+  (kills 0 → 1), zero errors.
+
+**Next priorities:** B-003 Bone Choir (summoner — completes v0.2), then
+B-005 depth-5 boss ("The Whisperer Below"), then B-006 biomes.

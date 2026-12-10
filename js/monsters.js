@@ -25,6 +25,16 @@ const MTYPES = {
 const CHAMP_PRE = ["Ember-marked", "Grave-bound", "Rot-touched", "Ash-crowned", "Hollow-eyed", "Bone-broken"];
 const CHAMP_SUF = ["the Unquiet", "of the Pit", "the Forsaken", "the ravenous", "of the deep dark"];
 
+// B-002: champion affixes — elemental auras (colored danger rings you can read)
+// plus stat modifiers. radius = aura tiles (rendered as an iso ellipse).
+const CHAMP_AFFIXES = [
+  { id: "fire", label: "Ember Aura", color: "#ff8a3d", radius: 1.9 },
+  { id: "frost", label: "Frost Aura", color: "#9fd8ff", radius: 2.3 },
+  { id: "storm", label: "Storm Aura", color: "#ffe14d", radius: 4.5 },
+  { id: "stoneskin", label: "Stoneskin", color: "#b0a58c" },
+  { id: "swift", label: "Swift", color: "#e8e2d0" },
+];
+
 let monsters = [];
 let pathBudget = 0; // per-frame cap on monster A* repaths (perf guard)
 
@@ -66,12 +76,23 @@ function spawnMonsters(dun, depth) {
     if (chance(champChance) && !(type === "brute" && !chance(0.25))) {
       m.champion = {
         name: pick(CHAMP_PRE) + " " + t.n + " " + pick(CHAMP_SUF),
+        affixes: [], // B-002
       };
       m.r *= 1.25; // champions are visibly bigger
       m.hp = Math.round(m.hp * 2.4); m.maxHp = m.hp;
       m.dmg = [m.dmg[0] * 1.5, m.dmg[1] * 1.5];
       m.speed *= 1.15;
       m.xp = Math.round(m.xp * 3);
+      m.auraT = rand(0.6, 2.4); // B-002: storm zap timer
+      // B-002: champion affixes — 1 early depths, 2 from depth 4 (no duplicates)
+      const nAff = depth >= 4 ? 2 : 1;
+      const affixPool = CHAMP_AFFIXES.slice();
+      for (let i = 0; i < nAff && affixPool.length; i++) {
+        const af = affixPool.splice(randInt(0, affixPool.length - 1), 1)[0];
+        m.champion.affixes.push(af);
+        if (af.id === "stoneskin") { m.hp = Math.round(m.hp * 1.9); m.maxHp = m.hp; }
+        if (af.id === "swift") { m.speed *= 1.32; }
+      }
     }
     monsters.push(m);
     placed++;
@@ -146,6 +167,47 @@ function updateMonsters(dt, dun, P) {
     m.alertT = Math.max(0, m.alertT - dt);
     m.wobble += dt * 3;
     m.attackCd -= dt;
+
+    // B-002: champion auras — danger you can read before it reads you.
+    // Only active champions (non-idle) aura; auras never tick through a dead player.
+    if (m.champion && m.state !== "idle" && P.alive) {
+      const pd2 = dist2(m.x, m.y, P.x, P.y);
+      for (const af of m.champion.affixes) {
+        if (af.id === "fire") {
+          if (pd2 < af.radius * af.radius) {
+            P.burnT = Math.max(P.burnT, 1.4);
+            P.burnDps = Math.max(P.burnDps, 2 + GAME.depth * 0.6);
+            if (Math.random() < dt * 5 && particles.length < 650) {
+              particles.push({ x: P.x + mrand(-0.25, 0.25), y: P.y + mrand(-0.25, 0.25), vx: 0, vy: -0.8, life: 0.4, maxLife: 0.4, color: "#ff8a3d", size: 2 });
+            }
+          }
+          // ambient ember shimmer off the champion itself (near-player only)
+          if (pd2 < 144 && Math.random() < dt * 3 && particles.length < 650) {
+            particles.push({ x: m.x + mrand(-0.3, 0.3), y: m.y + mrand(-0.2, 0.2), vx: mrand(-0.1, 0.1), vy: mrand(-1.2, -0.6), life: 0.7, maxLife: 0.7, color: "#ff8a3d", size: 2.2 });
+          }
+        } else if (af.id === "frost") {
+          if (pd2 < af.radius * af.radius) {
+            P.slowT = Math.max(P.slowT, 0.3);
+            if (Math.random() < dt * 4 && particles.length < 650) {
+              particles.push({ x: P.x + mrand(-0.3, 0.3), y: P.y + mrand(-0.3, 0.3), vx: mrand(-0.2, 0.2), vy: mrand(-0.1, 0.3), life: 0.6, maxLife: 0.6, color: "#9fd8ff", size: 1.8 });
+            }
+          }
+          if (pd2 < 144 && Math.random() < dt * 2.5 && particles.length < 650) {
+            particles.push({ x: m.x + mrand(-0.35, 0.35), y: m.y + mrand(-0.25, 0.15), vx: mrand(-0.15, 0.15), vy: mrand(0.05, 0.3), life: 0.9, maxLife: 0.9, color: "#9fd8ff", size: 1.6 });
+          }
+        } else if (af.id === "storm") {
+          m.auraT -= dt;
+          if (m.auraT <= 0) {
+            m.auraT = 2.4;
+            if (pd2 < af.radius * af.radius && hasLineOfSight(dun, m.x, m.y, P.x, P.y)) {
+              hurtPlayer(randInt(3, 5) + GAME.depth, m);
+              sparkBurst(P.x, P.y, "#ffe14d");
+              AudioEngine.sfx.zap();
+            }
+          }
+        }
+      }
+    }
 
     // burn DoT
     if (m.burnT > 0) {

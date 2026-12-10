@@ -117,6 +117,10 @@ const AudioEngine = (() => {
       tone({ type: "sawtooth", f0: 82, f1: 58, dur: 0.7, vol: 0.22 });
       noise({ dur: 0.5, vol: 0.1, f0: 500, f1: 100 });
     },
+    zap() { // B-002: storm aura discharge
+      noise({ dur: 0.12, vol: 0.2, f0: 3400, f1: 800, type: "bandpass", q: 1.6 });
+      tone({ type: "square", f0: 1500, f1: 240, dur: 0.13, vol: 0.09 });
+    },
     uiClick() { tone({ type: "triangle", f0: 480, f1: 700, dur: 0.06, vol: 0.1 }); },
   };
 

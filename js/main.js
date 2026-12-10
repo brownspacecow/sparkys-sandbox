@@ -46,6 +46,7 @@ function newRun() {
   P.alive = true;
   P.target = null; P.path = [];
   P.attackCd = P.boltCd = P.novaCd = 0;
+  P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
   corpses = [];
@@ -68,6 +69,7 @@ function loadDepth(d) {
   P.y = GAME.dun.entry.y + 0.5;
   P.vx = P.vy = 0;
   P.path = []; P.target = null;
+  P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
   projectiles = []; groundItems = []; groundGold = [];
   particles = []; texts = []; bloodDecals = [];
   corpses = [];
