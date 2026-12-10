@@ -401,3 +401,98 @@ great on screen, and this was the last big piece of the v0.2 milestone
 win condition (runs need arcs; the natural next payoff), then B-007 loot v2,
 then B-006 biomes. B-009 skill variants now doubles in scope (two classes)
 — consider a shared rune-mod system when it rises.
+
+---
+
+## Cycle 7 — 2026-12-10 — B-005 bosses: The Whisperer Below + The Ashen King
+
+**Changed:**
+- **B-005 implemented** — new `js/bosses.js` (defs, AI, attacks, rendering)
+  + touches in monsters/world/main/render/ui/audio/index.html:
+  - **Two original bosses**, each standing upon the stair of its depth:
+    - **The Whisperer Below** (depth 5, "warden of the fifth dark"): 620 hp,
+      a tall hooded wraith with five glowing eyes and drifting sleeve tendrils.
+      Attacks: heavy melee windup, **Whisper Nova** (0.9 s channel telegraph →
+      a ring of 14 pale orb projectiles), and **summon waves** at 66%/33% hp
+      (2 husks + 2 imps). Enrages at 50% ("The Whispers Deepen": +22% speed,
+      faster nova).
+    - **The Ashen King** (depth 10, "crown of the final depth"): 1350 hp, a
+      crowned ember regal figure with cape, pauldrons and his own light source.
+      Attacks: melee, **Ember Rain** (5 telegraphed ground zones — the first
+      lands on the player, then detonate for ~30 in 1.6 tiles), **Crown Charge**
+      (committed dash to close gap), and a summon wave at 50%. Enrages at 50%
+      ("The Crown Ignites": +22% speed, faster rain, and a **Crown of Cinders**
+      burn aura).
+  - **Warded stair**: on a boss depth the down-stair is sealed until the warden
+    falls (`GAME.warded`). Standing on it toasts "A ward seals the stair"; on
+    boss death the ward shatters (banner + sfx) and the stair opens. The King's
+    depth is the run's **win condition** — slaying him ends the run in victory.
+  - **Victory state**: new `GAME.state === "victory"` + `GAME.onVictory()` —
+    rising-triad sfx, a `kings` counter in localStorage + the menu bests line,
+    and a gold-dressed end-of-run overlay ("THE KING FALLS" / "★ The cycle is
+    broken ★" / "Descend Again") reusing the death-screen DOM. `showDeath` now
+    resets the shared overlay so a later death isn't dressed as a victory.
+  - **Boss hp bar**: a DOM bar (name + red fill) under the topbar, shown only
+    once the boss wakes (`state !== "idle"`), hidden on death.
+  - **Boss AI rides the monster entity system** — bosses are pushed into
+    `monsters` with a `boss` def, so damage, separation, player targeting,
+    skeletons, burn DoT, corpses and loot all work for free; `updateMonsters`
+    dispatches `updateBossAI` for them and `killMonster` routes bosses to
+    `bossLoot` + `onBossDeath`.
+  - **New sfx**: bossRoar, whisperNova, emberRain, emberBurst, bossDie,
+    wardShatter, victory.
+  - **New visuals**: whisper-nova orb projectiles (pale glow, not arrows),
+    ember-rain floor telegraphs (growing fill + skittering rim), boss name/title
+    labels, windup/cast telegraph rings, a `boss` corpse tint, and the King's
+    light hole in the lighting pass.
+  - **Lore fix**: menu said "the Ember King lies twelve depths down"; corrected
+    to "the Ashen King lies ten depths down" to match the real win condition.
+- Judgment calls (recorded):
+  - **The warden stands ON the stair** and the stair is warded, rather than the
+    boss being an optional side-fight — it makes the boss the gate, which reads
+    as a run-defining moment and gives depth 5/10 a clear arc (Pillar 4).
+  - **The King's death ends the run** (victory) instead of letting the player
+    walk past depth 10 — "runs are finite" is a pillar, and a win condition
+    needs an endpoint.
+  - Bosses reuse the monster pipeline deliberately (bounded scope, no second
+    entity system); their distinctness comes from the AI layer + rendering, not
+    from new plumbing.
+
+**Why:** Backlog #1 by ROI. Runs needed an arc and a payoff; bosses are the
+clip-worthy moment and the natural next milestone after two classes. This also
+lands the two boss sub-goals of the v0.4 milestone (biomes still pending).
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- **Whisperer (depth 5):** spawns on the stair, `warded` true, 23 regulars
+  intact. Wakes on sight → boss bar + "AWAKENS" banner. Whisper Nova fired 14
+  `from:"monster"` orbs (dmg 10). Summon wave 23→27 adds, all coords finite.
+  Enrage at 45% → `phase2`, speed 2.0→2.44, "THE WHISPERS DEEPEN" banner.
+  Standing on the warded stair toasts and does NOT descend. Kill → "THE WARD
+  SHATTERS", ward cleared, dropped a unique (Whisper of the Hollow) + 285 gold
+  + 2 potions + a `boss` corpse; the opened stair then descended to depth 6.
+- **Ashen King (depth 10):** spawns on the stair in "The King's Court", wakes
+  → boss bar. Ember Rain spawned 5 zones (r 1.6, dmg 30) that all detonated
+  (player HP dropped). Crown Charge dashed at 3–8.5 tile range. Summon +
+  enrage at 49% → 34→38 adds, speed 2.15→2.62, "THE CROWN GUARD RISES". Crown
+  of Cinders burned the player inside 2.3 tiles (burnDps 7). Kill →
+  `state:"victory"`, gold "THE KING FALLS" overlay, `kings` 0→1, dropped
+  Emberheart + 650 gold.
+- **Regression:** "Descend Again" starts a clean depth-1 run (bar hidden,
+  overlay hidden, HP restored); real synthetic click-to-move walked the player
+  and click-to-attack set target + landed a hit; Bone Choir still summons via
+  the Q path (1 skeleton, mana 48→36.5); a later death re-dresses the overlay
+  as "YOU DIED" (victory class removed); menu bests show "Kings felled: 1".
+- Screenshot-reviewed: Whisperer (green wraith + label + bar + ward toast) and
+  King (crowned ember figure + aura glow + label) render cleanly; the victory
+  overlay is clean and legible. No NaN artifacts or stray geometry.
+- Test-hygiene lessons (not game bugs): a boss probe left the player dead, so
+  later probes read a frozen world — re-checked `GAME.state` before each
+  (re-confirms the cycle-2 lesson). A boss killed *outside* the frame loop left
+  its hp bar up, so `onBossDeath` now hides the bar explicitly.
+
+**Next priorities:** B-006 biomes (the four `zoneName` bands now have real
+payoff zones and need visual identity — Catacombs → Ashen Halls → Ember Keep →
+King's Court; bounded and complements the boss arc), then B-007 loot v2 (the
+other half of the D2 soul), then B-008 minimap. B-009 skill variants still
+doubles in scope — design a shared rune-mod system first.

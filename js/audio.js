@@ -141,6 +141,38 @@ const AudioEngine = (() => {
       tone({ type: "square", f0: 880, f1: 480, dur: 0.05, vol: 0.055 });
       noise({ dur: 0.05, vol: 0.09, f0: 2100, f1: 750, type: "bandpass", q: 3 });
     },
+    // B-005: bosses
+    bossRoar() { // deep dual-saw growl + sub rumble
+      tone({ type: "sawtooth", f0: 65, f1: 38, dur: 1.1, vol: 0.3 });
+      tone({ type: "sawtooth", f0: 98, f1: 55, dur: 0.9, vol: 0.16 });
+      noise({ dur: 0.9, vol: 0.2, f0: 600, f1: 70 });
+    },
+    whisperNova() { // the Whisperer's channel: breathy rising hiss
+      noise({ dur: 0.5, vol: 0.22, f0: 900, f1: 2600, type: "bandpass", q: 1.6 });
+      tone({ type: "sine", f0: 320, f1: 640, dur: 0.5, vol: 0.08 });
+    },
+    emberRain() { // The Ashen King calls the cinders down
+      noise({ dur: 0.6, vol: 0.2, f0: 2200, f1: 350 });
+      tone({ type: "sawtooth", f0: 240, f1: 90, dur: 0.5, vol: 0.1 });
+    },
+    emberBurst() { // a rain zone detonates
+      noise({ dur: 0.35, vol: 0.32, f0: 1300, f1: 60 });
+      tone({ type: "sine", f0: 130, f1: 34, dur: 0.4, vol: 0.28 });
+    },
+    bossDie() { // long collapse: roar falling into silence
+      noise({ dur: 1.0, vol: 0.4, f0: 1500, f1: 40 });
+      tone({ type: "sawtooth", f0: 110, f1: 26, dur: 1.0, vol: 0.28 });
+      setTimeout(() => tone({ type: "sine", f0: 55, f1: 30, dur: 0.8, vol: 0.22 }), 220);
+    },
+    wardShatter() { // the sealed stair comes unmade
+      noise({ dur: 0.3, vol: 0.24, f0: 3800, f1: 900, type: "bandpass", q: 2 });
+      tone({ type: "triangle", f0: 900, f1: 1400, dur: 0.18, vol: 0.1 });
+      tone({ type: "triangle", f0: 1200, f1: 700, dur: 0.25, vol: 0.08 });
+    },
+    victory() { // rising triad — the run ends in triumph
+      [261.6, 329.6, 392, 523.3].forEach((f, i) =>
+        setTimeout(() => tone({ type: "triangle", f0: f, dur: 0.5, vol: 0.13, attack: 0.02 }), i * 180));
+    },
     uiClick() { tone({ type: "triangle", f0: 480, f1: 700, dur: 0.06, vol: 0.1 }); },
   };
 

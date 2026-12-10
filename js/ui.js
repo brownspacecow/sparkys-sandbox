@@ -29,6 +29,8 @@ const UI = {
       menuBest: $("menu-best"),
       dDepth: $("d-depth"), dLevel: $("d-level"), dKills: $("d-kills"),
       dGold: $("d-gold"), dTime: $("d-time"), dSeed: $("d-seed"), dRecord: $("d-record"),
+      deadTitle: $("dead-title"), btnAgain: $("btn-again"),
+      bossbar: $("bossbar"), bossName: $("boss-name"), bossFill: $("boss-hp-fill"), // B-005
     };
     // buttons
     $("btn-descend").addEventListener("click", () => { AudioEngine.init(); newRun(); });
@@ -71,7 +73,18 @@ const UI = {
     const b = GAME.best;
     this.el.menuBest.innerHTML =
       "Deepest descent: <b>" + (b.depth || "—") + "</b> &nbsp;·&nbsp; Most gold: <b>" + (b.gold || "—") +
-      "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>";
+      "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>" +
+      (b.kings ? " &nbsp;·&nbsp; Kings felled: <b>" + b.kings + "</b>" : ""); // B-005
+  },
+
+  // ---------- B-005: boss hp bar ----------
+  // boss: the living boss monster, or null to hide the bar
+  updateBossbar(boss) {
+    const el = this.el;
+    if (!boss) { el.bossbar.classList.add("hidden"); return; }
+    el.bossbar.classList.remove("hidden");
+    el.bossName.textContent = boss.boss.name;
+    el.bossFill.style.width = (clamp(boss.hp / boss.maxHp, 0, 1) * 100).toFixed(1) + "%";
   },
 
   // ---------- B-003: class picker + dynamic skill bar ----------
@@ -265,6 +278,11 @@ const UI = {
 
   showDeath(record) {
     const e = this.el;
+    // reset the shared overlay to its death dressing (a prior victory may have changed it)
+    e.deadTitle.textContent = "YOU DIED";
+    e.deadTitle.classList.remove("victory");
+    e.btnAgain.textContent = "Rise Again";
+    e.dRecord.textContent = "★ New record ★";
     e.dDepth.textContent = GAME.depth;
     e.dLevel.textContent = P.level;
     e.dKills.textContent = P.kills;
@@ -273,6 +291,25 @@ const UI = {
     e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
     e.dSeed.textContent = GAME.seed.toString(36);
     e.dRecord.style.display = record ? "block" : "none";
+    this.showScreen("dead");
+    this.updateBest();
+  },
+
+  // B-005: the Ashen King is dead — the run ends in victory on the same overlay
+  showVictory(record) {
+    const e = this.el;
+    e.deadTitle.textContent = "THE KING FALLS";
+    e.deadTitle.classList.add("victory");
+    e.btnAgain.textContent = "Descend Again";
+    e.dRecord.textContent = "★ The cycle is broken ★";
+    e.dDepth.textContent = GAME.depth;
+    e.dLevel.textContent = P.level;
+    e.dKills.textContent = P.kills;
+    e.dGold.textContent = P.gold.toLocaleString();
+    const m = Math.floor(GAME.runTime / 60), s = Math.floor(GAME.runTime % 60);
+    e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
+    e.dSeed.textContent = GAME.seed.toString(36);
+    e.dRecord.style.display = "block";
     this.showScreen("dead");
     this.updateBest();
   },

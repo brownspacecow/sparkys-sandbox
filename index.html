@@ -87,6 +87,16 @@
     background:radial-gradient(ellipse at center,rgba(180,20,40,0) 40%,rgba(180,20,40,.55) 100%)}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8}
 
+  /* B-005: boss hp bar */
+  #bossbar{position:absolute;top:54px;left:50%;transform:translateX(-50%);
+    width:min(460px,72vw);text-align:center;pointer-events:none}
+  #boss-name{font-family:Georgia,serif;font-size:.95rem;font-weight:700;letter-spacing:.18em;
+    color:#e8c34d;text-shadow:0 0 12px rgba(232,195,77,.5),0 2px 4px #000;margin-bottom:4px}
+  #boss-hp-track{height:10px;background:rgba(10,8,14,.8);border:1px solid #3a3048;
+    border-radius:5px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.6)}
+  #boss-hp-fill{height:100%;width:100%;background:linear-gradient(90deg,#8a1226,#ff5d78);
+    transition:width .15s}
+
   /* ---------- inventory ---------- */
   #inv-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
     width:min(860px,94vw);background:linear-gradient(180deg,#161020,#100c16);
@@ -179,6 +189,10 @@
   .credit a:hover{color:var(--gold-dim)}
   #dead .game-title{background:linear-gradient(180deg,#ff5d78 20%,#8a1226 80%);
     -webkit-background-clip:text;background-clip:text}
+  /* B-005: victory dressing on the shared end-of-run overlay */
+  #dead-title.victory{background:linear-gradient(180deg,#ffe14d 20%,#c8823a 60%,#8a5a1a 90%);
+    -webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 26px rgba(232,195,77,.4))}
   #d-record{color:#e8c34d;letter-spacing:.3em;font-size:.8rem;text-transform:uppercase;
     text-shadow:0 0 18px rgba(232,195,77,.8);animation:pulse 1s infinite alternate}
   @keyframes pulse{from{opacity:.5}to{opacity:1}}
@@ -198,6 +212,10 @@
     <div class="top-box" id="right-box">
       <span id="gold-label">0 gold</span><span id="kills-label">0 kills</span><span id="seed-label"></span>
     </div>
+  </div>
+  <div id="bossbar" class="hidden">
+    <div id="boss-name"></div>
+    <div id="boss-hp-track"><div id="boss-hp-fill"></div></div>
   </div>
   <div id="bottombar">
     <div class="orb" id="life-orb"><div class="orb-fill" id="life-fill"></div><span class="orb-num" id="life-num">60</span></div>
@@ -230,7 +248,7 @@
 <div class="overlay" id="menu">
   <div class="game-title">EMBERFALL</div>
   <div class="game-sub">an original diablo-inspired roguelike</div>
-  <div class="lore">The ash-choked court of the Ember King lies twelve depths down.
+  <div class="lore">The ash-choked court of the Ashen King lies ten depths down.
      What you carry in — a worn weapon and three potions — is what you carry out.
      Nothing else survives the dark. Not even you.</div>
   <div class="class-pick">
@@ -260,7 +278,7 @@
 </div>
 
 <div class="overlay hidden" id="dead">
-  <div class="game-title" style="font-size:3.2rem">YOU DIED</div>
+  <div class="game-title" id="dead-title" style="font-size:3.2rem">YOU DIED</div>
   <div id="d-record" style="display:none">★ New record ★</div>
   <div class="death-stats">
     <div><div class="hud-label">Depth reached</div><div class="val" id="d-depth">1</div></div>
@@ -279,6 +297,7 @@
 <script src="js/classes.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/monsters.js"></script>
+<script src="js/bosses.js"></script>
 <script src="js/world.js"></script>
 <script src="js/summons.js"></script>
 <script src="js/render.js"></script>

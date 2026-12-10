@@ -354,6 +354,8 @@ function withAlpha(hex, a) {
   return "rgba(" + parseInt(hex.slice(1, 3), 16) + "," + parseInt(hex.slice(3, 5), 16) + "," + parseInt(hex.slice(5, 7), 16) + "," + a + ")";
 }
 function drawMonster(c, m) {
+  // B-005: bosses have their own body renderer (js/bosses.js)
+  if (m.boss) { drawBoss(c, m); return; }
   const t = MTYPES[m.type];
   const sx = isoX(m.x, m.y), sy = isoY(m.x, m.y);
   const bob = Math.sin(m.wobble * 2) * 1.6;
@@ -806,6 +808,17 @@ function drawProjectiles(c) {
       c.fillStyle = g;
       c.beginPath(); c.arc(sx, sy, 10, 0, TAU); c.fill();
       c.restore();
+    } else if (b.orb) {
+      // B-005: boss whisper-nova — a pale glowing orb instead of an arrow
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      const g = c.createRadialGradient(sx, sy, 0, sx, sy, 9);
+      g.addColorStop(0, "rgba(240,255,235,0.95)");
+      g.addColorStop(0.45, withAlpha(b.color || "#b8ffb0", 0.75));
+      g.addColorStop(1, "rgba(120,200,120,0)");
+      c.fillStyle = g;
+      c.beginPath(); c.arc(sx, sy, 9, 0, TAU); c.fill();
+      c.restore();
     } else {
       const dxs = (b.vx - b.vy) * TW2 * 0.02, dys = (b.vx + b.vy) * TH2 * 0.02;
       const d = Math.hypot(dxs, dys) || 1;
@@ -922,7 +935,7 @@ function drawDecals(c) {
 }
 
 // B-015: corpse props — the fight's aftermath lingers on the floor
-const CORPSE_COL = { husk: "#39412f", rattler: "#6e6a55", imp: "#6e3520", brute: "#4c3220" };
+const CORPSE_COL = { husk: "#39412f", rattler: "#6e6a55", imp: "#6e3520", brute: "#4c3220", boss: "#5a4438" };
 function drawCorpses(c) {
   for (const cp of corpses) {
     const a = clamp(cp.life / 7, 0, 1) * 0.9; // hold ~18s, fade over last 7s
@@ -1123,6 +1136,12 @@ function drawLighting(c, dun, ox, oy) {
     const fl = 1 + 0.07 * Math.sin(Render.time * 13 + tr.phase) + 0.05 * Math.sin(Render.time * 29 + tr.phase * 2);
     lightHole(m, isoX(tr.x, tr.y) + ox, isoY(tr.x, tr.y) + oy, 230 * fl);
   }
+  // B-005: the Ashen King carries his own light — you see the crown before the fight
+  for (const mb of monsters) {
+    if (!mb.boss || mb.dead || mb.boss.id !== "king") continue;
+    if (!dun.explored[Math.floor(mb.y) * dun.w + Math.floor(mb.x)]) continue;
+    lightHole(m, isoX(mb.x, mb.y) + ox, isoY(mb.x, mb.y) + oy, 210);
+  }
   m.globalCompositeOperation = "source-over";
   c.drawImage(Render.mask, 0, 0, Render.W, Render.H);
   // warm additive glow near torches
@@ -1165,6 +1184,7 @@ function renderGame(dun, dt) {
   drawFloor(c, dun, baseOx, baseOy);
   drawDecals(c);
   drawCorpses(c);
+  drawBossZones(c); // B-005: ember-rain telegraphs sit on the floor layer
   drawDepthSorted(c, dun, ox, oy);
   drawParticlesWorld(c);
   drawTextsWorld(c);

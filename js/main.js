@@ -4,9 +4,10 @@
    ============================================================ */
 
 const GAME = {
-  state: "menu", // menu | playing | inv | paused | dead
+  state: "menu", // menu | playing | inv | paused | dead | victory
   seed: 0, depth: 1, runTime: 0,
   classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
+  warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
   hitStop: 0, // freeze-frame timer for combat impact
@@ -14,6 +15,7 @@ const GAME = {
     depth: +(localStorage.getItem("emberfall.bestDepth") || 0),
     gold: +(localStorage.getItem("emberfall.bestGold") || 0),
     runs: +(localStorage.getItem("emberfall.runs") || 0),
+    kings: +(localStorage.getItem("emberfall.kings") || 0), // B-005: Ashen Kings felled
   },
   onPlayerDeath() {
     GAME.state = "dead";
@@ -27,6 +29,19 @@ const GAME = {
     if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
     if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(P.gold)); }
     setTimeout(() => UI.showDeath(depthRec || goldRec), 1000);
+  },
+  // B-005: slaying The Ashen King ends the run in victory — runs are finite
+  onVictory() {
+    GAME.state = "victory";
+    AudioEngine.sfx.victory();
+    AudioEngine.stopAmbient();
+    GAME.best.kings++;
+    localStorage.setItem("emberfall.kings", String(GAME.best.kings));
+    const depthRec = GAME.depth > GAME.best.depth;
+    const goldRec = P.gold > GAME.best.gold;
+    if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
+    if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(GAME.best.gold)); }
+    setTimeout(() => UI.showVictory(depthRec || goldRec), 1400);
   },
 };
 
@@ -55,8 +70,10 @@ function newRun(classId) {
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
   corpses = [];
+  bossZones = []; // B-005
   minions = []; // B-003: the choir starts empty
   GAME.hitStop = 0;
+  GAME.warded = false; GAME.wardToastT = 0; // B-005
   GAME.best.runs++;
   localStorage.setItem("emberfall.runs", String(GAME.best.runs));
   loadDepth(1);
@@ -72,6 +89,14 @@ function loadDepth(d) {
   GAME.depth = d;
   GAME.dun = generateDungeon(d, GAME.seed);
   spawnMonsters(GAME.dun, d);
+  // B-005: boss depths — the warden stands upon the stair and the stair is
+  // warded until it falls. The King's depth is the run's win condition.
+  GAME.warded = false;
+  GAME.wardToastT = 0;
+  if (BOSS_DEPTH[d]) {
+    spawnBoss(GAME.dun, BOSS_DEPTH[d], d);
+    GAME.warded = true;
+  }
   P.x = GAME.dun.entry.x + 0.5;
   P.y = GAME.dun.entry.y + 0.5;
   P.vx = P.vy = 0;
@@ -89,6 +114,7 @@ function loadDepth(d) {
   projectiles = []; groundItems = []; groundGold = [];
   particles = []; texts = []; bloodDecals = [];
   corpses = [];
+  bossZones = []; // B-005
   Render.camX = isoX(P.x, P.y);
   Render.camY = isoY(P.x, P.y) - 24;
   updateExplored(GAME.dun, P.x, P.y);
@@ -224,16 +250,31 @@ function frame(now) {
       updateMonsters(dt, GAME.dun, P);
       updateMinions(dt, GAME.dun); // B-003: choir fights alongside the player
       updateProjectiles(dt, GAME.dun);
+      updateBossZones(dt); // B-005: ember-rain telegraphs
       updateGround(dt);
       updateParticles(dt);
       updateTexts(dt);
       updateDecals(dt);
       updateCorpses(dt);
       updateExplored(GAME.dun, P.x, P.y);
+      if (GAME.wardToastT > 0) GAME.wardToastT -= dt; // B-005
       UI.updateFrame();
-      if (tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) descend();
+      // B-005: the boss bar tracks the living boss once it wakes
+      let liveBoss = null;
+      for (const m of monsters) { if (m.boss && !m.dead) { liveBoss = m; break; } }
+      UI.updateBossbar(liveBoss && liveBoss.state !== "idle" ? liveBoss : null);
+      // B-005: on boss depths the stair stays warded until the warden falls
+      // (state guard: slaying the King flips us to "victory" mid-frame — no descending past the win)
+      if (GAME.state === "playing" && tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) {
+        if (GAME.warded) {
+          if (GAME.wardToastT <= 0) {
+            UI.toast("A ward seals the stair — slay the warden upon it", "#b8ffb0");
+            GAME.wardToastT = 3;
+          }
+        } else descend();
+      }
     }
-  } else if (GAME.state === "dead") {
+  } else if (GAME.state === "dead" || GAME.state === "victory") {
     updateParticles(dt);
     updateTexts(dt);
   }

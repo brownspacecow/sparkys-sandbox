@@ -219,6 +219,13 @@ function updateMonsters(dt, dun, P) {
       if (m.hp <= 0) { killMonster(m); continue; }
     }
 
+    // B-005: bosses run their own AI; the shared chase/windup code below is
+    // for regular monsters only. (Burn DoT above still applies to bosses.)
+    if (m.boss) {
+      updateBossAI(m, dt, dun, P);
+      continue;
+    }
+
     const t = MTYPES[m.type];
     const dx = P.x - m.x, dy = P.y - m.y;
     const d = Math.hypot(dx, dy) || 0.001;
@@ -386,15 +393,16 @@ function killMonster(m) {
   if (bloodDecals.length > 70) bloodDecals.shift();
   // B-015: the corpse stays where it fell — the depths remember the fight
   corpses.push({
-    x: m.x, y: m.y, type: m.type, r: m.r,
+    x: m.x, y: m.y, type: m.boss ? "boss" : m.type, r: m.r,
     rot: rnd() * TAU, champion: !!m.champion,
     life: 25, maxLife: 25,
   });
   if (corpses.length > 24) corpses.shift();
   bloodBurst(m.x, m.y, m.champion ? 40 : 20);
-  burstParticles(m.x, m.y, MTYPES[m.type].color, 10, 2.2);
+  burstParticles(m.x, m.y, MTYPES[m.type] ? MTYPES[m.type].color : "#8a5a3a", 10, 2.2);
   P.kills++;
   UI.updateTop(); // keep the kills/level HUD fresh (was stale until next gold pickup)
   gainXp(m.xp + (m.champion ? m.champion.xpBonus || 0 : 0), m.x, m.y);
-  dropLoot(m);
+  // B-005: bosses have their own death beat + loot; regulars drop normally
+  if (m.boss) { bossLoot(m); onBossDeath(m); } else dropLoot(m);
 }

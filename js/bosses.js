@@ -1,0 +1,521 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — bosses (B-005): The Whisperer Below (depth 5),
+   The Ashen King (depth 10). A boss stands upon the stair of
+   its depth and the stair is WARDed until the warden falls.
+   The King's death ends the run in victory — runs are finite.
+   Bosses are regular monsters with an extra AI layer: they ride
+   the monster entity system (damage, separation, targeting,
+   corpses) and add cast/windup telegraphs, summon waves, an
+   ember-rain zone system (King) and an enrage phase at 50% hp.
+   ============================================================ */
+
+const BOSS_DEFS = {
+  whisperer: {
+    id: "whisperer",
+    name: "The Whisperer Below",
+    title: "warden of the fifth dark",
+    hp: 620, dmg: [10, 16], speed: 2.0, xp: 260, r: 0.6,
+    color: "#8fa37a", glow: "#b8ffb0",
+    atkRange: 1.9, atkCd: 1.6, windup: 0.6,
+    novaCd: 6.5, novaDmg: 10, novaShots: 14,
+    summons: [["husk", 2], ["imp", 2]], // wave composition per threshold
+    summonAt: [0.66, 0.33],
+    enrageAt: 0.5,
+    gold: 160,
+  },
+  king: {
+    id: "king",
+    name: "The Ashen King",
+    title: "crown of the final depth",
+    hp: 1350, dmg: [14, 22], speed: 2.15, xp: 620, r: 0.68,
+    color: "#ff8a3d", glow: "#ffd27a",
+    atkRange: 2.1, atkCd: 1.5, windup: 0.55,
+    rainCd: 5.5, rainZones: 5, rainDmg: 30, rainR: 1.6,
+    dashCd: 6.5,
+    summons: [["imp", 2], ["rattler", 2]],
+    summonAt: [0.5],
+    enrageAt: 0.5,
+    gold: 400,
+  },
+};
+
+// which boss guards which depth
+const BOSS_DEPTH = { 5: "whisperer", 10: "king" };
+
+let bossZones = []; // ember-rain telegraphs (The Ashen King)
+
+// ---------- spawning ----------
+function spawnBoss(dun, defId, depth) {
+  const def = BOSS_DEFS[defId];
+  const m = {
+    type: "boss", boss: def,
+    x: dun.stairs.x + 0.5, y: dun.stairs.y + 0.5, // the warden stands on the stair
+    vx: 0, vy: 0, r: def.r,
+    hp: def.hp, maxHp: def.hp,
+    dmg: def.dmg, xp: def.xp, speed: def.speed,
+    state: "idle", windupT: 0, attackCd: 1.4,
+    hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
+    burnT: 0, burnDps: 0,
+    path: null, repathT: 0, alertT: 0,
+    // boss-only timers
+    novaT: def.novaCd ? def.novaCd * 0.7 : 0,
+    rainT: def.rainCd ? def.rainCd * 0.8 : 0,
+    dashT: 0, dashVX: 0, dashVY: 0, dashReadyT: def.dashCd ? def.dashCd * 0.9 : 0,
+    castT: 0, summonIdx: 0, phase2: false,
+  };
+  monsters.push(m);
+  return m;
+}
+
+// ---------- AI ----------
+function updateBossAI(m, dt, dun, P) {
+  const def = m.boss;
+  const dx = P.x - m.x, dy = P.y - m.y;
+  const d = Math.hypot(dx, dy) || 0.001;
+  const nx = dx / d, ny = dy / d;
+  const los = hasLineOfSight(dun, m.x, m.y, P.x, P.y);
+  const hpFrac = m.hp / m.maxHp;
+
+  // enrage transition (once, at 50% hp)
+  if (!m.phase2 && hpFrac <= def.enrageAt) {
+    m.phase2 = true;
+    m.speed *= 1.22;
+    AudioEngine.sfx.bossRoar();
+    shakeCamera(0.5);
+    UI.banner(def.id === "king" ? "THE CROWN IGNITES" : "THE WHISPERS DEEPEN", 1600);
+    burstParticles(m.x, m.y, def.glow, 30, 3);
+  }
+
+  // summon waves at hp thresholds
+  if (m.summonIdx < def.summonAt.length && hpFrac <= def.summonAt[m.summonIdx]) {
+    m.summonIdx++;
+    bossSummonWave(m, dun, def);
+  }
+
+  // idle: drift in place until noticed
+  if (m.state === "idle") {
+    if (d < 11 && (los || d < 3)) {
+      m.state = "chase";
+      m.alertT = 0.85;
+      AudioEngine.sfx.bossRoar();
+      UI.banner(def.name.toUpperCase() + " AWAKENS", 1800);
+      shakeCamera(0.35);
+    } else {
+      m.vx = Math.cos(m.wobble * 0.35) * 0.25;
+      m.vy = Math.sin(m.wobble * 0.3) * 0.25;
+      moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);
+      return;
+    }
+  }
+
+  // King enrage: Crown of Cinders burn aura + rising embers
+  if (def.id === "king" && m.phase2 && P.alive) {
+    if (d < 2.3) {
+      P.burnT = Math.max(P.burnT, 1.2);
+      P.burnDps = Math.max(P.burnDps, 3 + GAME.depth * 0.4);
+    }
+    if (Math.random() < dt * 8 && particles.length < 650) {
+      const a = mrand(0, TAU);
+      particles.push({
+        x: m.x + Math.cos(a) * mrand(0.4, 1.6), y: m.y + Math.sin(a) * mrand(0.4, 1.6),
+        vx: 0, vy: -1, life: 0.5, maxLife: 0.5, color: "#ff8a3d", size: 2,
+      });
+    }
+  }
+
+  // cast state (Whisperer nova channel): stationary telegraph, then release
+  if (m.state === "cast") {
+    m.castT -= dt;
+    m.vx *= Math.exp(-8 * dt); m.vy *= Math.exp(-8 * dt);
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    if (m.castT <= 0) {
+      m.state = "chase";
+      bossReleaseCast(m, dun, P);
+    }
+    return;
+  }
+
+  // windup -> melee swing (hits player + nearby skeletons, like regulars)
+  if (m.state === "windup") {
+    m.windupT -= dt;
+    m.vx *= Math.exp(-8 * dt); m.vy *= Math.exp(-8 * dt);
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    if (m.windupT <= 0) {
+      m.state = "chase";
+      m.attackCd = def.atkCd * (m.phase2 ? 0.75 : 1) * rand(0.85, 1.2);
+      if (d < def.atkRange + 0.5) hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
+      let bs = null, bd = 1e9;
+      const sr = def.atkRange + 0.5;
+      for (const s of minions) {
+        if (s.dead) continue;
+        const sd2 = dist2(m.x, m.y, s.x, s.y);
+        if (sd2 < sr * sr && sd2 < bd) { bd = sd2; bs = s; }
+      }
+      if (bs) hurtMinion(bs, randInt(m.dmg[0], m.dmg[1]));
+      AudioEngine.sfx.swing();
+      shakeCamera(0.12);
+    }
+    return;
+  }
+
+  // dash burst (King) — committed movement, no steering mid-dash
+  if (m.dashT > 0) {
+    m.dashT -= dt;
+    moveWithCollision(m, m.dashVX * dt, m.dashVY * dt, m.r, dun);
+    if (Math.random() < dt * 24 && particles.length < 650) {
+      particles.push({
+        x: m.x + mrand(-0.3, 0.3), y: m.y + mrand(-0.3, 0.3),
+        vx: 0, vy: -0.6, life: 0.4, maxLife: 0.4, color: "#ff8a3d", size: 2.4,
+      });
+    }
+    if (m.dashT <= 0) m.attackCd = Math.max(m.attackCd, 0.35);
+    return;
+  }
+
+  // --- chasing ---
+  if (los) {
+    m.path = null;
+    m.vx = lerp(m.vx, nx * m.speed, 1 - Math.exp(-4 * dt));
+    m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+  } else {
+    followMonsterPath(m, dt, dun, P); // shares the global repath budget
+  }
+
+  // melee windup
+  if (d < def.atkRange && m.attackCd <= 0) {
+    m.state = "windup"; m.windupT = def.windup;
+    return;
+  }
+
+  // Whisperer: whisper nova — channel a telegraph, then fire a ring of whispers
+  if (def.novaCd) {
+    m.novaT -= dt;
+    if (m.novaT <= 0 && los && d > 1.5 && d < 10) {
+      m.state = "cast";
+      m.castT = 0.9;
+      m.novaT = def.novaCd * (m.phase2 ? 0.65 : 1);
+      AudioEngine.sfx.whisperNova();
+      return;
+    }
+  }
+
+  // King: ember rain — telegraphed ground zones around the player
+  if (def.rainCd) {
+    m.rainT -= dt;
+    if (m.rainT <= 0 && los) {
+      m.rainT = def.rainCd * (m.phase2 ? 0.6 : 1);
+      bossEmberRain(m, P, def);
+      return;
+    }
+  }
+
+  // King: crown charge — committed dash to close gap
+  if (def.dashCd) {
+    m.dashReadyT -= dt;
+    if (m.dashReadyT <= 0 && los && d > 3 && d < 8.5) {
+      m.dashT = 0.42;
+      m.dashVX = nx * m.speed * 3.1;
+      m.dashVY = ny * m.speed * 3.1;
+      m.dashReadyT = def.dashCd;
+      AudioEngine.sfx.swing();
+      return;
+    }
+  }
+}
+
+// ---------- boss attacks ----------
+function bossReleaseCast(m, dun, P) {
+  const def = m.boss;
+  if (def.id !== "whisperer") return;
+  const n = def.novaShots + (m.phase2 ? 4 : 0);
+  const off = rand(0, TAU);
+  for (let i = 0; i < n; i++) {
+    const a = off + (i / n) * TAU;
+    projectiles.push({
+      x: m.x, y: m.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5,
+      r: 0.2, life: 2.4, dmg: def.novaDmg, from: "monster",
+      orb: true, color: def.glow,
+    });
+  }
+  burstParticles(m.x, m.y, def.glow, 24, 3);
+  shakeCamera(0.3);
+}
+
+function bossSummonWave(m, dun, def) {
+  AudioEngine.sfx.summon();
+  UI.banner(def.id === "king" ? "THE CROWN GUARD RISES" : "THE FAITHFUL ANSWER", 1500);
+  shakeCamera(0.25);
+  const scale = scaleForDepth(GAME.depth);
+  for (const pair of def.summons) {
+    const type = pair[0], n = pair[1];
+    for (let i = 0; i < n; i++) {
+      const a = mrand(0, TAU), rr = mrand(1.4, 2.6);
+      let x = m.x + Math.cos(a) * rr, y = m.y + Math.sin(a) * rr;
+      if (isSolid(dun, x, y)) { x = m.x; y = m.y; }
+      const t = MTYPES[type];
+      monsters.push({
+        type, x, y, vx: 0, vy: 0, r: t.r,
+        hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
+        dmg: t.dmg, xp: t.xp, speed: t.speed,
+        state: "chase", windupT: 0, attackCd: rand(0.4, 1.2),
+        dashT: 0, dashVX: 0, dashVY: 0,
+        hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
+        burnT: 0, burnDps: 0,
+        path: null, repathT: rand(0, 0.4), alertT: 0.85,
+      });
+      burstParticles(x, y, "#d8d2b8", 10, 2);
+    }
+  }
+}
+
+function bossEmberRain(m, P, def) {
+  const n = def.rainZones + (m.phase2 ? 2 : 0);
+  for (let i = 0; i < n; i++) {
+    let x, y;
+    if (i === 0) { x = P.x; y = P.y; } // first zone lands on the player — move!
+    else {
+      const a = mrand(0, TAU), rr = mrand(1, 3.4);
+      x = P.x + Math.cos(a) * rr; y = P.y + Math.sin(a) * rr;
+    }
+    bossZones.push({ x, y, r: def.rainR, t: 1.05, maxT: 1.05, dmg: def.rainDmg });
+  }
+  AudioEngine.sfx.emberRain();
+}
+
+// ember-rain zone lifecycle (called from the main loop while playing)
+function updateBossZones(dt) {
+  for (let i = bossZones.length - 1; i >= 0; i--) {
+    const z = bossZones[i];
+    z.t -= dt;
+    if (z.t > 0) continue;
+    // detonate
+    emberRing(z.x, z.y, 14);
+    burstParticles(z.x, z.y, "#ff8a3d", 22, 3.4);
+    shakeCamera(0.16);
+    AudioEngine.sfx.emberBurst();
+    if (P.alive) {
+      const rr = z.r + P.r;
+      if (dist2(z.x, z.y, P.x, P.y) < rr * rr) {
+        hurtPlayer(randInt(z.dmg - 4, z.dmg + 4), null);
+      }
+    }
+    bossZones.splice(i, 1);
+  }
+}
+
+// ---------- death & loot ----------
+function onBossDeath(m) {
+  const def = m.boss;
+  UI.updateBossbar(null); // hide the bar immediately (the world may stop updating this very frame)
+  GAME.warded = false;
+  GAME.hitStop = Math.max(GAME.hitStop, 0.35);
+  shakeCamera(0.8);
+  burstParticles(m.x, m.y, def.glow, 60, 4.2);
+  emberRing(m.x, m.y, 30);
+  AudioEngine.sfx.bossDie();
+  if (def.id === "king") {
+    GAME.onVictory(); // the run ends in triumph — runs are finite
+  } else {
+    GAME.warded = false;
+    UI.banner("THE WARD SHATTERS", 2200);
+    UI.toast("The stair is open — descend", "#e8c34d");
+    AudioEngine.sfx.wardShatter();
+  }
+}
+
+function bossLoot(m) {
+  const def = m.boss;
+  groundGold.push({ x: m.x + 0.4, y: m.y, amount: def.gold + GAME.depth * 25, bob: rand(0, 6) });
+  groundItems.push({
+    x: m.x - 0.4, y: m.y + 0.2, kind: "item",
+    item: rollItem(GAME.depth + 2, "unique"), bob: rand(0, 6), noPickup: 0.4,
+  });
+  groundItems.push({ x: m.x, y: m.y + 0.6, kind: "potion", potionType: "hp", bob: rand(0, 6), noPickup: 0 });
+  groundItems.push({ x: m.x + 0.6, y: m.y - 0.3, kind: "potion", potionType: "mp", bob: rand(0, 6), noPickup: 0 });
+}
+
+// ---------- rendering ----------
+// Boss bodies live here (not in render.js) — drawMonster dispatches to this.
+function drawBoss(c, m) {
+  const def = m.boss;
+  const sx = isoX(m.x, m.y), sy = isoY(m.x, m.y);
+  const bob = Math.sin(m.wobble * 1.6) * 2.2;
+  const by = sy - 18 + bob;
+  // shadow
+  c.fillStyle = "rgba(0,0,0,0.4)";
+  c.beginPath(); c.ellipse(sx, sy + 3, m.r * 36, m.r * 18, 0, 0, TAU); c.fill();
+
+  // windup / cast telegraph rings (Pillar 3: readable danger)
+  if (m.state === "windup" || m.state === "cast") {
+    const pu = 0.5 + 0.5 * Math.sin(Render.time * 22);
+    c.save();
+    if (m.state === "cast") {
+      // nova channel: ring expands toward its blast size as castT runs out
+      const prog = clamp(1 - m.castT / 0.9, 0, 1);
+      const rx = (1.2 + prog * 2.6) * 45.25, ry = (1.2 + prog * 2.6) * 22.6;
+      c.strokeStyle = withAlpha(def.glow, 0.3 + pu * 0.35);
+      c.lineWidth = 2;
+      c.beginPath(); c.ellipse(sx, sy + 2, rx, ry, 0, 0, TAU); c.stroke();
+    } else {
+      c.strokeStyle = "rgba(255,80,80," + (0.35 + pu * 0.5) + ")";
+      c.lineWidth = 2.4;
+      c.beginPath(); c.ellipse(sx, sy + 2, m.r * 50, m.r * 25, 0, 0, TAU); c.stroke();
+    }
+    c.restore();
+  }
+
+  const col = m.hitFlash > 0 ? "#ffffff" : def.color;
+  const awake = m.state !== "idle";
+  c.save();
+  if (def.id === "whisperer") {
+    // --- The Whisperer Below: a tall hooded wraith, many eyes, drifting sleeves ---
+    // whisper glow behind the hood
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const g = c.createRadialGradient(sx, by - 12, 2, sx, by - 12, 34);
+    g.addColorStop(0, "rgba(150,220,140,0.16)");
+    g.addColorStop(1, "rgba(150,220,140,0)");
+    c.fillStyle = g;
+    c.beginPath(); c.arc(sx, by - 12, 34, 0, TAU); c.fill();
+    c.restore();
+    // robe: tall tattered column
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(sx - 12, by + 16);
+    c.lineTo(sx - 9, by - 2);
+    c.quadraticCurveTo(sx - 11, by - 18, sx, by - 24);
+    c.quadraticCurveTo(sx + 11, by - 18, sx + 9, by - 2);
+    c.lineTo(sx + 12, by + 16);
+    // tattered hem
+    c.lineTo(sx + 7, by + 11); c.lineTo(sx + 4, by + 17);
+    c.lineTo(sx, by + 12); c.lineTo(sx - 4, by + 17);
+    c.lineTo(sx - 7, by + 11);
+    c.closePath(); c.fill();
+    // robe shading
+    c.strokeStyle = "rgba(0,0,0,0.35)";
+    c.lineWidth = 1.3;
+    c.beginPath();
+    c.moveTo(sx - 4, by - 6); c.quadraticCurveTo(sx, by + 2, sx + 4, by - 6);
+    c.moveTo(sx - 5, by + 4); c.quadraticCurveTo(sx, by + 9, sx + 5, by + 4);
+    c.stroke();
+    // hood (dark) + face void
+    c.fillStyle = "#141a12";
+    c.beginPath();
+    c.moveTo(sx - 8, by - 14);
+    c.quadraticCurveTo(sx, by - 30, sx + 8, by - 14);
+    c.quadraticCurveTo(sx, by - 8, sx - 8, by - 14);
+    c.closePath(); c.fill();
+    // many eyes — glow when awake
+    c.fillStyle = awake ? "#b8ffb0" : "rgba(120,160,110,0.6)";
+    const eyes = [[-3.4, -17], [0, -19], [3.4, -17], [-1.8, -14.4], [1.8, -14.4]];
+    for (const e of eyes) {
+      c.beginPath(); c.arc(sx + e[0], by + e[1], 1.1, 0, TAU); c.fill();
+    }
+    // drifting sleeve tendrils
+    c.strokeStyle = col;
+    c.lineWidth = 2;
+    const tw = Math.sin(m.wobble * 2.4) * 3;
+    c.beginPath();
+    c.moveTo(sx - 10, by - 4); c.quadraticCurveTo(sx - 17, by + 2 + tw, sx - 15, by + 10 + tw);
+    c.moveTo(sx + 10, by - 4); c.quadraticCurveTo(sx + 17, by + 2 - tw, sx + 15, by + 10 - tw);
+    c.stroke();
+  } else {
+    // --- The Ashen King: crowned ember regal figure with pauldrons and cape ---
+    // ember aura glow
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    const g = c.createRadialGradient(sx, by - 8, 3, sx, by - 8, 40);
+    g.addColorStop(0, "rgba(255,150,60,0.2)");
+    g.addColorStop(1, "rgba(255,150,60,0)");
+    c.fillStyle = g;
+    c.beginPath(); c.arc(sx, by - 8, 40, 0, TAU); c.fill();
+    c.restore();
+    // cape
+    c.fillStyle = "#3a1408";
+    c.beginPath();
+    c.moveTo(sx - 13, by - 8);
+    c.quadraticCurveTo(sx - 18, by + 8, sx - 10, by + 17);
+    c.lineTo(sx + 10, by + 17);
+    c.quadraticCurveTo(sx + 18, by + 8, sx + 13, by - 8);
+    c.closePath(); c.fill();
+    // torso (armored)
+    c.fillStyle = col;
+    c.beginPath();
+    c.moveTo(sx - 9, by - 8);
+    c.lineTo(sx + 9, by - 8);
+    c.lineTo(sx + 7, by + 14);
+    c.lineTo(sx - 7, by + 14);
+    c.closePath(); c.fill();
+    // belt + chest ridge
+    c.strokeStyle = "rgba(0,0,0,0.4)";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(sx - 8, by + 3); c.lineTo(sx + 8, by + 3);
+    c.moveTo(sx, by - 8); c.lineTo(sx, by + 3);
+    c.stroke();
+    // pauldrons
+    c.fillStyle = col;
+    c.beginPath(); c.ellipse(sx - 11, by - 8, 5, 3.6, -0.3, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(sx + 11, by - 8, 5, 3.6, 0.3, 0, TAU); c.fill();
+    c.strokeStyle = "#ffd27a";
+    c.lineWidth = 1;
+    c.beginPath(); c.ellipse(sx - 11, by - 8, 5, 3.6, -0.3, 0, TAU); c.stroke();
+    c.beginPath(); c.ellipse(sx + 11, by - 8, 5, 3.6, 0.3, 0, TAU); c.stroke();
+    // head
+    c.fillStyle = "#241008";
+    c.beginPath(); c.arc(sx, by - 15, 5.4, 0, TAU); c.fill();
+    // eyes
+    c.fillStyle = awake ? "#ffd27a" : "rgba(200,140,70,0.6)";
+    c.fillRect(sx - 3, by - 16.4, 2, 2);
+    c.fillRect(sx + 1, by - 16.4, 2, 2);
+    // crown: three gold spikes
+    c.fillStyle = "#e8c34d";
+    c.beginPath();
+    c.moveTo(sx - 6, by - 19);
+    c.lineTo(sx - 6, by - 25); c.lineTo(sx - 3.4, by - 20.6);
+    c.lineTo(sx, by - 27); c.lineTo(sx + 3.4, by - 20.6);
+    c.lineTo(sx + 6, by - 25); c.lineTo(sx + 6, by - 19);
+    c.closePath(); c.fill();
+    // rising embers when enraged
+    if (m.phase2 && Math.random() < 0.5 && particles.length < 650) {
+      particles.push({
+        x: m.x + mrand(-0.5, 0.5), y: m.y + mrand(-0.4, 0.2),
+        vx: 0, vy: -1.1, life: 0.6, maxLife: 0.6, color: "#ff8a3d", size: 2,
+      });
+    }
+  }
+  c.restore();
+
+  // name + title label (hp lives in the DOM boss bar)
+  c.save();
+  c.textAlign = "center";
+  c.shadowColor = "rgba(0,0,0,0.9)";
+  c.shadowBlur = 4;
+  c.font = "700 12px Georgia, serif";
+  c.fillStyle = def.id === "king" ? "#ffd27a" : "#b8ffb0";
+  c.fillText(def.name, sx, sy - 64);
+  c.font = "italic 600 9px Georgia, serif";
+  c.fillStyle = "rgba(216,208,192,0.75)";
+  c.fillText(def.title, sx, sy - 53);
+  c.restore();
+}
+
+// ember-rain telegraphs — floor layer, drawn under entities
+function drawBossZones(c) {
+  for (const z of bossZones) {
+    const sx = isoX(z.x, z.y), sy = isoY(z.x, z.y);
+    const pr = clamp(1 - z.t / z.maxT, 0, 1); // 0 -> 1 as detonation nears
+    const rx = z.r * 45.25, ry = z.r * 22.6;
+    c.save();
+    // growing fill
+    c.fillStyle = "rgba(255,90,30," + (0.08 + pr * 0.24).toFixed(3) + ")";
+    c.beginPath(); c.ellipse(sx, sy, rx * (0.35 + pr * 0.65), ry * (0.35 + pr * 0.65), 0, 0, TAU); c.fill();
+    // bright rim, skittering faster as it nears detonation
+    c.strokeStyle = "rgba(255,140,60," + (0.45 + 0.4 * Math.sin(Render.time * (8 + pr * 14))).toFixed(3) + ")";
+    c.lineWidth = 1.6;
+    c.beginPath(); c.ellipse(sx, sy, rx, ry, 0, 0, TAU); c.stroke();
+    c.restore();
+  }
+}
