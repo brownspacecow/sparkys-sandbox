@@ -23,6 +23,7 @@ let texts = [];
 let groundItems = [];
 let groundGold = [];
 let bloodDecals = [];
+let corpses = []; // B-015: monster corpses as props — linger ~25s, then fade
 
 // ---------- stats ----------
 const BASE = { hp: 55, mp: 30, dmg: [2, 5], crit: 5, spd: 4.3 };
@@ -347,6 +348,13 @@ function updateDecals(dt) {
   for (let i = bloodDecals.length - 1; i >= 0; i--) {
     bloodDecals[i].life -= dt;
     if (bloodDecals[i].life <= 0) bloodDecals.splice(i, 1);
+  }
+}
+
+function updateCorpses(dt) {
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    corpses[i].life -= dt;
+    if (corpses[i].life <= 0) corpses.splice(i, 1);
   }
 }
 

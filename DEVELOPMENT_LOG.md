@@ -153,3 +153,57 @@ serves Pillar 3 (readable danger).
 is a pillar and screenshots keep flagging "prototype-y"), then B-002
 champion affixes/auras (completes more of the v0.2 milestone), then B-003
 Bone Choir. Optional follow-ups inside AI: 8-dir path smoothing, flanking.
+
+---
+
+## Cycle 4 — 2026-12-10 — B-015 visual fidelity pass
+
+**Changed:**
+- **B-015 implemented** (render.js + corpses lifecycle in world/monsters/main):
+  - **Floor texture variation**: worn/sunken flagstones with inset seams
+    (~18% of tiles), damp/moss stains (~10%), a second jagged hairline-crack
+    variant, all deterministic via `tileHash` (second/third hash salts).
+  - **Static floor props**: skulls, rubble clusters, crossed bones on ~5% of
+    tiles — pure hash, zero state, skipped on stairs tiles.
+  - **Wall masonry detail**: two brick courses per face + staggered vertical
+    joints (hashed per wall), damp drips on high-`v` walls, moss at the base
+    of low-`v` walls, brighter top rim. Gated to walls within ~16 tiles of
+    the player (perf guard for the low-end pass later).
+  - **Corpse props**: kills now leave a corpse (blood pool + collapsed body +
+    skull + splayed limbs, type-tinted, iso-flattened, random rotation) that
+    lingers 25 s and fades over the last 7 s; cap 24; cleared on new run and
+    on depth change (`updateCorpses` in the playing branch).
+  - **Ambient dust motes**: 42 screen-space motes drifting upward with sine
+    wobble, faint tan, respawn at screen bottom — atmosphere between fights.
+  - **Richer monster silhouettes**: husk (tattered robe hem, shoulder hump,
+    sunken ribs, claw tips, jaw shadow), rattler (pelvis, hood over skull,
+    bowstring, quiver), imp (wing membrane veins, flicking tail, horns),
+    brute (shoulder spikes, thick arms + fists, low head, stitched belly).
+- Judgment call (recorded): **door frames deferred** — the generator has no
+  door geometry and corridor mouths run diagonally in iso space; frame/lintel
+  rendering risks artifacts and depth-sort pain. Tracked as B-017, revisit
+  alongside B-006 biomes (where real doorways would live).
+- Champion auras deliberately NOT added — that is B-002's scope; only the
+  silhouette work touched champions this cycle.
+
+**Why:** Backlog #1 by ROI. Cycle-2/3 screenshot reviews kept flagging
+"prototype-y" visuals; perceived quality is Pillar 1-adjacent and the
+cheapest available upgrade (pure rendering, no gameplay risk).
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- Run start: 42 dust motes alive, corpses/decals clean.
+- Corpses: 2 kills → 2 corpses with finite x/y/rot/r; forced expiry removed
+  one via `updateCorpses`; 31 pushed → `loadDepth(2)` reset to 0 (cap itself
+  enforced at push-time in `killMonster`).
+- Screenshot-verified: corpse props + blood pools render at the player's
+  feet; walls show brick courses + top-rim highlights; floor shows stains /
+  cracks / small props; no NaN artifacts or corruption.
+- Screenshot-verified: all four new silhouettes render cleanly with their
+  distinguishing features; champion gold ring + name label intact.
+- Click-to-move still works end-to-end (player walked 2.87 tiles to a
+  synthetic click); zero errors across every probe.
+
+**Next priorities:** B-002 champion affixes/auras (D2 identity; the natural
+next visual payoff now that champions are bigger and their corpses linger),
+then B-003 Bone Choir (completes v0.2), then B-005 depth-5 boss.

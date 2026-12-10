@@ -5,20 +5,20 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-015 | Visual fidelity pass: richer monster silhouettes, wall/floor texture variation, corpse props, door frames, ambient dust motes | Cycle-2 screenshot review flagged "prototype-y" visuals; perceived quality is a pillar | todo |
-| 2 | B-002 | Champion monsters: aura visuals (fire/cold/lightning rings), extra affixes, guaranteed good drop | D2 identity; champions are the spice of loot hunting; advances v0.2 | todo |
-| 3 | B-003 | Second class: **Bone Choir** (summoner — skeletal minions, bone armor, corpse explosion) | Class variety is core D2 soul; summoners read great on screen; completes v0.2 | todo |
-| 4 | B-005 | Boss at depth 5 ("The Whisperer Below") + depth-10 win condition (The Ashen King) | Runs need arcs and payoff; bosses = clip-worthy moments | todo |
-| 5 | B-006 | Biomes per depth band: Catacombs / Ashen Halls / Ember Keep / King's Court — palettes, tile decor, ambient audio shifts | Depth progression needs visible identity | todo |
-| 6 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) | todo |
-| 7 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths | todo |
+| 1 | B-002 | Champion monsters: aura visuals (fire/cold/lightning rings), extra affixes, guaranteed good drop | D2 identity; champions are the spice of loot hunting; advances v0.2; cycle-4 silhouettes/corpses set the stage | todo |
+| 2 | B-003 | Second class: **Bone Choir** (summoner — skeletal minions, bone armor, corpse explosion) | Class variety is core D2 soul; summoners read great on screen; completes v0.2 | todo |
+| 3 | B-005 | Boss at depth 5 ("The Whisperer Below") + depth-10 win condition (The Ashen King) | Runs need arcs and payoff; bosses = clip-worthy moments | todo |
+| 4 | B-006 | Biomes per depth band: Catacombs / Ashen Halls / Ember Keep / King's Court — palettes, tile decor, ambient audio shifts | Depth progression needs visible identity; natural home for door frames (B-017) | todo |
+| 5 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) | todo |
+| 6 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths | todo |
+| 7 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread | todo |
 | 8 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class | todo |
-| 9 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread | todo |
-| 10 | B-011 | Balance telemetry: log death depth/cause/killer to localStorage; auto-balance report | Data-driven tuning instead of vibes | todo |
-| 11 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame | todo |
-| 12 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
-| 13 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines | todo |
-| 14 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers | Optional refinement on top of B-004 | todo |
+| 9 | B-011 | Balance telemetry: log death depth/cause/killer to localStorage; auto-balance report | Data-driven tuning instead of vibes | todo |
+| 10 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame | todo |
+| 11 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; cycle-4 detail adds draw calls (wall gate helps) | todo |
+| 12 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers | Optional refinement on top of B-004 | todo |
+| 13 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Deferred from B-015 (iso artifact risk); pairs with B-006 biomes | todo |
+| 14 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -30,3 +30,8 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 - **B-004 (cycle 3): Monster AI v2** — LoS-gated aggro, pack alert,
   separation force, wall-aware A* pathfinding with repath budget, sight-gated
   ranged attacks/imp dashes, aggro "!" pop. See DEVELOPMENT_LOG cycle 3.
+- **B-015 (cycle 4): Visual fidelity pass** — corpse props (25 s fade, cap
+  24), floor wear/stains/cracks + static skull/rubble/bone props, wall brick
+  courses/joints/drips/moss (near-player gated), ambient dust motes, richer
+  husk/rattler/imp/brute silhouettes. Door frames split out as B-017
+  (iso artifact risk; pairs with B-006). See DEVELOPMENT_LOG cycle 4.

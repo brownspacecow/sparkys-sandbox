@@ -310,6 +310,13 @@ function killMonster(m) {
     r: m.r * (1.5 + rnd() * 0.9), life: 12, maxLife: 12,
   });
   if (bloodDecals.length > 70) bloodDecals.shift();
+  // B-015: the corpse stays where it fell — the depths remember the fight
+  corpses.push({
+    x: m.x, y: m.y, type: m.type, r: m.r,
+    rot: rnd() * TAU, champion: !!m.champion,
+    life: 25, maxLife: 25,
+  });
+  if (corpses.length > 24) corpses.shift();
   bloodBurst(m.x, m.y, m.champion ? 40 : 20);
   burstParticles(m.x, m.y, MTYPES[m.type].color, 10, 2.2);
   P.kills++;

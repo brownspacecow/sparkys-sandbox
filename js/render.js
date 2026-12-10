@@ -110,20 +110,91 @@ function drawFloor(c, dun, baseOx, baseOy) {
       c.strokeStyle = "rgba(0,0,0,0.22)";
       c.lineWidth = 1;
       c.stroke();
+      // B-015: per-tile wear / staining — flagstones sink, damp leaves moss
+      const h2 = tileHash(x * 7 + 3, y * 5 + 11);
+      if (h2 > 0.82) { // worn, sunken flagstone with inset seam
+        c.fillStyle = "rgba(0,0,0,0.10)";
+        diamond(c, sx, sy);
+        c.fill();
+        c.strokeStyle = "rgba(0,0,0,0.30)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(sx, sy - TH2 * 0.62);
+        c.lineTo(sx + TW2 * 0.62, sy);
+        c.lineTo(sx, sy + TH2 * 0.62);
+        c.lineTo(sx - TW2 * 0.62, sy);
+        c.closePath();
+        c.stroke();
+      } else if (h2 > 0.72) { // damp / moss stain
+        c.fillStyle = "rgba(96,112,62,0.07)";
+        c.beginPath();
+        c.ellipse(sx + (h2 - 0.77) * 60, sy + 2, TW2 * 0.55, TH2 * 0.55, 0, 0, TAU);
+        c.fill();
+      }
       if (hv > 0.93) { // crack detail
         c.strokeStyle = "rgba(0,0,0,0.4)";
         c.beginPath();
         c.moveTo(sx - 12 + hv * 24, sy - 5);
         c.lineTo(sx + 4 - hv * 10, sy + 7);
         c.stroke();
+      } else if (hv > 0.88) { // B-015: jagged hairline crack variant
+        c.strokeStyle = "rgba(0,0,0,0.3)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(sx - 10, sy - 3 + hv * 8);
+        c.lineTo(sx - 2, sy + 2);
+        c.lineTo(sx + 9, sy - 1);
+        c.stroke();
       }
       if (hv < 0.04) { // rare bone/rubble speck
         c.fillStyle = "rgba(190,180,150,0.10)";
         c.fillRect(sx - 4 + hv * 80, sy - 2, 3, 1.5);
       }
+      // B-015: static floor props — skull / rubble / bones on ~5% of tiles
+      const h3 = tileHash(x * 13 + 5, y * 17 + 2);
+      if (h3 < 0.05 && t !== T.STAIRS_DOWN && t !== T.STAIRS_UP) {
+        drawFloorProp(c, sx, sy, h3 * 20);
+      }
       if (t === T.STAIRS_DOWN) drawStairsDown(c, sx, sy);
       else if (t === T.STAIRS_UP) drawStairsUp(c, sx, sy);
     }
+  }
+}
+
+// B-015: deterministic small floor props (no state — pure tile hash)
+function drawFloorProp(c, sx, sy, v) {
+  const kind = Math.floor(v * 60) % 3;
+  if (kind === 0) {
+    // a skull, jaw askew
+    c.fillStyle = "rgba(196,186,158,0.5)";
+    c.beginPath(); c.arc(sx - 2, sy, 2.6, 0, TAU); c.fill();
+    c.fillStyle = "rgba(10,8,6,0.8)";
+    c.fillRect(sx - 3.2, sy - 0.6, 1.4, 1.4);
+    c.fillRect(sx - 1, sy - 0.6, 1.4, 1.4);
+    c.fillStyle = "rgba(196,186,158,0.35)";
+    c.fillRect(sx + 3, sy + 1, 4, 1.2); // stray bone beside it
+  } else if (kind === 1) {
+    // rubble cluster — collapsed masonry
+    c.fillStyle = "rgba(120,108,88,0.30)";
+    c.beginPath();
+    c.moveTo(sx - 5, sy + 1); c.lineTo(sx - 2, sy - 2.4); c.lineTo(sx + 1, sy + 1);
+    c.closePath(); c.fill();
+    c.beginPath();
+    c.moveTo(sx + 1, sy + 2); c.lineTo(sx + 4, sy - 1); c.lineTo(sx + 6, sy + 2);
+    c.closePath(); c.fill();
+    c.fillStyle = "rgba(60,52,40,0.35)";
+    c.fillRect(sx - 1, sy + 2.4, 5, 1.4);
+  } else {
+    // crossed bones
+    c.strokeStyle = "rgba(196,186,158,0.4)";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(sx - 5, sy - 2); c.lineTo(sx + 5, sy + 2);
+    c.moveTo(sx - 4, sy + 2.6); c.lineTo(sx + 4, sy - 2.6);
+    c.stroke();
+    c.fillStyle = "rgba(196,186,158,0.4)";
+    c.beginPath(); c.arc(sx - 5, sy - 2, 1.3, 0, TAU); c.fill();
+    c.beginPath(); c.arc(sx + 5, sy + 2, 1.3, 0, TAU); c.fill();
   }
 }
 
@@ -198,6 +269,56 @@ function drawWall(c, wall) {
   c.moveTo(sx, sy + TH2 - h * 0.5);
   c.lineTo(sx + TW2, sy - h * 0.5);
   c.stroke();
+  // B-015: brick courses, joints, stains — gated to walls near the player (perf)
+  if (dist2(wall.x + 0.5, wall.y + 0.5, P.x, P.y) < 260) {
+    c.strokeStyle = "rgba(0,0,0,0.26)";
+    c.lineWidth = 1;
+    // horizontal courses on both faces (f = fraction up the face)
+    for (const f of [0.34, 0.68]) {
+      c.beginPath(); // left face course
+      c.moveTo(sx - TW2, sy - h * f);
+      c.lineTo(sx, sy + TH2 - h * f);
+      c.stroke();
+      c.beginPath(); // right face course
+      c.moveTo(sx, sy + TH2 - h * f);
+      c.lineTo(sx + TW2, sy - h * f);
+      c.stroke();
+    }
+    // staggered vertical joints (hashed per wall so they never repeat)
+    const u1 = 0.22 + wall.v * 0.24, u2 = 0.58 + (1 - wall.v) * 0.24;
+    c.beginPath();
+    // left face joints (between courses, and course-to-floor)
+    let jx = sx - TW2 + u1 * TW2;
+    c.moveTo(jx, sy - h * 0.34 + u1 * TH2); c.lineTo(jx, sy - h * 0.68 + u1 * TH2);
+    jx = sx - TW2 + u2 * TW2;
+    c.moveTo(jx, sy + u2 * TH2); c.lineTo(jx, sy - h * 0.34 + u2 * TH2);
+    // right face joints
+    jx = sx + u1 * TW2;
+    c.moveTo(jx, sy + TH2 - h * 0.34 - u1 * TH2); c.lineTo(jx, sy + TH2 - h * 0.68 - u1 * TH2);
+    jx = sx + u2 * TW2;
+    c.moveTo(jx, sy + TH2 - u2 * TH2); c.lineTo(jx, sy + TH2 - h * 0.34 - u2 * TH2);
+    c.stroke();
+    if (wall.v > 0.86) { // dark damp drip down the right face
+      const dx = sx + 0.45 * TW2;
+      c.strokeStyle = "rgba(0,0,0,0.22)";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(dx, sy + TH2 - h * 0.85 - 0.45 * TH2);
+      c.lineTo(dx, sy + TH2 - h * 0.3 - 0.45 * TH2);
+      c.stroke();
+    } else if (wall.v < 0.1) { // moss creeping at the base of the left face
+      c.fillStyle = "rgba(88,104,58,0.13)";
+      c.beginPath();
+      c.ellipse(sx - TW2 * 0.5, sy + TH2 * 0.5 - 3, 9, 3.6, 0, 0, TAU);
+      c.fill();
+    }
+    // brighter top rim where close (catches torchlight)
+    c.strokeStyle = "rgba(210,180,130,0.10)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(sx - TW2, sy - h); c.lineTo(sx, sy + TH2 - h); c.lineTo(sx + TW2, sy - h);
+    c.stroke();
+  }
 }
 
 // ---------- torches ----------
@@ -261,31 +382,89 @@ function drawMonster(c, m) {
   c.strokeStyle = col;
   c.fillStyle = col;
   if (m.type === "husk") {
+    // B-015: tattered robe hem
+    c.beginPath();
+    c.moveTo(sx - 9, by + 2);
+    c.lineTo(sx - 7, by + 11); c.lineTo(sx - 4, by + 5);
+    c.lineTo(sx - 1, by + 12); c.lineTo(sx + 2, by + 5);
+    c.lineTo(sx + 6, by + 11); c.lineTo(sx + 9, by + 2);
+    c.closePath(); c.fill();
+    // hunched torso + shoulder hump
     c.beginPath(); c.ellipse(sx, by, 9, 12, 0, 0, TAU); c.fill();
-    c.beginPath(); c.arc(sx, by - 14, 5, 0, TAU); c.fill();
+    c.beginPath();
+    c.moveTo(sx - 9, by - 4);
+    c.quadraticCurveTo(sx, by - 13, sx + 9, by - 4);
+    c.closePath(); c.fill();
+    // sunken ribs
+    c.strokeStyle = "rgba(0,0,0,0.35)";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(sx - 5, by - 1); c.quadraticCurveTo(sx, by + 1.5, sx + 5, by - 1);
+    c.moveTo(sx - 4, by + 3); c.quadraticCurveTo(sx, by + 5.5, sx + 4, by + 3);
+    c.stroke();
+    // dangling arms + claw tips
+    c.strokeStyle = col;
     c.lineWidth = 2.5;
     c.beginPath();
     c.moveTo(sx - 8, by - 4); c.lineTo(sx - 12, by + 8);
     c.moveTo(sx + 8, by - 4); c.lineTo(sx + 12, by + 8);
     c.stroke();
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(sx - 12, by + 8); c.lineTo(sx - 14, by + 11);
+    c.moveTo(sx + 12, by + 8); c.lineTo(sx + 14, by + 11);
+    c.stroke();
+    // head + jaw shadow
+    c.fillStyle = col;
+    c.beginPath(); c.arc(sx, by - 14, 5, 0, TAU); c.fill();
+    c.fillStyle = "rgba(0,0,0,0.4)";
+    c.fillRect(sx - 2, by - 12, 4, 1.6);
     if (m.state !== "idle") {
       c.fillStyle = "#ff3b30";
       c.fillRect(sx - 3, by - 15, 2, 2);
       c.fillRect(sx + 1, by - 15, 2, 2);
     }
   } else if (m.type === "rattler") {
+    // B-015: skeleton archer — spine, ribcage, pelvis, hooded skull, bow + string
     c.lineWidth = 2;
-    c.beginPath(); c.moveTo(sx, by - 16); c.lineTo(sx, by + 8); c.stroke();
+    c.beginPath(); c.moveTo(sx, by - 16); c.lineTo(sx, by + 9); c.stroke();
     for (let i = 0; i < 3; i++) {
       c.beginPath(); c.arc(sx, by - 8 + i * 5, 6 - i, Math.PI * 0.15, Math.PI * 0.85); c.stroke();
     }
-    c.beginPath(); c.arc(sx, by - 20, 4.5, 0, TAU); c.fill();
+    c.beginPath(); c.ellipse(sx, by + 9, 3.4, 2.2, 0, 0, TAU); c.fill();
+    // hood
+    c.fillStyle = "#171310";
+    c.beginPath();
+    c.moveTo(sx - 6, by - 16);
+    c.quadraticCurveTo(sx, by - 27, sx + 6, by - 16);
+    c.quadraticCurveTo(sx, by - 12, sx - 6, by - 16);
+    c.closePath(); c.fill();
+    // skull in the hood's shadow
+    c.fillStyle = col;
+    c.beginPath(); c.arc(sx, by - 18, 4, 0, TAU); c.fill();
     c.fillStyle = "#0c0a12";
-    c.fillRect(sx - 2.5, by - 21, 2, 2);
-    c.fillRect(sx + 0.5, by - 21, 2, 2);
+    c.fillRect(sx - 2.5, by - 19, 2, 2);
+    c.fillRect(sx + 0.5, by - 19, 2, 2);
+    // bow limb + string
     c.strokeStyle = col;
+    c.lineWidth = 2;
     c.beginPath(); c.arc(sx + 11, by - 6, 9, -Math.PI / 2.2, Math.PI / 2.2); c.stroke();
+    const ba = Math.PI / 2.2;
+    c.strokeStyle = "rgba(216,207,184,0.8)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(sx + 11 + Math.cos(-ba) * 9, by - 6 + Math.sin(-ba) * 9);
+    c.lineTo(sx + 11 + Math.cos(ba) * 9, by - 6 + Math.sin(ba) * 9);
+    c.stroke();
+    // quiver arrows on the back
+    c.strokeStyle = "rgba(0,0,0,0.45)";
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(sx - 7, by - 10); c.lineTo(sx - 10, by - 16);
+    c.moveTo(sx - 5, by - 9); c.lineTo(sx - 8, by - 15);
+    c.stroke();
   } else if (m.type === "imp") {
+    // B-015: winged fire imp — membrane wings, curling tail, horns
     const flap = Math.sin(m.wobble * 9) * 0.6;
     c.beginPath();
     c.moveTo(sx - 3, by - 6);
@@ -297,26 +476,73 @@ function drawMonster(c, m) {
     c.quadraticCurveTo(sx + 14, by - 14 - flap * 6, sx + 16, by - 2 - flap * 4);
     c.quadraticCurveTo(sx + 9, by - 2, sx + 3, by - 2);
     c.fill();
+    // wing membrane veins
+    c.strokeStyle = "rgba(0,0,0,0.3)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(sx - 4, by - 5); c.quadraticCurveTo(sx - 10, by - 8 - flap * 3, sx - 14, by - 3 - flap * 3);
+    c.moveTo(sx + 4, by - 5); c.quadraticCurveTo(sx + 10, by - 8 - flap * 3, sx + 14, by - 3 - flap * 3);
+    c.stroke();
+    // tail with a flick
+    c.strokeStyle = col;
+    c.lineWidth = 1.6;
+    c.beginPath();
+    c.moveTo(sx, by + 4);
+    c.quadraticCurveTo(sx - 7, by + 9, sx - 5 + Math.sin(m.wobble * 6) * 2, by + 12);
+    c.stroke();
+    // body
+    c.fillStyle = col;
     c.beginPath();
     c.moveTo(sx, by - 12); c.lineTo(sx + 6, by + 4); c.lineTo(sx - 6, by + 4);
+    c.closePath(); c.fill();
+    // horns
+    c.beginPath();
+    c.moveTo(sx - 3, by - 11); c.lineTo(sx - 5, by - 16); c.lineTo(sx - 1.4, by - 12);
+    c.moveTo(sx + 3, by - 11); c.lineTo(sx + 5, by - 16); c.lineTo(sx + 1.4, by - 12);
     c.closePath(); c.fill();
     c.fillStyle = "#ffe14d";
     c.fillRect(sx - 2.5, by - 7, 2, 2);
     c.fillRect(sx + 0.5, by - 7, 2, 2);
   } else if (m.type === "brute") {
+    // B-015: gravebound brute — spiked shoulders, heavy arms, low head, stitched belly
     c.beginPath();
     c.moveTo(sx - 14, by + 10); c.lineTo(sx - 16, by - 8);
     c.quadraticCurveTo(sx, by - 20, sx + 16, by - 8);
     c.lineTo(sx + 14, by + 10);
     c.closePath(); c.fill();
-    c.beginPath(); c.arc(sx, by - 18, 5.5, 0, TAU); c.fill();
+    // shoulder spikes
+    c.beginPath();
+    c.moveTo(sx - 16, by - 8); c.lineTo(sx - 20, by - 16); c.lineTo(sx - 11, by - 11);
+    c.moveTo(sx + 16, by - 8); c.lineTo(sx + 20, by - 16); c.lineTo(sx + 11, by - 11);
+    c.closePath(); c.fill();
+    // thick arms + fists
+    c.strokeStyle = col;
+    c.lineWidth = 4.5;
+    c.lineCap = "round";
+    c.beginPath();
+    c.moveTo(sx - 15, by - 4); c.lineTo(sx - 19, by + 8);
+    c.moveTo(sx + 15, by - 4); c.lineTo(sx + 19, by + 8);
+    c.stroke();
+    c.lineCap = "butt";
+    c.fillStyle = col;
+    c.beginPath(); c.arc(sx - 19, by + 10, 3.4, 0, TAU); c.fill();
+    c.beginPath(); c.arc(sx + 19, by + 10, 3.4, 0, TAU); c.fill();
+    // head, low between the shoulders
+    c.beginPath(); c.arc(sx, by - 16, 5.5, 0, TAU); c.fill();
+    // belly stitch + belt line
     c.strokeStyle = "rgba(0,0,0,0.4)";
-    c.lineWidth = 2;
-    c.beginPath(); c.moveTo(sx - 14, by + 2); c.lineTo(sx + 14, by + 2); c.stroke();
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(sx, by - 6); c.lineTo(sx, by + 8);
+    for (let i = 0; i < 3; i++) {
+      c.moveTo(sx - 3, by - 3 + i * 4); c.lineTo(sx + 3, by - 4 + i * 4);
+    }
+    c.moveTo(sx - 14, by + 2); c.lineTo(sx + 14, by + 2);
+    c.stroke();
     if (m.state !== "idle") {
       c.fillStyle = "#ff3b30";
-      c.fillRect(sx - 3, by - 19, 2, 2);
-      c.fillRect(sx + 1, by - 19, 2, 2);
+      c.fillRect(sx - 3, by - 17, 2, 2);
+      c.fillRect(sx + 1, by - 17, 2, 2);
     }
   }
   c.restore();
@@ -545,6 +771,46 @@ function drawDecals(c) {
   c.restore();
 }
 
+// B-015: corpse props — the fight's aftermath lingers on the floor
+const CORPSE_COL = { husk: "#39412f", rattler: "#6e6a55", imp: "#6e3520", brute: "#4c3220" };
+function drawCorpses(c) {
+  for (const cp of corpses) {
+    const a = clamp(cp.life / 7, 0, 1) * 0.9; // hold ~18s, fade over last 7s
+    const sx = isoX(cp.x, cp.y), sy = isoY(cp.x, cp.y);
+    const s = (cp.r || 0.35) * 30;
+    c.save();
+    c.globalAlpha = a;
+    // pool of dried blood beneath
+    c.fillStyle = "rgba(46,8,14,0.55)";
+    c.beginPath(); c.ellipse(sx, sy + 1, s * 1.15, s * 0.55, 0, 0, TAU); c.fill();
+    // collapsed body, flattened into the iso plane and randomly rotated
+    c.translate(sx, sy);
+    c.scale(1, 0.5);
+    c.rotate(cp.rot);
+    const col = CORPSE_COL[cp.type] || "#3a3a3a";
+    c.fillStyle = col;
+    c.beginPath(); c.ellipse(0, 0, s * 0.75, s * 0.42, 0, 0, TAU); c.fill();
+    // skull at one end
+    c.fillStyle = "rgba(200,190,160,0.75)";
+    c.beginPath(); c.arc(s * 0.62, 0, s * 0.24, 0, TAU); c.fill();
+    // rib / limb shading
+    c.strokeStyle = "rgba(0,0,0,0.4)";
+    c.lineWidth = 1.2;
+    c.beginPath();
+    c.moveTo(-s * 0.5, -s * 0.2); c.lineTo(s * 0.2, -s * 0.28);
+    c.moveTo(-s * 0.45, s * 0.15); c.lineTo(s * 0.25, s * 0.1);
+    c.stroke();
+    // splayed limbs
+    c.strokeStyle = col;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(-s * 0.3, -s * 0.3); c.lineTo(-s * 0.75, -s * 0.55);
+    c.moveTo(-s * 0.2, s * 0.35); c.lineTo(-s * 0.6, s * 0.6);
+    c.stroke();
+    c.restore();
+  }
+}
+
 function drawParticlesWorld(c) {
   c.save();
   c.globalCompositeOperation = "lighter";
@@ -611,6 +877,38 @@ function drawStairsHint(c) {
     c.fillText("\u25BC DESCEND \u25BC", sx, sy - 44);
     c.restore();
   }
+}
+
+// ---------- ambient dust motes (screen-space drift) ----------
+let dustMotes = [];
+function newDustMote(anywhere) {
+  return {
+    x: mrand(0, Render.W),
+    y: anywhere ? mrand(0, Render.H) : Render.H + 8,
+    vx: mrand(-4, 4), vy: mrand(-9, -3),
+    size: mrand(0.6, 1.8), a: mrand(0.04, 0.12),
+    life: mrand(6, 14), phase: mrand(0, 10),
+  };
+}
+function drawDust(c, dt) {
+  if (dustMotes.length === 0) {
+    for (let i = 0; i < 42; i++) dustMotes.push(newDustMote(true));
+  }
+  c.save();
+  for (let i = 0; i < dustMotes.length; i++) {
+    const d = dustMotes[i];
+    d.x += (d.vx + Math.sin(Render.time * 0.6 + d.phase) * 3) * dt;
+    d.y += d.vy * dt;
+    d.life -= dt;
+    if (d.life <= 0 || d.x < -20 || d.x > Render.W + 20 || d.y < -20 || d.y > Render.H + 20) {
+      dustMotes[i] = newDustMote(false);
+      continue;
+    }
+    c.globalAlpha = clamp(Math.min(d.life, 1.5) / 1.5, 0, 1) * d.a;
+    c.fillStyle = "#cbb894";
+    c.beginPath(); c.arc(d.x, d.y, d.size, 0, TAU); c.fill();
+  }
+  c.restore();
 }
 
 // ---------- depth-sorted scene ----------
@@ -712,6 +1010,7 @@ function renderGame(dun, dt) {
   c.translate(ox, oy);
   drawFloor(c, dun, baseOx, baseOy);
   drawDecals(c);
+  drawCorpses(c);
   drawDepthSorted(c, dun, ox, oy);
   drawParticlesWorld(c);
   drawTextsWorld(c);
@@ -719,6 +1018,7 @@ function renderGame(dun, dt) {
   drawStairsHint(c);
   c.restore();
 
+  drawDust(c, dt);
   drawLighting(c, dun, ox, oy);
   c.fillStyle = Render.vignette;
   c.fillRect(0, 0, Render.W, Render.H);

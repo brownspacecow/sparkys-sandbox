@@ -48,6 +48,7 @@ function newRun() {
   P.attackCd = P.boltCd = P.novaCd = 0;
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
+  corpses = [];
   GAME.hitStop = 0;
   GAME.best.runs++;
   localStorage.setItem("emberfall.runs", String(GAME.best.runs));
@@ -69,6 +70,7 @@ function loadDepth(d) {
   P.path = []; P.target = null;
   projectiles = []; groundItems = []; groundGold = [];
   particles = []; texts = []; bloodDecals = [];
+  corpses = [];
   Render.camX = isoX(P.x, P.y);
   Render.camY = isoY(P.x, P.y) - 24;
   updateExplored(GAME.dun, P.x, P.y);
@@ -197,6 +199,7 @@ function frame(now) {
       updateParticles(dt);
       updateTexts(dt);
       updateDecals(dt);
+      updateCorpses(dt);
       updateExplored(GAME.dun, P.x, P.y);
       UI.updateFrame();
       if (tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) descend();
