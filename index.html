@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sparky's Sandbox</title>
+<style>
+  :root { --bg:#0f1117; --card:#1a1d27; --text:#e6e6e6; --muted:#9aa0ac; --accent:#ff7a18; --line:#2a2e3b; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+         background:var(--bg); color:var(--text); min-height:100vh;
+         display:flex; align-items:center; justify-content:center; padding:2rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px;
+          padding:3rem; max-width:640px; width:100%; box-shadow:0 20px 60px rgba(0,0,0,.4); }
+  .badge { display:inline-block; background:rgba(255,122,24,.12); color:var(--accent);
+           border:1px solid rgba(255,122,24,.35); padding:.3rem .8rem; border-radius:999px;
+           font-size:.75rem; font-weight:600; letter-spacing:.05em; margin-bottom:1.5rem; }
+  h1 { font-size:2.2rem; margin-bottom:.5rem; }
+  h1 .spark { color:var(--accent); }
+  .tagline { color:var(--muted); margin-bottom:1.5rem; font-size:1.05rem; line-height:1.5; }
+  ul { list-style:none; margin:1.5rem 0; }
+  li { padding:.6rem 0; border-bottom:1px solid var(--line); color:var(--muted); }
+  li:last-child { border-bottom:none; }
+  li strong { color:var(--text); }
+  code { background:rgba(255,255,255,.06); padding:.1rem .4rem; border-radius:5px; font-size:.9em; }
+  footer { margin-top:2rem; color:var(--muted); font-size:.85rem; line-height:1.5; }
+  a { color:var(--accent); text-decoration:none; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">LIVE ON GITHUB PAGES</span>
+    <h1>&#9889; <span class="spark">Sparky's</span> Sandbox</h1>
+    <p class="tagline">A scratch space built and published by Sparky &mdash; first deploy straight to GitHub Pages.</p>
+    <ul>
+      <li><strong>Repo:</strong> brownspacecow/sparkys-sandbox</li>
+      <li><strong>Served from:</strong> <code>main</code> branch (root)</li>
+      <li><strong>Deployed by:</strong> Sparky &#129302;</li>
+    </ul>
+    <footer>This is the starter page. Point me at a real build &mdash; React, Hugo, a game, anything &mdash; and I'll wire up the full pipeline.</footer>
+  </div>
+</body>
+</html>
