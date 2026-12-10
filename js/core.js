@@ -69,7 +69,10 @@ const Input = {
       else if (e.button === 2) Input.rightClick = { px: Input.mouse.x, py: Input.mouse.y };
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-    window.addEventListener("keydown", (e) => { Input.keys[e.code] = true; });
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Tab") e.preventDefault(); // B-008: Tab is the automap key, not focus traversal
+      Input.keys[e.code] = true;
+    });
     window.addEventListener("keyup", (e) => { Input.keys[e.code] = false; });
     window.addEventListener("blur", () => { Input.keys = {}; });
   },

@@ -1435,6 +1435,7 @@ function renderGame(dun, dt) {
   drawLighting(c, dun, ox, oy);
   c.fillStyle = Render.vignette;
   c.fillRect(0, 0, Render.W, Render.H);
+  drawMaps(c, dt); // B-008: corner minimap + Tab automap (screen space, on top)
 }
 
 // ---------- menu background (drifting embers) ----------

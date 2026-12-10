@@ -42,7 +42,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       Whisperer Below + The Ashen King; cycle 8: biome identity — palettes,
       per-band decor/props/accents, biome ambient audio.)*
 - [ ] **v0.5 — Meta & roster**: 2–3 more original classes, difficulty tiers,
-      daily seed, persistent unlocks/hall of fame, automap (Tab).
+      daily seed, persistent unlocks/hall of fame, automap (Tab). *(cycle 10:
+      automap landed — B-008, corner minimap + Tab overlay; classes/tiers/
+      daily seed/hall of fame remain.)*
 - [ ] **v1.0 — Polish**: full audio suite, balance via death telemetry,
       onboarding, low-end performance pass, touch controls.
 

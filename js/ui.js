@@ -86,7 +86,8 @@ const UI = {
   // boss: the living boss monster, or null to hide the bar
   updateBossbar(boss) {
     const el = this.el;
-    if (!boss) { el.bossbar.classList.add("hidden"); return; }
+    // B-008: the automap takes over the screen — the bar yields while it's open
+    if (!boss || GAME.mapOpen) { el.bossbar.classList.add("hidden"); return; }
     el.bossbar.classList.remove("hidden");
     el.bossName.textContent = boss.boss.name;
     el.bossFill.style.width = (clamp(boss.hp / boss.maxHp, 0, 1) * 100).toFixed(1) + "%";
@@ -253,6 +254,7 @@ const UI = {
 
   // ---------- banner / toast / flash ----------
   banner(text, ms) {
+    if (GAME.mapOpen) return; // B-008: the automap title states the depth; the banner would overlap the panel
     const b = this.el.banner;
     b.textContent = text;
     b.style.opacity = 1;
@@ -343,6 +345,7 @@ function attachTooltip(node, item) {
 function toggleInventory(open) {
   if (open === undefined) open = !UI.invOpen;
   if (open && GAME.state === "playing") {
+    GAME.mapOpen = false; // B-008: the inventory panel owns the screen now
     GAME.state = "inv";
     UI.showScreen("inv");
     AudioEngine.sfx.uiClick();
@@ -375,6 +378,7 @@ function renderClassControls() {
   }
   html += "<span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>";
   html += "<span><kbd>I</kbd></span><b>inventory &amp; equipment</b>";
+  html += "<span><kbd>Tab</kbd></span><b>automap (corner minimap always on)</b>";
   html += "<span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>";
   UI.el.controlsCard.innerHTML = html;
 }

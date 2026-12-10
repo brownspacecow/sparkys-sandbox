@@ -5,16 +5,15 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths; boss depths are the biggest rooms in the game. Small scope, quick win — promoted to #1 after cycle 9 | todo |
-| 2 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; the ambient bed is now biome-aware (B-006) — the missing layer is combat intensity under the drones | todo |
-| 3 | B-007b | Loot v2 remainder: sockets + simple runes, salvage for gold, /gold stacks | The loot loop's last mile; identification + click pickup shipped cycle 9 (B-007a). Big scope — keep split | todo |
-| 4 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
-| 5 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; biomes now give deaths a *place* | todo |
-| 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
-| 7 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; biome decor adds per-tile overlays (hash-gated, cheap) — the cache pass now pays off more | todo |
-| 8 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Optional refinement on top of B-004; minion targeting is the summoner-completer; bosses already path well via the shared A* | todo |
-| 9 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
-| 10 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 1 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; the ambient bed is now biome-aware (B-006) — the missing layer is combat intensity under the drones | todo |
+| 2 | B-007b | Loot v2 remainder: sockets + simple runes, salvage for gold, /gold stacks | The loot loop's last mile; identification + click pickup shipped cycle 9 (B-007a). Big scope — keep split | todo |
+| 3 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
+| 4 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; biomes now give deaths a *place* | todo |
+| 5 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
+| 6 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; biome decor adds per-tile overlays (hash-gated, cheap) — the cache pass now pays off more | todo |
+| 7 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Optional refinement on top of B-004; minion targeting is the summoner-completer; bosses already path well via the shared A* | todo |
+| 8 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
+| 9 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -59,3 +58,11 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   claims) with hover labels + take-me ring; gold/potions/scrolls stay
   walk-over. Also fixed the pre-existing ring-slot "undefined" tooltip label.
   See DEVELOPMENT_LOG cycle 9. Remainder split out as B-007b.
+- **B-008 (cycle 10): minimap corner + full automap (Tab)** — new js/map.js:
+  always-on 148px north-up corner minimap (fog-of-war memory, player/stairs/
+  awake-boss markers) + Tab full-screen automap with depth title, legend, and
+  the explored map scaled to the middle screen band. Clicks swallowed while
+  mapped (potions still work), Tab preventDefaulted, inventory closes the
+  map, boss bar + depth banner yield to it, maps persist across descents.
+  Two in-cycle layout fixes (legend vs bottom HUD; boss bar vs title).
+  See DEVELOPMENT_LOG cycle 10.

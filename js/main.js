@@ -8,6 +8,7 @@ const GAME = {
   seed: 0, depth: 1, runTime: 0,
   classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
+  mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
   hitStop: 0, // freeze-frame timer for combat impact
@@ -19,6 +20,7 @@ const GAME = {
   },
   onPlayerDeath() {
     GAME.state = "dead";
+    GAME.mapOpen = false; // B-008: no maps over the death screen
     AudioEngine.sfx.death();
     AudioEngine.stopAmbient();
     burstParticles(P.x, P.y, "#ff4d6b", 60, 4);
@@ -33,6 +35,7 @@ const GAME = {
   // B-005: slaying The Ashen King ends the run in victory — runs are finite
   onVictory() {
     GAME.state = "victory";
+    GAME.mapOpen = false; // B-008
     AudioEngine.sfx.victory();
     AudioEngine.stopAmbient();
     GAME.best.kings++;
@@ -76,6 +79,7 @@ function newRun(classId) {
   minions = []; // B-003: the choir starts empty
   GAME.hitStop = 0;
   GAME.warded = false; GAME.wardToastT = 0; // B-005
+  GAME.mapOpen = false; GAME.mapOpenT = 0; // B-008
   GAME.best.runs++;
   localStorage.setItem("emberfall.runs", String(GAME.best.runs));
   loadDepth(1);
@@ -166,6 +170,15 @@ function clickWorld(px, py) {
 }
 
 function handleInput() {
+  const k = Input.keys;
+  // B-008: while the automap covers the screen, move/attack orders are
+  // swallowed — but belt potions still work (no screen target needed)
+  if (GAME.mapOpen) {
+    Input.leftClick = null; Input.rightClick = null;
+    if (k.Digit1) { k.Digit1 = false; drinkPotion("hp"); }
+    if (k.Digit2) { k.Digit2 = false; drinkPotion("mp"); }
+    return;
+  }
   if (Input.leftClick) {
     // B-007: ground gear is click-pickup (D2-style) — hit-test items first,
     // so a click on loot never doubles as a move/attack order
@@ -219,7 +232,6 @@ function handleInput() {
     else castBolt(w.x, w.y);
     Input.rightClick = null;
   }
-  const k = Input.keys;
   if (k.KeyQ) {
     k.KeyQ = false;
     if (GAME.classId === "bone") castSummon(Input.world.x, Input.world.y);
@@ -238,6 +250,7 @@ function handleInput() {
 // keys that must work outside the "playing" state (inventory, pause, mute)
 function handleGlobalKeys() {
   const k = Input.keys;
+  if (k.Tab) { k.Tab = false; toggleMap(); } // B-008: automap toggle
   if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); }
   if (k.KeyI) {
     k.KeyI = false;

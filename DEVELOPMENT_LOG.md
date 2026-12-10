@@ -665,3 +665,87 @@ now loot was a walk-over formality; now every non-common drop is a decision
 biggest rooms; now the top of the ranking), then B-010 combat-intensity audio,
 then B-007b (sockets + runes, salvage, /gold stacks) — the loot loop's last
 mile.
+
+---
+
+## Cycle 10 — 2026-12-10 — B-008 minimap corner + full automap (Tab)
+
+**Changed:**
+- **B-008 implemented** — new `js/map.js` (drawn in screen space on the main
+  canvas after lighting/vignette — no DOM, no second canvas) + touches in
+  main/core/render/ui/index.html:
+  - **Corner minimap (always on during play)**: 148 px north-up panel,
+    top-right below the topbar (py 96 — clears the topbar and the boss bar
+    at every window width). Shows a 33×33-tile window clamped to the map
+    bounds, fed by the existing fog-of-war memory (`dun.explored`): explored
+    floors get a faint checker, seen wall blocks read darker, unexplored
+    stays black. Markers: player (pulsing ember dot), stairs-down (gold
+    diamond, once seen), entry (dim square), **awake boss** (pulsing red —
+    readable danger on the map, Pillar 3). Idle bosses stay hidden.
+  - **Full automap (Tab)**: dimmed full-screen overlay with the depth title,
+    an italic "the map remembers only what you have seen" line, a legend row
+    (you / stairs down / warden on boss depths / "TAB — close") in the top
+    band, and the whole explored map scaled to the middle band between the
+    title block and the bottom HUD. Quick fade-in (`GAME.mapOpenT`).
+  - **Interaction rules (recorded judgment calls)**:
+    - While the automap is open, move/attack/cast clicks are **swallowed**
+      (the map owns the screen); belt potions (1/2) still work.
+    - **Tab is preventDefaulted** in the input layer (no focus traversal) and
+      only toggles in the `playing` state.
+    - Opening the inventory **closes** the map (the DOM panel owns the
+      screen); the boss hp bar **yields** while the map is open and returns
+      when it closes; the depth banner is **suppressed** while the map is
+      open (the map's own title states the depth — no banner-on-panel
+      collision).
+    - Maps persist across depth descents (descending with the map open keeps
+      it open on the new depth — verified); `newRun`/death/victory reset it.
+  - Menu controls card gained a `Tab — automap` row.
+- Judgment calls (recorded):
+  - **North-up orthographic, not isometric** — D2's automap is a flat grid
+    read; an iso-projected map would fight the 3D view for attention.
+  - **No monsters/items on the map** except the awake boss — D2 shows none;
+    the warden exception serves Pillar 3 (you can see where the threat is
+    before you walk into it).
+  - Corner-minimap window is **player-clamped** (never shows empty margin
+    beyond map bounds) rather than player-centered-forever.
+
+**Why:** Backlog #1 by ROI (promoted after cycle 9). Boss depths are the
+biggest rooms in the game and navigation QoL was the cheapest remaining
+win; the automap also completes the v0.5 milestone's navigation sub-goal.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (13 files incl. map.js).
+- Run start: corner minimap renders the entry room + player dot, crisp
+  inside its panel border (screenshot-verified twice: depth 1 sparse,
+  depth 2 fuller).
+- Tab toggle via synthetic keys: opens (`mapOpenT` ramps to 1), closes;
+  title/legend/panel render clean (screenshot-reviewed). **Two layout bugs
+  found by screenshot review and fixed in-cycle**: (1) the legend row
+  collided with the bottom skill/belt HUD — restructured to title+legend in
+  the top band, map in the middle band (`topM/boxH/botM` layout);
+  (2) on boss depths the DOM boss hp bar overlapped the canvas title — the
+  bar now hides while the map is open and returns on close (verified both
+  directions at depth 5 with the warden awake).
+- **Click-swallow**: with the map open, a synthetic canvas mousedown left
+  `P.path` empty and the map open; with it closed the same click walked the
+  player 3.0 tiles (movement regression clean).
+- **Inventory interplay**: `I` while mapped → inventory opens, map closes;
+  `I` again → back to playing.
+- **Boss floor (depth 5)**: warded stair intact; warden on the stair; map
+  shows the gold diamond + red warden dot adjacent with the player ~2 tiles
+  away; legend gains the "warden" entry (screenshot-verified).
+- **Descend with map open**: teleported onto the stair → fade → depth 2
+  loads with the map still open and the banner suppressed (opacity 0);
+  Tab closes cleanly.
+- Test-hygiene lesson (not a game bug): a synthetic keydown+keyup dispatched
+  in the same JS turn is consumed by *zero* frames — the key flag is set and
+  cleared between rAF ticks. Real key presses span ≥50 ms, so this is
+  harness-only; hold keys across frames in probes (same family as the
+  cycle-2 "check GAME.state before combat probes" lessons).
+- Test server killed after the run; working tree limited to the 5 changed
+  files + new map.js.
+
+**Next priorities:** B-010 audio suite v2 (combat-intensity layer under the
+biome drones — atmosphere is half of D2's dread), then B-007b (sockets +
+runes, salvage, gold stacks — the loot loop's last mile), then B-011
+balance telemetry.
