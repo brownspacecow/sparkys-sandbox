@@ -230,10 +230,13 @@ canonical noreply address: `sparky <231959649+brownspacecow@users.noreply.github
 account. Future cycles (including cron runs) inherit this via the global
 config.
 
-**Outstanding (needs owner decision):** The 6 existing commits still carry
-the stranger's email. Re-attributing them requires rewriting history
-(`git filter-branch`/`filter-repo` + force push) — irreversible-ish, so it
-awaits explicit owner approval per the standing "ask when irreversible" rule.
+**Resolution (owner-approved, done):** History rewritten 2026-12-10. All
+commits rebuilt with `git commit-tree` (filter-branch proved broken on git
+2.47: exited 0 while rewriting nothing), author+committer emails swapped to
+the owner's canonical noreply, content verified byte-identical (empty diff
+vs backup branch), force-pushed. GitHub API now reports every commit linked
+to `brownspacecow`. Pre-rewrite SHAs orphaned; local backup branch deleted
+after verification.
 
 **Lesson recorded in the github skill** (references/publish-github-pages.md):
 never use a generic `<name>@users.noreply.github.com` as a commit email;
