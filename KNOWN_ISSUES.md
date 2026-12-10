@@ -30,14 +30,16 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   boss in melee it prioritizes swings and never casts. Deliberate (spacing is
   the counterplay), but worth watching in balance telemetry (B-011) — a boss
   that never uses its signature attack at close range may feel one-note.
-- [low] King's Ember Rain scatter zones (the 4 non-player ones) can land on
-  wall tiles — a wasted telegraph. First zone always lands on the player
-  (floor). Cosmetic; a floor-tile re-roll could ride B-006 biomes.
 - [low] Champion name/affix labels can overlap a boss's name/title labels when
   a champion spawns adjacent to the boss (seen in cycle-7 testing at depth 10).
   Pre-existing stacking behavior; D2 has the same clutter. Cosmetic.
 
 ## Resolved
+
+- [low] King's Ember Rain scatter zones could land on wall tiles (wasted
+  telegraphs) — fixed cycle 8 (B-006): scatter zones re-roll onto floor tiles
+  (up to 8 tries); verified 5/5 zones on floor at depth 10. The first zone
+  still lands on the player (dodge mechanic unchanged).
 
 - [med] **Separation pass could poison an entire monster roster with NaN** —
   the overlap guard `dd >= minD*minD` let NaN-coordinate pairs through (NaN

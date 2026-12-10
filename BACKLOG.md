@@ -5,17 +5,16 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-006 | Biomes per depth band: Catacombs / Ashen Halls / Ember Keep / King's Court — palettes, tile decor, ambient audio shifts | Depth progression needs visible identity; the four zoneName bands now gate two bosses and need distinct looks; natural home for door frames (B-017) | todo |
-| 2 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) — the other half of the D2 soul; big scope, consider splitting (identify + click-pickup first) | todo |
-| 3 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths; boss depths are the biggest rooms in the game | todo |
-| 4 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; boss fights want an intensity layer under the existing drones | todo |
-| 5 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
-| 6 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + now two bosses (whom kills you where) to track | todo |
-| 7 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
-| 8 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; aura particles/rings + minions + boss zones add draw calls (caps help) | todo |
-| 9 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Optional refinement on top of B-004; minion targeting is the summoner-completer; bosses already path well via the shared A* | todo |
-| 10 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Deferred from B-015 (iso artifact risk); pairs with B-006 biomes | todo |
-| 11 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 1 | B-007 | Loot v2: item identification scrolls, sockets + simple runes, salvage for gold, ground-item click pickup | Deepens the loot loop (Pillar #2) — the other half of the D2 soul; big scope, consider splitting (identify + click-pickup first) | todo |
+| 2 | B-008 | Minimap corner + full automap (Tab) | Navigation QoL in big depths; boss depths are the biggest rooms in the game | todo |
+| 3 | B-010 | Audio suite v2: combat intensity layer, monster voice variety, area ambient loops | Atmosphere is half of D2's dread; the ambient bed is now biome-aware (B-006) — the missing layer is combat intensity under the drones | todo |
+| 4 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; NOTE: scope doubled by B-003 (two classes = six skills) — design a shared rune-mod system first | todo |
+| 5 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; biomes now give deaths a *place* | todo |
+| 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
+| 7 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; biome decor adds per-tile overlays (hash-gated, cheap) — the cache pass now pays off more | todo |
+| 8 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Optional refinement on top of B-004; minion targeting is the summoner-completer; bosses already path well via the shared A* | todo |
+| 9 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
+| 10 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -45,3 +44,10 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   summon waves, enrage) + The Ashen King (depth 10: ember rain, crown charge,
   Crown of Cinders enrage); warded stair until the warden falls; boss hp bar;
   victory state + kings counter. See DEVELOPMENT_LOG cycle 7.
+- **B-006 (cycle 8): biome identity per depth band** — re-tuned per-band
+  palettes, per-band floor decor + prop sets (ash/soot, ember seams/vents,
+  gold inlays/banners), per-band wall accents (moss/soot/ember/gold),
+  biome-character ambient motes (rising embers in the Keep), per-band ambient
+  drone tuning + bell scales via `AudioEngine.setZone`. Also fixed the King's
+  ember-rain scatter zones landing on walls (floor re-roll). See
+  DEVELOPMENT_LOG cycle 8. Completes the v0.4 milestone.

@@ -177,23 +177,47 @@ const AudioEngine = (() => {
   };
 
   // --- ambient: low detuned drone + occasional distant bell ---
+  // B-006: each biome band gets its own drone tuning + bell scale — the
+  // depths shift audibly as you descend.
+  const ZONE_DRONES = [
+    { f: [55, 55.6, 27.5], cutoff: 210 },   // Catacombs — low, dead air
+    { f: [49, 49.5, 24.5], cutoff: 170 },   // Ashen Halls — lower, desolate
+    { f: [61.7, 62.4, 30.9], cutoff: 300 }, // Ember Keep — higher, taut with heat
+    { f: [43.7, 44.1, 65.4], cutoff: 240 }, // King's Court — deep regal + a fifth
+  ];
+  const ZONE_BELLS = [
+    [110, 130.8, 146.8],    // Catacombs — minor fall
+    [98, 116.5, 138.6],     // Ashen Halls — darker
+    [123.5, 146.8, 164.8],  // Ember Keep — tense, brighter
+    [87.3, 110, 130.8],     // King's Court — deep and ceremonial
+  ];
+  let ambientZone = 0;
+  function setZone(i) {
+    ambientZone = clamp(Math.floor(i) || 0, 0, 3);
+    if (!ctx || !drone) return; // recorded; startAmbient picks it up
+    const z = ZONE_DRONES[ambientZone], t = ctx.currentTime;
+    drone.oscs.forEach((o, k) => o.frequency.linearRampToValueAtTime(z.f[k], t + 2.5));
+    drone.filter.frequency.linearRampToValueAtTime(z.cutoff, t + 2.5);
+  }
   function startAmbient() {
     if (!ctx || drone) return;
+    const z = ZONE_DRONES[ambientZone];
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, ctx.currentTime);
     g.gain.linearRampToValueAtTime(0.055, ctx.currentTime + 4);
     g.connect(master);
     const f = ctx.createBiquadFilter();
-    f.type = "lowpass"; f.frequency.value = 210; f.Q.value = 2;
+    f.type = "lowpass"; f.frequency.value = z.cutoff; f.Q.value = 2;
     f.connect(g);
-    const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = 55;
-    const o2 = ctx.createOscillator(); o2.type = "sawtooth"; o2.frequency.value = 55.6;
-    const o3 = ctx.createOscillator(); o3.type = "sine"; o3.frequency.value = 27.5;
-    [o1, o2, o3].forEach((o) => { o.connect(f); o.start(); });
+    const o1 = ctx.createOscillator(); o1.type = "sawtooth"; o1.frequency.value = z.f[0];
+    const o2 = ctx.createOscillator(); o2.type = "sawtooth"; o2.frequency.value = z.f[1];
+    const o3 = ctx.createOscillator(); o3.type = "sine"; o3.frequency.value = z.f[2];
+    const oscs = [o1, o2, o3];
+    oscs.forEach((o) => { o.connect(f); o.start(); });
     const lfo = ctx.createOscillator(); lfo.frequency.value = 0.06;
     const lg = ctx.createGain(); lg.gain.value = 85;
     lfo.connect(lg); lg.connect(f.frequency); lfo.start();
-    drone = { g, nodes: [o1, o2, o3, lfo] };
+    drone = { g, nodes: [...oscs, lfo], oscs, filter: f };
     scheduleBell();
   }
   function stopAmbient() {
@@ -211,7 +235,8 @@ const AudioEngine = (() => {
     clearTimeout(bellTimer);
     bellTimer = setTimeout(() => {
       if (ctx && !muted) {
-        const f = [110, 130.8, 146.8][Math.floor(Math.random() * 3)];
+        const scale = ZONE_BELLS[ambientZone];
+        const f = scale[Math.floor(Math.random() * scale.length)];
         tone({ type: "sine", f0: f, dur: 2.6, vol: 0.05, attack: 0.02 });
         tone({ type: "sine", f0: f * 2.76, dur: 1.7, vol: 0.018, attack: 0.02 }); // inharmonic partial = unease
       }
@@ -229,6 +254,7 @@ const AudioEngine = (() => {
     init() { if (ensure()) { resume(); startAmbient(); } },
     resume,
     sfx: SFX,
+    setZone,
     stopAmbient,
     toggleMute,
     get muted() { return muted; },

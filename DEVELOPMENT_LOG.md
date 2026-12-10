@@ -496,3 +496,83 @@ payoff zones and need visual identity — Catacombs → Ashen Halls → Ember Ke
 King's Court; bounded and complements the boss arc), then B-007 loot v2 (the
 other half of the D2 soul), then B-008 minimap. B-009 skill variants still
 doubles in scope — design a shared rune-mod system first.
+
+---
+
+## Cycle 8 — 2026-12-10 — B-006 biome identity per depth band
+
+**Changed:**
+- **B-006 implemented** — the four `zoneName` bands now have distinct looks
+  *and* sounds (render.js + audio.js + main.js + bosses.js):
+  - **Palettes re-tuned for separation**: Catacombs keep the cold grey-brown
+    bone stone; Ashen Halls shift to ashen grey (fires long dead); Ember Keep
+    to charred red brick; King's Court to black stone with gold-threaded tops.
+    New `zoneIndex(depth)` helper (single source of truth for the band
+    mapping, replacing the inline clamp); `zonePalette` removed (unused).
+  - **Per-band floor decor** (deterministic `tileHash` overlays, zero state):
+    Catacombs keep the B-015 bone/rubble set; Ashen Halls add pale ash drifts
+    + soot scorch marks; Ember Keep adds pulsing glowing ember seams
+    (additive) + scorch marks; King's Court adds gold-inlaid diamond
+    floorwork + crimson banner remnants.
+  - **Per-band floor props**: `drawFloorProp` now takes the zone — ash drift
+    piles / charred stakes / bone shards (Halls), ember vents / hot-edged slag
+    / charred ribcages (Keep), gold glints / tattered banners / ivory+coin
+    (Court); the original skull/rubble/crossed-bones stay in the Catacombs.
+  - **Per-band wall accents** (inside the near-player perf gate): moss stays
+    in the Catacombs; Halls get soot streaks down the left face; Keep gets
+    ember seams glowing through the mortar (additive); Court gets gold vein
+    inlays. Damp drips remain the high-`v` accent outside the Keep.
+  - **Biome-character ambient motes**: dust motes take on the band — tan dust
+    (Catacombs), grey ash (Halls), **rising additive embers** (Keep, faster +
+    brighter), gold-fleck (Court). Motes reset instantly on a biome change
+    (`dustZone` tracker) instead of fading over up to 14 s.
+  - **Ambient audio shifts per band**: `AudioEngine.setZone(i)` ramps the
+    drone's three oscillators + lowpass cutoff over 2.5 s (Catacombs 55 Hz/210
+    → Halls 49 Hz/170 → Keep 61.7 Hz/300 → Court 43.7 Hz + a fifth/240), and
+    each band gets its own distant-bell scale. `loadDepth` calls
+    `AudioEngine.setZone(zoneIndex(d))`; `startAmbient` builds from the
+    current band, so a fresh run/menu re-entry is always in tune.
+- **Piggyback fix (KNOWN_ISSUES, assigned to B-006 by the backlog)**: the
+  King's Ember Rain scatter zones re-roll onto floor tiles (up to 8 tries) —
+  no more wasted telegraphs landing on walls. The first zone still lands on
+  the player (the dodge mechanic is untouched).
+- Judgment calls (recorded):
+  - Decor is **pure hash, no state and no new draw lists** — same perf
+    profile as B-015; the additive ember seams/vents are a handful of tiles
+    per depth, and the Keep's ember motes reuse the existing 42-mote pool.
+  - The King's Court gold is kept **dim** (inlays at 0.11–0.14 alpha) — the
+    court should read as decadent, not bright; the torchlight pass does the
+    rest. If playtests say "invisible", raise the alphas, not the palette.
+  - Door frames (B-017) were NOT bundled — biomes shipped as their own
+    bounded cycle; frames remain a separate iso-risk task.
+
+**Why:** Backlog #1 by ROI. The boss arc (cycle 7) gave depths 5/10 real
+stakes, but every depth looked and sounded the same — the four named bands
+needed identity to make the descent feel like a journey (Pillar 3: readable
+danger starts with readable *places*). Also completes the v0.4 milestone.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- Zone mapping exact: depths 1–11 → `[0,0,0,1,1,1,2,2,2,3,3]`, matching
+  `zoneName` band-for-band.
+- `AudioEngine.setZone` present and throw-free before/after drone start.
+- Screenshot-verified all four bands: Catacombs cold grey-brown + bone props;
+  Ashen Halls ashen grey + scorch/ash blotches; Ember Keep charred red +
+  glowing seams + ember vents + rising embers; King's Court black stone +
+  gold-inlaid diamonds + gold glints + crimson specks. HUD legible in every
+  band; no NaN artifacts or biome bleed (returning to depth 1 showed zero
+  leftover Court/Halls/Keep geometry).
+- **Ember-rain reroll**: fired the King's rain at depth 10 — 5 zones,
+  **0 on solid tiles**, all coords finite (zones cleared before detonation
+  so the test player survived).
+- Regression: frame loop alive (Render.time advances), synthetic
+  click-to-move walked the player 1.87 tiles and completed the path, warded
+  stair + King spawn intact at depth 10, `GAME.state` playing throughout.
+- Test server killed after the run; working tree limited to the 4 changed
+  files.
+
+**Next priorities:** B-007 loot v2 (item identification + ground-item click
+pickup first — the other half of the D2 soul and the v0.3 milestone opener),
+then B-008 minimap/automap (boss depths are the biggest rooms in the game),
+then B-010 audio suite v2 (combat intensity layer — the ambient bed is now
+biome-aware, so the next audio win is fight-aware).

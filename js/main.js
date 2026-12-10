@@ -88,6 +88,7 @@ function newRun(classId) {
 function loadDepth(d) {
   GAME.depth = d;
   GAME.dun = generateDungeon(d, GAME.seed);
+  AudioEngine.setZone(zoneIndex(d)); // B-006: the ambient drone shifts with the biome
   spawnMonsters(GAME.dun, d);
   // B-005: boss depths — the warden stands upon the stair and the stair is
   // warded until it falls. The King's depth is the run's win condition.

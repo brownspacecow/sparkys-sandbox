@@ -276,8 +276,13 @@ function bossEmberRain(m, P, def) {
     let x, y;
     if (i === 0) { x = P.x; y = P.y; } // first zone lands on the player — move!
     else {
-      const a = mrand(0, TAU), rr = mrand(1, 3.4);
-      x = P.x + Math.cos(a) * rr; y = P.y + Math.sin(a) * rr;
+      // B-006: re-roll scatter zones onto floor tiles — no wasted
+      // telegraphs landing on walls (was a KNOWN_ISSUES)
+      let tries = 0;
+      do {
+        const a = mrand(0, TAU), rr = mrand(1, 3.4);
+        x = P.x + Math.cos(a) * rr; y = P.y + Math.sin(a) * rr;
+      } while (isSolid(GAME.dun, x, y) && ++tries < 8);
     }
     bossZones.push({ x, y, r: def.rainR, t: 1.05, maxT: 1.05, dmg: def.rainDmg });
   }

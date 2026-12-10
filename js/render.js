@@ -11,6 +11,7 @@ const Render = {
   mask: null, maskCtx: null,
   vignette: null,
   pal: null,
+  zone: 0,
   init(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -43,35 +44,36 @@ const Render = {
 };
 function shakeCamera(amp) { Render.shake(amp); }
 
-// depth-band palettes: [Catacombs, Ashen Halls, Ember Keep, King's Court]
+// B-006: depth-band biomes — each band has its own stone, decor and mood.
+// [Catacombs, Ashen Halls, Ember Keep, King's Court]
 const ZONE_PALS = [
-  {
+  { // Catacombs — cold grey-brown bone stone
     floor: ["#1b1712", "#1f1a14", "#171310"],
     wallTop: ["#332a1f", "#2c241a", "#3a3024"],
     wallL: ["#191309", "#150f07", "#1d160b"],
     wallR: ["#241b10", "#1f1709", "#2a2013"],
   },
-  {
-    floor: ["#211711", "#261b13", "#1d140e"],
-    wallTop: ["#3d2c1e", "#35261a", "#453222"],
-    wallL: ["#1e130a", "#191008", "#23170c"],
-    wallR: ["#2b1d11", "#261a0e", "#312214"],
+  { // Ashen Halls — ashen grey, fires long dead
+    floor: ["#1c1a16", "#211e19", "#181612"],
+    wallTop: ["#3b372f", "#332f28", "#423d34"],
+    wallL: ["#161310", "#121009", "#1a1712"],
+    wallR: ["#221e18", "#1d1a15", "#27231c"],
   },
-  {
-    floor: ["#241410", "#291712", "#20110d"],
-    wallTop: ["#42261c", "#3a2118", "#4a2b1e"],
-    wallL: ["#211009", "#1c0d07", "#26130b"],
-    wallR: ["#301a10", "#2a160d", "#361e12"],
+  { // Ember Keep — charred red brick, heat still in the walls
+    floor: ["#251410", "#2a1712", "#1f100c"],
+    wallTop: ["#47251a", "#3d1f16", "#502b1e"],
+    wallL: ["#22100a", "#1c0c07", "#27130b"],
+    wallR: ["#321a10", "#2b150d", "#381e12"],
   },
-  {
-    floor: ["#221a0c", "#271e0e", "#1e170a"],
-    wallTop: ["#453517", "#3d2e14", "#4d3c1a"],
-    wallL: ["#20170a", "#1b1308", "#251c0c"],
-    wallR: ["#2f2410", "#291f0d", "#352913"],
+  { // King's Court — black stone threaded with gold
+    floor: ["#1e1910", "#231e13", "#1a150d"],
+    wallTop: ["#4a3a17", "#413212", "#53411b"],
+    wallL: ["#1f170a", "#1a1207", "#241b0c"],
+    wallR: ["#312510", "#2a1f0d", "#372a13"],
   },
 ];
-function zonePalette(depth) {
-  return ZONE_PALS[clamp(Math.floor((depth - 1) / 3), 0, 3)];
+function zoneIndex(depth) {
+  return clamp(Math.floor((depth - 1) / 3), 0, 3);
 }
 
 function diamond(c, sx, sy) {
@@ -150,10 +152,61 @@ function drawFloor(c, dun, baseOx, baseOy) {
         c.fillStyle = "rgba(190,180,150,0.10)";
         c.fillRect(sx - 4 + hv * 80, sy - 2, 3, 1.5);
       }
+      // B-006: zone-specific floor character (deterministic overlays)
+      const hz = tileHash(x * 29 + 7, y * 31 + 13);
+      if (Render.zone === 1) {
+        if (hz < 0.10) { // ash drift — pale wind-laid smudge
+          c.fillStyle = "rgba(158,152,140,0.055)";
+          c.beginPath();
+          c.ellipse(sx + (hz - 0.05) * 50, sy + 1, TW2 * 0.6, TH2 * 0.55, 0, 0, TAU);
+          c.fill();
+        } else if (hz < 0.14) { // soot scorch — old fire left its mark
+          c.fillStyle = "rgba(10,8,6,0.16)";
+          c.beginPath();
+          c.ellipse(sx, sy, TW2 * 0.5, TH2 * 0.5, 0, 0, TAU);
+          c.fill();
+        }
+      } else if (Render.zone === 2) {
+        if (hz < 0.07) { // glowing ember seam — the keep still burns below
+          const pu = 0.5 + 0.5 * Math.sin(Render.time * 2.2 + hz * 90);
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          c.strokeStyle = "rgba(255,120,40," + (0.10 + pu * 0.10).toFixed(3) + ")";
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.moveTo(sx - TW2 * 0.5, sy);
+          c.lineTo(sx - TW2 * 0.1, sy + TH2 * 0.18);
+          c.lineTo(sx + TW2 * 0.25, sy - TH2 * 0.12);
+          c.lineTo(sx + TW2 * 0.5, sy + TH2 * 0.05);
+          c.stroke();
+          c.restore();
+        } else if (hz < 0.13) { // scorch mark
+          c.fillStyle = "rgba(12,8,5,0.18)";
+          c.beginPath();
+          c.ellipse(sx, sy + 1, TW2 * 0.55, TH2 * 0.5, 0, 0, TAU);
+          c.fill();
+        }
+      } else if (Render.zone === 3) {
+        if (hz < 0.06) { // gold-inlaid diamond — royal floorwork
+          c.strokeStyle = "rgba(232,195,77,0.11)";
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(sx, sy - TH2 * 0.6);
+          c.lineTo(sx + TW2 * 0.6, sy);
+          c.lineTo(sx, sy + TH2 * 0.6);
+          c.lineTo(sx - TW2 * 0.6, sy);
+          c.closePath();
+          c.stroke();
+        } else if (hz < 0.09) { // crimson banner remnant
+          c.fillStyle = "rgba(122,30,36,0.12)";
+          c.fillRect(sx - 5, sy - 2 + hz * 30, 10, 3.2);
+        }
+      }
       // B-015: static floor props — skull / rubble / bones on ~5% of tiles
+      // (B-006: prop set swaps per biome)
       const h3 = tileHash(x * 13 + 5, y * 17 + 2);
       if (h3 < 0.05 && t !== T.STAIRS_DOWN && t !== T.STAIRS_UP) {
-        drawFloorProp(c, sx, sy, h3 * 20);
+        drawFloorProp(c, sx, sy, h3 * 20, Render.zone);
       }
       if (t === T.STAIRS_DOWN) drawStairsDown(c, sx, sy);
       else if (t === T.STAIRS_UP) drawStairsUp(c, sx, sy);
@@ -162,8 +215,103 @@ function drawFloor(c, dun, baseOx, baseOy) {
 }
 
 // B-015: deterministic small floor props (no state — pure tile hash)
-function drawFloorProp(c, sx, sy, v) {
+// B-006: prop set swaps per biome — catacomb bone, hall ash, keep ember,
+// court gold.
+function drawFloorProp(c, sx, sy, v, zone) {
   const kind = Math.floor(v * 60) % 3;
+  if (zone === 1) {
+    if (kind === 0) {
+      // ash drift pile — wind-laid grey mound
+      c.fillStyle = "rgba(150,144,132,0.20)";
+      c.beginPath(); c.ellipse(sx, sy + 1, 5.5, 2.4, 0, 0, TAU); c.fill();
+      c.fillStyle = "rgba(120,114,104,0.16)";
+      c.beginPath(); c.ellipse(sx - 2, sy, 3, 1.5, 0, 0, TAU); c.fill();
+    } else if (kind === 1) {
+      // charred stake — a burning post, long dead
+      c.strokeStyle = "rgba(30,24,18,0.65)";
+      c.lineWidth = 2;
+      c.beginPath(); c.moveTo(sx - 1, sy + 2); c.lineTo(sx + 1.5, sy - 7); c.stroke();
+      c.fillStyle = "rgba(20,16,12,0.5)";
+      c.beginPath(); c.ellipse(sx + 1.5, sy - 7, 1.6, 1.1, 0.4, 0, TAU); c.fill();
+    } else {
+      // bone shards — the hall's dead left fragments
+      c.strokeStyle = "rgba(170,160,138,0.32)";
+      c.lineWidth = 1.3;
+      c.beginPath();
+      c.moveTo(sx - 5, sy + 1); c.lineTo(sx - 1, sy - 1.5);
+      c.moveTo(sx + 2, sy + 2); c.lineTo(sx + 5, sy - 0.5);
+      c.stroke();
+    }
+    return;
+  }
+  if (zone === 2) {
+    if (kind === 0) {
+      // ember vent — heat breathing up through the flagstones
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.fillStyle = "rgba(255,120,40,0.30)";
+      c.beginPath(); c.arc(sx - 2, sy, 1.2, 0, TAU); c.fill();
+      c.fillStyle = "rgba(255,160,60,0.22)";
+      c.beginPath(); c.arc(sx + 2, sy + 1.4, 0.9, 0, TAU); c.fill();
+      c.fillStyle = "rgba(255,90,30,0.16)";
+      c.beginPath(); c.arc(sx + 0.5, sy - 1.6, 0.7, 0, TAU); c.fill();
+      c.restore();
+    } else if (kind === 1) {
+      // slag chunk — glassed stone with a hot edge
+      c.fillStyle = "rgba(38,28,22,0.6)";
+      c.beginPath();
+      c.moveTo(sx - 4, sy + 1.5); c.lineTo(sx - 1, sy - 2.5); c.lineTo(sx + 3, sy + 0.5);
+      c.closePath(); c.fill();
+      c.strokeStyle = "rgba(255,110,40,0.30)";
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(sx - 1, sy - 2.5); c.lineTo(sx + 3, sy + 0.5); c.stroke();
+    } else {
+      // charred ribcage — a fire that took the bones with it
+      c.strokeStyle = "rgba(44,34,26,0.6)";
+      c.lineWidth = 1.4;
+      for (let i = 0; i < 3; i++) {
+        c.beginPath();
+        c.arc(sx - 4 + i * 4, sy + 1, 3, Math.PI * 1.15, Math.PI * 1.85);
+        c.stroke();
+      }
+    }
+    return;
+  }
+  if (zone === 3) {
+    if (kind === 0) {
+      // gold glint — the court still pays its debts
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.strokeStyle = "rgba(232,195,77,0.4)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(sx - 3, sy); c.lineTo(sx + 3, sy);
+      c.moveTo(sx, sy - 2); c.lineTo(sx, sy + 2);
+      c.stroke();
+      c.fillStyle = "rgba(255,225,120,0.5)";
+      c.beginPath(); c.arc(sx, sy, 0.9, 0, TAU); c.fill();
+      c.restore();
+    } else if (kind === 1) {
+      // tattered banner scrap — royal crimson, half burned away
+      c.fillStyle = "rgba(122,30,36,0.4)";
+      c.beginPath();
+      c.moveTo(sx - 4, sy - 2); c.lineTo(sx + 3, sy - 3);
+      c.lineTo(sx + 4, sy + 1); c.lineTo(sx - 1, sy + 2.5);
+      c.closePath(); c.fill();
+      c.strokeStyle = "rgba(232,195,77,0.25)";
+      c.lineWidth = 1;
+      c.beginPath(); c.moveTo(sx - 4, sy - 2); c.lineTo(sx + 3, sy - 3); c.stroke();
+    } else {
+      // ivory shard + fallen coin
+      c.strokeStyle = "rgba(196,186,158,0.35)";
+      c.lineWidth = 1.3;
+      c.beginPath(); c.moveTo(sx - 4, sy + 1.5); c.lineTo(sx + 1, sy - 1.5); c.stroke();
+      c.fillStyle = "rgba(232,195,77,0.4)";
+      c.beginPath(); c.arc(sx + 3, sy + 1.5, 1.4, 0, TAU); c.fill();
+    }
+    return;
+  }
+  // zone 0 — Catacombs: the original bone-and-rubble set
   if (kind === 0) {
     // a skull, jaw askew
     c.fillStyle = "rgba(196,186,158,0.5)";
@@ -298,19 +446,52 @@ function drawWall(c, wall) {
     jx = sx + u2 * TW2;
     c.moveTo(jx, sy + TH2 - u2 * TH2); c.lineTo(jx, sy + TH2 - h * 0.34 - u2 * TH2);
     c.stroke();
-    if (wall.v > 0.86) { // dark damp drip down the right face
-      const dx = sx + 0.45 * TW2;
-      c.strokeStyle = "rgba(0,0,0,0.22)";
-      c.lineWidth = 2;
-      c.beginPath();
-      c.moveTo(dx, sy + TH2 - h * 0.85 - 0.45 * TH2);
-      c.lineTo(dx, sy + TH2 - h * 0.3 - 0.45 * TH2);
-      c.stroke();
-    } else if (wall.v < 0.1) { // moss creeping at the base of the left face
-      c.fillStyle = "rgba(88,104,58,0.13)";
-      c.beginPath();
-      c.ellipse(sx - TW2 * 0.5, sy + TH2 * 0.5 - 3, 9, 3.6, 0, 0, TAU);
-      c.fill();
+    // B-006: wall accents swap per biome — moss (catacombs), soot (halls),
+    // ember seam (keep), gold vein (court)
+    if (wall.v > 0.86) {
+      if (Render.zone === 2) {
+        // ember seam — heat glowing through the mortar of the right face
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        c.strokeStyle = "rgba(255,110,40,0.16)";
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.moveTo(sx + 0.2 * TW2, sy + TH2 - h * 0.78 - 0.2 * TH2);
+        c.lineTo(sx + 0.55 * TW2, sy + TH2 - h * 0.34 - 0.55 * TH2);
+        c.stroke();
+        c.restore();
+      } else {
+        // dark damp drip down the right face
+        const dx = sx + 0.45 * TW2;
+        c.strokeStyle = "rgba(0,0,0,0.22)";
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(dx, sy + TH2 - h * 0.85 - 0.45 * TH2);
+        c.lineTo(dx, sy + TH2 - h * 0.3 - 0.45 * TH2);
+        c.stroke();
+      }
+    } else if (wall.v < 0.1) {
+      if (Render.zone === 1) {
+        // soot streak — smoke that once rose and stained the left face
+        c.fillStyle = "rgba(22,20,18,0.24)";
+        c.beginPath();
+        c.ellipse(sx - TW2 * 0.55, sy + TH2 * 0.5 - h * 0.62, 7, h * 0.26, 0.3, 0, TAU);
+        c.fill();
+      } else if (Render.zone === 3) {
+        // gold vein inlay — the court's wealth threaded through the stone
+        c.strokeStyle = "rgba(232,195,77,0.14)";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(sx - TW2 * 0.85, sy + TH2 * 0.85 - h * 0.15);
+        c.lineTo(sx - TW2 * 0.2, sy + TH2 * 0.2 - h * 0.55);
+        c.stroke();
+      } else {
+        // moss creeping at the base of the left face
+        c.fillStyle = "rgba(88,104,58,0.13)";
+        c.beginPath();
+        c.ellipse(sx - TW2 * 0.5, sy + TH2 * 0.5 - 3, 9, 3.6, 0, 0, TAU);
+        c.fill();
+      }
     }
     // brighter top rim where close (catches torchlight)
     c.strokeStyle = "rgba(210,180,130,0.10)";
@@ -1042,22 +1223,35 @@ function drawStairsHint(c) {
   }
 }
 
-// ---------- ambient dust motes (screen-space drift) ----------
+// ---------- ambient motes (screen-space drift) ----------
+// B-006: motes take on the biome's character — catacomb dust, hall ash,
+// keep embers rising, court gold-fleck.
 let dustMotes = [];
+let dustZone = -1;
 function newDustMote(anywhere) {
-  return {
+  const z = Render.zone;
+  const m = {
     x: mrand(0, Render.W),
     y: anywhere ? mrand(0, Render.H) : Render.H + 8,
-    vx: mrand(-4, 4), vy: mrand(-9, -3),
-    size: mrand(0.6, 1.8), a: mrand(0.04, 0.12),
+    vx: mrand(-4, 4),
+    vy: z === 2 ? mrand(-16, -7) : mrand(-9, -3), // keep embers rise faster
+    size: z === 2 ? mrand(0.5, 1.4) : mrand(0.6, 1.8),
+    a: z === 2 ? mrand(0.10, 0.22) : mrand(0.04, 0.12),
     life: mrand(6, 14), phase: mrand(0, 10),
+    color: z === 1 ? "#9a958c" : z === 2 ? "#ff8a3d" : z === 3 ? "#e8c34d" : "#cbb894",
   };
+  return m;
 }
 function drawDust(c, dt) {
+  if (dustZone !== Render.zone) { // biome changed — fresh motes immediately
+    dustMotes.length = 0;
+    dustZone = Render.zone;
+  }
   if (dustMotes.length === 0) {
     for (let i = 0; i < 42; i++) dustMotes.push(newDustMote(true));
   }
   c.save();
+  if (Render.zone === 2) c.globalCompositeOperation = "lighter"; // embers glow
   for (let i = 0; i < dustMotes.length; i++) {
     const d = dustMotes[i];
     d.x += (d.vx + Math.sin(Render.time * 0.6 + d.phase) * 3) * dt;
@@ -1068,7 +1262,7 @@ function drawDust(c, dt) {
       continue;
     }
     c.globalAlpha = clamp(Math.min(d.life, 1.5) / 1.5, 0, 1) * d.a;
-    c.fillStyle = "#cbb894";
+    c.fillStyle = d.color;
     c.beginPath(); c.arc(d.x, d.y, d.size, 0, TAU); c.fill();
   }
   c.restore();
@@ -1177,7 +1371,7 @@ function renderGame(dun, dt) {
   c.setTransform(Render.DPR, 0, 0, Render.DPR, 0, 0);
   c.fillStyle = "#07060a";
   c.fillRect(0, 0, Render.W, Render.H);
-  Render.pal = zonePalette(dun.depth);
+  Render.pal = ZONE_PALS[Render.zone = zoneIndex(dun.depth)];
 
   c.save();
   c.translate(ox, oy);

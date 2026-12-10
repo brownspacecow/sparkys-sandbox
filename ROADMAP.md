@@ -34,11 +34,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
 - [ ] **v0.3 — Loot depth**: uniques pool expansion, item identification
       (scrolls), sockets + runes, salvage, set pieces, ground-item control
       (D2-style click pickup, /gold stacks).
-- [ ] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
-      Ember Keep → The Ashen King's Court) with palette/tileset variation,
-      boss at depth 5, win-condition boss at depth 10.
-      *(cycle 7: both bosses shipped — The Whisperer Below + The Ashen King;
-      biomes remain.)*
+- [x] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
+      Ember Keep → King's Court) with palette/tileset variation, boss at depth
+      5, win-condition boss at depth 10. *(cycle 7: both bosses — The
+      Whisperer Below + The Ashen King; cycle 8: biome identity — palettes,
+      per-band decor/props/accents, biome ambient audio.)*
 - [ ] **v0.5 — Meta & roster**: 2–3 more original classes, difficulty tiers,
       daily seed, persistent unlocks/hall of fame, automap (Tab).
 - [ ] **v1.0 — Polish**: full audio suite, balance via death telemetry,
