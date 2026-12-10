@@ -1,0 +1,76 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — core: seeded RNG, math, iso transforms, input
+   An original Diablo-inspired roguelike by sparky.
+   ============================================================ */
+
+// ---------- seeded RNG (mulberry32) ----------
+let RNG = null;
+function seedRng(s) {
+  let a = s >>> 0;
+  RNG = function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return RNG;
+}
+const rnd = () => RNG();
+const rand = (a, b) => a + RNG() * (b - a);
+const randInt = (a, b) => Math.floor(a + RNG() * (b - a + 1));
+const pick = (arr) => arr[Math.floor(RNG() * arr.length)];
+const chance = (p) => RNG() < p;
+// cosmetic randomness (particles, flicker) — intentionally unseeded
+const mrand = (a, b) => a + Math.random() * (b - a);
+const mpick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+// ---------- math ----------
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+const dist2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
+
+// ---------- isometric constants & transforms ----------
+const TW2 = 32, TH2 = 16;   // half tile width / height in px
+const WALL_H = 46;          // wall block height in px
+const isoX = (x, y) => (x - y) * TW2;
+const isoY = (x, y) => (x + y) * TH2;
+// screen (iso-space px) -> fractional tile coords
+function screenToTile(sx, sy) {
+  return { x: (sx / TW2 + sy / TH2) / 2, y: (sy / TH2 - sx / TW2) / 2 };
+}
+// deterministic per-tile hash in [0,1) for floor/wall variation
+function tileHash(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = (h ^ (h >> 13)) * 1274126177;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967296;
+}
+
+// ---------- input ----------
+const Input = {
+  keys: {},
+  mouse: { x: 0, y: 0 },        // canvas px
+  world: { x: 0, y: 0 },        // tile coords (written by render each frame)
+  leftClick: null,              // {px,py} canvas px, consumed by main
+  rightClick: null,
+  init(canvas) {
+    canvas.addEventListener("mousemove", (e) => {
+      const r = canvas.getBoundingClientRect();
+      Input.mouse.x = e.clientX - r.left;
+      Input.mouse.y = e.clientY - r.top;
+    });
+    canvas.addEventListener("mousedown", (e) => {
+      const r = canvas.getBoundingClientRect();
+      Input.mouse.x = e.clientX - r.left;
+      Input.mouse.y = e.clientY - r.top;
+      if (e.button === 0) Input.leftClick = { px: Input.mouse.x, py: Input.mouse.y };
+      else if (e.button === 2) Input.rightClick = { px: Input.mouse.x, py: Input.mouse.y };
+    });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("keydown", (e) => { Input.keys[e.code] = true; });
+    window.addEventListener("keyup", (e) => { Input.keys[e.code] = false; });
+    window.addEventListener("blur", () => { Input.keys = {}; });
+  },
+};

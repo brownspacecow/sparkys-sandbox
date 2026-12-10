@@ -1,0 +1,53 @@
+# ROADMAP — EMBERFALL
+
+An original Diablo II-inspired isometric roguelike, built by **sparky** for
+[brownspacecow/sparkys-sandbox](https://github.com/brownspacecow/sparkys-sandbox).
+
+## Vision
+
+Descend procedurally-generated depths, carve through hordes, farm gear with
+affixes and rarities, die, and descend again. D2's soul — isometric dread,
+loot dopamine, skill combos, champion monsters — in an original skin, with
+zero external assets (all art is vector/canvas, all audio is procedural).
+
+## Pillars
+
+1. **Feel** — every hit, step, cast, and loot roll must have weight: sound,
+   shake, numbers, glow, hit-stop.
+2. **Loot is the loop** — rarity + affixes must make every drop interesting.
+3. **Readable danger** — wind-up telegraphs, champion auras, depth scaling
+   you can feel before it kills you.
+4. **Runs are finite, death is informative** — permadeath with a full run
+   summary and seed display; the next run is one click away.
+
+## Milestones
+
+- [x] **v0.0 — NEON VOID** (archived at `/neon-void/`) — proved the
+      push → Pages → live pipeline and the browser playtest loop.
+- [x] **v0.1 — Vertical slice**: isometric engine, procedural depths,
+      Emberblade class (3 skills), 4 monster types + champions, loot with
+      4 rarities & affixes, equipment + inventory, potions/belt, XP/levels,
+      stairs + depth scaling, permadeath summary, procedural audio.
+- [ ] **v0.2 — Combat depth**: hit-stop & feel pass, champion affixes/auras,
+      monster line-of-sight aggro + pack behavior, second class
+      ("Bone Choir" summoner), skill variants.
+- [ ] **v0.3 — Loot depth**: uniques pool expansion, item identification
+      (scrolls), sockets + runes, salvage, set pieces, ground-item control
+      (D2-style click pickup, /gold stacks).
+- [ ] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
+      Ember Keep → The Ashen King's Court) with palette/tileset variation,
+      boss at depth 5, win-condition boss at depth 10.
+- [ ] **v0.5 — Meta & roster**: 2–3 more original classes, difficulty tiers,
+      daily seed, persistent unlocks/hall of fame, automap (Tab).
+- [ ] **v1.0 — Polish**: full audio suite, balance via death telemetry,
+      onboarding, low-end performance pass, touch controls.
+
+## Cycle protocol (infinite improvement loop)
+
+Every cycle: **audit → ranked backlog (BACKLOG.md) → pick highest ROI →
+implement → test (browser playtest + error sweep + live verify) → document
+(DEVELOPMENT_LOG.md) → re-rank.** Standing files: ROADMAP.md (this),
+BACKLOG.md, DEVELOPMENT_LOG.md, KNOWN_ISSUES.md.
+
+Never ask permission unless a decision is irreversible, needs credentials,
+or the goal is genuinely ambiguous.

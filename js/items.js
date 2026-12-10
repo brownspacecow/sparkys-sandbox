@@ -1,0 +1,184 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — items: bases, affixes, rarities, uniques, gear
+   ============================================================ */
+
+const RARITY_COLOR = {
+  common: "#cfc9ba", magic: "#6f8cff", rare: "#ffe14d", unique: "#c8823a",
+};
+const RARITY_LABEL = { common: "", magic: "Magic", rare: "Rare", unique: "Unique" };
+
+const BASES = {
+  weapon: [
+    { n: "Worn Sword", dmg: [2, 5], minDepth: 1 },
+    { n: "Iron Shortsword", dmg: [4, 8], minDepth: 1 },
+    { n: "Ashwood Cleaver", dmg: [3, 10], minDepth: 2 },
+    { n: "Knight's Blade", dmg: [6, 11], minDepth: 4 },
+    { n: "Emberbrand", dmg: [8, 14], fire: [2, 4], minDepth: 6 },
+    { n: "Courtexecutioner", dmg: [10, 17], minDepth: 8 },
+  ],
+  helm: [
+    { n: "Leather Cap", def: 2, minDepth: 1 },
+    { n: "Scale Helm", def: 4, minDepth: 3 },
+    { n: "Plate Visage", def: 7, hp: 8, minDepth: 6 },
+  ],
+  chest: [
+    { n: "Padded Tunic", def: 3, minDepth: 1 },
+    { n: "Ring Mail", def: 6, minDepth: 3 },
+    { n: "Ember Plate", def: 10, hp: 12, minDepth: 6 },
+  ],
+  boots: [
+    { n: "Wrapped Boots", def: 1, minDepth: 1 },
+    { n: "Hard Leathers", def: 3, minDepth: 3 },
+    { n: "Striders", def: 5, spd: 6, minDepth: 6 },
+  ],
+  ring: [
+    { n: "Copper Ring", minDepth: 1 },
+    { n: "Silver Ring", minDepth: 3 },
+    { n: "Emberloop", fire: [1, 3], minDepth: 6 },
+  ],
+  amulet: [
+    { n: "Bone Amulet", minDepth: 2 },
+    { n: "Amber Talisman", minDepth: 5 },
+  ],
+};
+
+// stat affixes: pre = prefix form, suf = suffix form
+const AFFIXES = [
+  { stat: "dmgP", pre: "Jagged", suf: "of Sharpness", range: [8, 20], minDepth: 1 },
+  { stat: "hp", pre: "Stalwart", suf: "of the Ox", range: [8, 22], minDepth: 1 },
+  { stat: "mp", pre: "Arcane", suf: "of Focus", range: [6, 16], minDepth: 1 },
+  { stat: "def", pre: "Iron", suf: "of the Bear", range: [2, 7], minDepth: 1 },
+  { stat: "crit", pre: "Precise", suf: "of Precision", range: [3, 9], minDepth: 2 },
+  { stat: "spd", pre: "Swift", suf: "of the Fox", range: [4, 12], minDepth: 2 },
+  { stat: "fire", pre: "Ember", suf: "of Cinders", range: [2, 6], minDepth: 3 },
+  { stat: "lifesteal", pre: "Vile", suf: "of Leeching", range: [2, 5], minDepth: 4 },
+];
+
+const UNIQUES = [
+  { n: "Kingshatter", slot: "weapon", stats: { dmgMin: 10, dmgMax: 19, crit: 8 }, flavor: "The dwarf-king's regret, in steel." },
+  { n: "Whisper of the Hollow", slot: "helm", stats: { def: 5, mp: 18 }, flavor: "It answers questions nobody asks." },
+  { n: "Emberheart", slot: "amulet", stats: { fireMin: 4, fireMax: 8, hp: 12 }, flavor: "A coal that refused to die." },
+  { n: "Gravebound Chains", slot: "chest", stats: { def: 11, hp: 22, lifesteal: 3 }, flavor: "Woven by the patient dead." },
+  { n: "Wanderer's Last Step", slot: "boots", stats: { def: 4, spd: 14 }, flavor: "You were almost across." },
+  { n: "The Ashen Vow", slot: "ring", stats: { dmgP: 15, fireMin: 2, fireMax: 5 }, flavor: "Burn them all. Swear it again." },
+];
+
+let ITEM_UID = 0;
+
+function rollRarity(depth) {
+  const shift = Math.min(depth * 1.6, 22);
+  const wts = [
+    ["common", Math.max(18, 55 - shift)],
+    ["magic", 30],
+    ["rare", 12 + shift * 0.55],
+    ["unique", 3 + shift * 0.18],
+  ];
+  let total = 0;
+  for (const w of wts) total += w[1];
+  let roll = rnd() * total;
+  for (const [r, wt] of wts) { roll -= wt; if (roll <= 0) return r; }
+  return "common";
+}
+
+function applyAffixValue(item, stat, v) {
+  const s = item.stats;
+  switch (stat) {
+    case "fire":
+      s.fireMin = (s.fireMin || 0) + v;
+      s.fireMax = (s.fireMax || 0) + v + 2;
+      break;
+    default:
+      s[stat] = (s[stat] || 0) + v;
+  }
+}
+
+function rollItem(depth, forceRarity) {
+  const slotPool = ["weapon", "weapon", "helm", "chest", "boots", "ring", "ring", "amulet"];
+  const slot = pick(slotPool);
+  let bases = BASES[slot].filter((b) => (b.minDepth || 1) <= depth + 1);
+  if (!bases.length) bases = BASES[slot];
+  const base = pick(bases);
+  const rarity = forceRarity || rollRarity(depth);
+  const ilvl = depth + randInt(0, 2);
+
+  const item = {
+    id: ++ITEM_UID, slot, rarity, ilvl,
+    base: base.n, name: base.n, stats: {}, affixes: [], flavor: "",
+  };
+  if (base.dmg) { item.stats.dmgMin = base.dmg[0]; item.stats.dmgMax = base.dmg[1]; }
+  if (base.fire) { item.stats.fireMin = base.fire[0]; item.stats.fireMax = base.fire[1]; }
+  if (base.def) item.stats.def = base.def;
+  if (base.hp) item.stats.hp = base.hp;
+  if (base.spd) item.stats.spd = base.spd;
+
+  if (rarity === "unique") {
+    const pool = UNIQUES.filter((u) => u.slot === slot);
+    const u = pool.length ? pick(pool) : UNIQUES[0];
+    item.name = u.n;
+    item.stats = Object.assign({}, u.stats);
+    item.flavor = u.flavor;
+    // uniques still get one bonus affix at depth
+    if (depth >= 4) {
+      const a = pick(AFFIXES);
+      const v = Math.round(rand(a.range[0], a.range[1]) * (1 + ilvl * 0.05));
+      applyAffixValue(item, a.stat, v);
+      item.affixes.push({ a, v });
+    }
+    return item;
+  }
+
+  if (rarity !== "common") {
+    const nAff = rarity === "magic" ? randInt(1, 2) : randInt(3, 4);
+    const pool = AFFIXES.filter((a) => (a.minDepth || 1) <= ilvl);
+    let tries = 0;
+    while (item.affixes.length < nAff && pool.length && tries++ < 30) {
+      const a = pick(pool);
+      if (item.affixes.some((f) => f.a.stat === a.stat)) continue;
+      const scale = 1 + ilvl * 0.06;
+      const v = Math.max(1, Math.round(rand(a.range[0], a.range[1]) * scale));
+      applyAffixValue(item, a.stat, v);
+      item.affixes.push({ a, v });
+    }
+    // naming: prefix on first affix, suffix on last (D2 style)
+    const first = item.affixes[0], last = item.affixes[item.affixes.length - 1];
+    if (first) {
+      const usePre = rarity === "magic" ? chance(0.5) : true;
+      if (usePre) item.name = first.a.pre + " " + base.n;
+      else item.name = base.n;
+      if (last !== first || !usePre) item.name += " " + last.a.suf;
+      if (!usePre && last === first) item.name = base.n + " " + first.a.suf;
+    }
+  }
+  return item;
+}
+
+// tooltip lines for an item
+function itemStatLines(it) {
+  const s = it.stats, lines = [];
+  if (s.dmgMin != null) lines.push(`+${s.dmgMin}–${s.dmgMax} Damage`);
+  if (s.fireMin != null) lines.push(`+${s.fireMin}–${s.fireMax} Fire Damage`);
+  if (s.dmgP) lines.push(`+${s.dmgP}% Damage`);
+  if (s.def) lines.push(`+${s.def} Defense`);
+  if (s.hp) lines.push(`+${s.hp} Life`);
+  if (s.mp) lines.push(`+${s.mp} Mana`);
+  if (s.crit) lines.push(`+${s.crit}% Critical Strike`);
+  if (s.spd) lines.push(`+${s.spd}% Movement Speed`);
+  if (s.lifesteal) lines.push(`+${s.lifesteal}% Life Steal`);
+  return lines;
+}
+
+const EQUIP_SLOTS = ["weapon", "helm", "chest", "boots", "ringA", "ringB", "amulet"];
+const SLOT_LABEL = {
+  weapon: "Weapon", helm: "Helm", chest: "Armor", boots: "Boots",
+  ringA: "Ring", ringB: "Ring", amulet: "Amulet",
+};
+
+function starterGear() {
+  return {
+    weapon: { id: ++ITEM_UID, slot: "weapon", rarity: "common", ilvl: 1, base: "Worn Sword", name: "Worn Sword", stats: { dmgMin: 2, dmgMax: 5 }, affixes: [], flavor: "" },
+    helm: null, chest: null, boots: null, ringA: null, ringB: null, amulet: null,
+  };
+}
+
+const INV_MAX = 24;

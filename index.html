@@ -3,134 +3,267 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>NEON VOID — a Sparky's Sandbox game</title>
+<title>EMBERFALL — a Diablo-inspired roguelike by sparky</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔥</text></svg>">
 <style>
   :root{
-    --bg:#05060e; --panel:rgba(10,14,30,.82); --line:#1c2440;
-    --cyan:#22e6ff; --magenta:#ff3dfa; --yellow:#ffe14d;
-    --green:#3dff9d; --red:#ff4d6b; --text:#dfe7ff; --dim:#7986ad;
+    --bg:#07060a; --panel:#120e18; --panel2:#1a1422; --line:#2a2233;
+    --gold:#c8a660; --gold-dim:#8a744a; --ember:#ff8a3d; --blood:#b03040;
+    --text:#d8d0c0; --dim:#8a8272; --mana:#5a7bff; --life:#ff4d6b;
   }
   *{margin:0;padding:0;box-sizing:border-box}
-  html,body{height:100%;overflow:hidden;background:var(--bg);
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
-    color:var(--text);user-select:none;-webkit-user-select:none;touch-action:none}
-  #game{position:fixed;inset:0;display:block;cursor:crosshair}
+    user-select:none;-webkit-user-select:none;touch-action:none}
+  #game{position:fixed;inset:0;display:block;cursor:none}
+  .hidden{display:none !important}
+  .serif{font-family:Georgia,"Times New Roman",serif}
 
   /* ---------- HUD ---------- */
-  .hud{position:fixed;inset:0;pointer-events:none;z-index:5;font-variant-numeric:tabular-nums}
-  .hud-top{position:absolute;top:0;left:0;right:0;display:flex;
-    justify-content:space-between;align-items:flex-start;padding:14px 18px}
-  .hud-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    padding:8px 14px;backdrop-filter:blur(6px)}
-  .hud-label{font-size:.62rem;letter-spacing:.22em;color:var(--dim);text-transform:uppercase}
-  .hud-value{font-size:1.25rem;font-weight:700;color:var(--cyan);
-    text-shadow:0 0 12px rgba(34,230,255,.55)}
-  #score-box .hud-value{color:var(--yellow);text-shadow:0 0 12px rgba(255,225,77,.5)}
-  #combo-box{transition:opacity .3s;position:absolute;top:86px;left:18px;opacity:0}
-  #combo-box .hud-value{color:var(--magenta);text-shadow:0 0 12px rgba(255,61,250,.6)}
-  #lives{display:flex;gap:6px;margin-top:2px}
-  .life{width:14px;height:14px;background:var(--green);
-    clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
-    filter:drop-shadow(0 0 5px rgba(61,255,157,.8))}
-  .life.lost{background:#2a3352;filter:none}
-  #wave-banner{position:absolute;top:22%;left:50%;transform:translateX(-50%);
-    font-size:2rem;font-weight:800;letter-spacing:.35em;color:var(--cyan);
-    text-shadow:0 0 24px rgba(34,230,255,.8);opacity:0;transition:opacity .4s;white-space:nowrap}
-  #powerup-toast{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);
-    font-size:.85rem;letter-spacing:.18em;text-transform:uppercase;color:var(--yellow);
-    text-shadow:0 0 14px rgba(255,225,77,.7);opacity:0;transition:opacity .3s;white-space:nowrap}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  #topbar{position:absolute;top:10px;left:0;right:0;display:flex;
+    justify-content:space-between;align-items:center;padding:0 16px;gap:12px}
+  .top-box{background:rgba(10,8,14,.72);border:1px solid var(--line);border-radius:8px;
+    padding:5px 12px;font-size:.78rem;letter-spacing:.04em;backdrop-filter:blur(4px)}
+  #depth-label{color:var(--gold);font-weight:700;font-family:Georgia,serif;font-size:.9rem}
+  #zone-label{color:var(--dim);margin-left:8px;font-style:italic}
+  #mid-box{display:flex;align-items:center;gap:10px}
+  #level-label{color:var(--gold);font-weight:700;font-family:Georgia,serif}
+  #xp-bar{width:140px;height:5px;background:#221a2c;border-radius:3px;overflow:hidden}
+  #xp-fill{height:100%;width:0%;background:linear-gradient(90deg,#8a6bd8,#c8a660);transition:width .2s}
+  #right-box{display:flex;gap:14px;align-items:center}
+  #gold-label{color:#e8c34d}
+  #kills-label{color:var(--dim)}
+  #seed-label{color:#4a4458;font-size:.68rem}
+
+  #bottombar{position:absolute;bottom:0;left:0;right:0;display:flex;
+    justify-content:space-between;align-items:flex-end;padding:0 18px 12px}
+  .orb{position:relative;width:96px;height:96px;border-radius:50%;
+    background:radial-gradient(circle at 34% 30%,#241c2e,#0c0a12 70%);
+    border:2px solid #3a3048;overflow:hidden;
+    box-shadow:0 0 18px rgba(0,0,0,.7),inset 0 0 22px rgba(0,0,0,.8)}
+  .orb-fill{position:absolute;bottom:0;left:0;right:0;height:100%;transition:height .18s}
+  #life-fill{background:linear-gradient(180deg,#ff5d78,#7a1020);
+    box-shadow:0 0 16px rgba(255,60,90,.55)}
+  #mana-fill{background:linear-gradient(180deg,#6f8cff,#141f56);
+    box-shadow:0 0 16px rgba(90,120,255,.5)}
+  .orb-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:Georgia,serif;font-size:1.05rem;font-weight:700;color:#f2ead8;
+    text-shadow:0 1px 3px #000;pointer-events:none}
+  #center-bottom{display:flex;flex-direction:column;align-items:center;gap:8px;padding-bottom:4px}
+  #skills{display:flex;gap:8px}
+  .skill{position:relative;width:52px;height:52px;background:linear-gradient(180deg,#1c1626,#120e18);
+    border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;pointer-events:auto;cursor:default}
+  .skill .glyph{font-size:1.3rem;line-height:1;color:var(--gold);text-shadow:0 0 8px rgba(200,166,96,.5)}
+  .skill .key{font-size:.58rem;color:var(--dim);letter-spacing:.1em;margin-top:3px}
+  .skill .cd{position:absolute;inset:0;border-radius:8px;pointer-events:none}
+  .skill .lock{position:absolute;inset:0;border-radius:8px;background:rgba(5,4,8,.72);
+    display:none;align-items:center;justify-content:center;color:var(--dim);
+    font-size:.68rem;letter-spacing:.08em}
+  .skill.locked .lock{display:flex}
+  #belt{display:flex;gap:8px}
+  .slot{position:relative;width:46px;height:46px;background:linear-gradient(180deg,#1c1626,#120e18);
+    border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center}
+  .potion{width:13px;height:17px;border-radius:4px 4px 6px 6px;position:relative}
+  .potion::before{content:"";position:absolute;top:-4px;left:4px;width:5px;height:4px;
+    background:#3a3048;border-radius:2px 2px 0 0}
+  .potion.hp{background:linear-gradient(180deg,#ff5d78,#8a1226);box-shadow:0 0 8px rgba(255,60,90,.5)}
+  .potion.mp{background:linear-gradient(180deg,#6f8cff,#1a2a6a);box-shadow:0 0 8px rgba(90,120,255,.5)}
+  .slot .count{position:absolute;bottom:2px;right:5px;font-size:.68rem;color:var(--text);font-weight:700}
+  .slot .key{position:absolute;top:2px;left:5px;font-size:.58rem;color:var(--dim)}
+
+  /* ---------- banner / toasts / flashes ---------- */
+  #banner{position:absolute;top:17%;left:50%;transform:translateX(-50%);
+    font-family:Georgia,serif;font-size:1.9rem;font-weight:700;letter-spacing:.22em;
+    color:var(--gold);text-shadow:0 0 26px rgba(200,166,96,.55),0 2px 6px #000;
+    opacity:0;transition:opacity .5s;white-space:nowrap;pointer-events:none}
+  #toasts{position:absolute;bottom:190px;left:50%;transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+  .toast{background:rgba(10,8,14,.85);border:1px solid var(--line);border-radius:6px;
+    padding:5px 14px;font-size:.8rem;font-family:Georgia,serif;color:var(--text);
+    transition:opacity .4s;white-space:nowrap}
+  #dmg-flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:6;
+    background:radial-gradient(ellipse at center,rgba(180,20,40,0) 40%,rgba(180,20,40,.55) 100%)}
+  #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8}
+
+  /* ---------- inventory ---------- */
+  #inv-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:min(860px,94vw);background:linear-gradient(180deg,#161020,#100c16);
+    border:1px solid #3a3048;border-radius:12px;padding:18px 20px;z-index:9;
+    box-shadow:0 24px 80px rgba(0,0,0,.8)}
+  #inv-panel h2{font-family:Georgia,serif;color:var(--gold);font-size:1.1rem;
+    letter-spacing:.18em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+  #inv-close{pointer-events:auto;cursor:pointer;background:none;border:1px solid var(--line);
+    color:var(--dim);border-radius:6px;padding:3px 10px;font-size:.75rem}
+  #inv-close:hover{color:var(--text);border-color:var(--gold-dim)}
+  #inv-body{display:grid;grid-template-columns:210px 190px 1fr;gap:16px}
+  .inv-col h3{font-size:.66rem;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;
+    margin-bottom:8px;font-weight:600}
+  #equip-grid{display:flex;flex-direction:column;gap:6px}
+  .equip-slot{border:1px solid var(--line);border-radius:7px;padding:6px 10px;
+    background:rgba(8,6,12,.5);min-height:44px;cursor:pointer;pointer-events:auto}
+  .equip-slot .eq-label{display:block;font-size:.58rem;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+  .equip-slot .eq-name{display:block;font-family:Georgia,serif;font-size:.8rem;margin-top:2px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#57506a}
+  .equip-slot.filled:hover{background:rgba(200,166,96,.07)}
+  #stat-list{font-size:.8rem}
+  #stat-list div{display:flex;justify-content:space-between;padding:3.5px 0;
+    border-bottom:1px solid rgba(42,34,51,.5)}
+  #stat-list span{color:var(--dim)}
+  #stat-list b{color:var(--text);font-weight:600}
+  #stat-list .inv-hint{border:none;color:#4a4458;font-size:.68rem;margin-top:8px;font-style:italic}
+  #inv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .inv-cell{border:1px solid #221c2e;border-radius:7px;min-height:52px;
+    background:rgba(8,6,12,.4);padding:5px 7px;cursor:pointer;pointer-events:auto;overflow:hidden}
+  .inv-cell.filled:hover{background:rgba(200,166,96,.08)}
+  .inv-name{display:block;font-family:Georgia,serif;font-size:.72rem;line-height:1.25;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .inv-sub{display:block;font-size:.58rem;color:var(--dim);margin-top:3px}
+
+  /* ---------- tooltip ---------- */
+  #tooltip{position:fixed;z-index:20;max-width:270px;background:rgba(12,9,17,.96);
+    border:1px solid var(--gold-dim);border-radius:8px;padding:10px 13px;pointer-events:none;
+    box-shadow:0 10px 34px rgba(0,0,0,.8)}
+  .tt-name{font-family:Georgia,serif;font-weight:700;font-size:.92rem}
+  .tt-rarity{font-size:.66rem;color:var(--dim);letter-spacing:.08em;margin:2px 0 7px}
+  #tooltip ul{list-style:none}
+  #tooltip li{font-size:.78rem;color:#a8d8a8;padding:1.5px 0}
+  .tt-flavor{margin-top:8px;font-size:.72rem;color:#6a6252;font-style:italic;
+    font-family:Georgia,serif;border-top:1px solid var(--line);padding-top:6px}
 
   /* ---------- overlays ---------- */
-  .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:18px;text-align:center;
-    background:radial-gradient(ellipse at center,rgba(5,6,14,.55) 0%,rgba(5,6,14,.92) 100%);
-    backdrop-filter:blur(3px)}
-  .screen.hidden{display:none}
-  .title{font-size:clamp(2.6rem,8vw,4.6rem);font-weight:900;letter-spacing:.18em;
-    background:linear-gradient(90deg,var(--cyan),var(--magenta),var(--yellow));
+  .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:16px;text-align:center;
+    background:radial-gradient(ellipse at center,rgba(7,6,10,.5) 0%,rgba(7,6,10,.93) 100%)}
+  .game-title{font-family:Georgia,serif;font-size:clamp(3rem,9vw,5.2rem);font-weight:700;
+    letter-spacing:.14em;
+    background:linear-gradient(180deg,#e8c34d 20%,#c8823a 55%,#8a3a1a 90%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
-    filter:drop-shadow(0 0 22px rgba(34,230,255,.35))}
-  .subtitle{color:var(--dim);letter-spacing:.3em;text-transform:uppercase;font-size:.8rem}
-  .controls-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
-    padding:18px 26px;display:grid;grid-template-columns:auto auto;gap:6px 18px;
-    font-size:.85rem;color:var(--dim);text-align:left;align-items:center}
+    filter:drop-shadow(0 0 26px rgba(200,130,58,.35))}
+  .game-sub{color:var(--dim);letter-spacing:.34em;text-transform:uppercase;font-size:.76rem}
+  .lore{max-width:520px;color:#9a917c;font-family:Georgia,serif;font-style:italic;
+    font-size:.92rem;line-height:1.6}
+  .controls-card{background:rgba(14,11,20,.8);border:1px solid var(--line);border-radius:12px;
+    padding:16px 24px;display:grid;grid-template-columns:auto auto;gap:6px 18px;
+    font-size:.82rem;color:var(--dim);text-align:left;align-items:center}
   .controls-card b{color:var(--text);font-weight:600}
-  kbd{background:#141b33;border:1px solid #2a3560;border-bottom-width:2px;border-radius:5px;
-    padding:1px 7px;font-size:.75rem;color:var(--cyan);font-family:inherit}
-  .btn{pointer-events:auto;cursor:pointer;border:1px solid var(--cyan);color:var(--cyan);
-    background:rgba(34,230,255,.08);border-radius:999px;padding:12px 44px;
-    font-size:1rem;font-weight:700;letter-spacing:.25em;text-transform:uppercase;
-    transition:all .15s;font-family:inherit}
-  .btn:hover{background:rgba(34,230,255,.22);box-shadow:0 0 26px rgba(34,230,255,.45);
-    transform:translateY(-1px)}
+  kbd{background:#1c1626;border:1px solid #3a3048;border-bottom-width:2px;border-radius:5px;
+    padding:1px 7px;font-size:.72rem;color:var(--gold);font-family:inherit}
+  .btn{pointer-events:auto;cursor:pointer;border:1px solid var(--ember);color:var(--ember);
+    background:rgba(255,138,61,.07);border-radius:999px;padding:13px 52px;
+    font-size:1rem;font-weight:700;letter-spacing:.3em;text-transform:uppercase;
+    transition:all .15s;font-family:Georgia,serif}
+  .btn:hover{background:rgba(255,138,61,.2);box-shadow:0 0 30px rgba(255,138,61,.4);transform:translateY(-1px)}
   .btn:active{transform:translateY(1px)}
-  .stats{display:flex;gap:34px}
-  .stat .hud-value{font-size:2rem}
-  #new-record{color:var(--yellow);letter-spacing:.3em;font-size:.8rem;text-transform:uppercase;
-    text-shadow:0 0 16px rgba(255,225,77,.8);animation:pulse 1s infinite alternate}
-  @keyframes pulse{from{opacity:.55}to{opacity:1}}
-  .credit{position:absolute;bottom:14px;color:#39415f;font-size:.7rem;letter-spacing:.12em}
-  .credit a{color:#4d5a85;text-decoration:none}
+  .btn.ghost{border-color:var(--line);color:var(--dim);padding:9px 30px;font-size:.8rem}
+  .btn.ghost:hover{border-color:var(--gold-dim);color:var(--text);box-shadow:none}
+  #menu-best{color:var(--dim);font-size:.8rem}
+  #menu-best b{color:var(--gold)}
+  .credit{position:absolute;bottom:14px;color:#3d3850;font-size:.7rem;letter-spacing:.1em}
+  .credit a{color:#57506a;text-decoration:none}
+  .credit a:hover{color:var(--gold-dim)}
+  #dead .game-title{background:linear-gradient(180deg,#ff5d78 20%,#8a1226 80%);
+    -webkit-background-clip:text;background-clip:text}
+  #d-record{color:#e8c34d;letter-spacing:.3em;font-size:.8rem;text-transform:uppercase;
+    text-shadow:0 0 18px rgba(232,195,77,.8);animation:pulse 1s infinite alternate}
+  @keyframes pulse{from{opacity:.5}to{opacity:1}}
+  .death-stats{display:grid;grid-template-columns:repeat(3,auto);gap:10px 38px;
+    background:rgba(14,11,20,.8);border:1px solid var(--line);border-radius:12px;padding:18px 30px}
+  .death-stats .hud-label{font-size:.6rem;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+  .death-stats .val{font-family:Georgia,serif;font-size:1.5rem;font-weight:700;color:var(--text)}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 
-<div class="hud" id="hud" style="display:none">
-  <div class="hud-top">
-    <div class="hud-box" id="score-box">
-      <div class="hud-label">Score</div>
-      <div class="hud-value" id="score">0</div>
-    </div>
-    <div class="hud-box" style="text-align:center">
-      <div class="hud-label">Wave</div>
-      <div class="hud-value" id="wave">1</div>
-    </div>
-    <div class="hud-box" style="text-align:right">
-      <div class="hud-label">Best <span id="best-inline" style="color:var(--yellow)"></span></div>
-      <div id="lives"></div>
+<div id="hud" style="display:none">
+  <div id="topbar">
+    <div class="top-box"><span id="depth-label">Depth 1</span><span id="zone-label">The Catacombs</span></div>
+    <div class="top-box" id="mid-box"><span id="level-label">Lv 1</span><div id="xp-bar"><div id="xp-fill"></div></div></div>
+    <div class="top-box" id="right-box">
+      <span id="gold-label">0 gold</span><span id="kills-label">0 kills</span><span id="seed-label"></span>
     </div>
   </div>
-  <div class="hud-box" id="combo-box">
-    <div class="hud-label">Combo</div>
-    <div class="hud-value" id="combo">&times;1</div>
+  <div id="bottombar">
+    <div class="orb" id="life-orb"><div class="orb-fill" id="life-fill"></div><span class="orb-num" id="life-num">60</span></div>
+    <div id="center-bottom">
+      <div id="skills">
+        <div class="skill" id="sk-strike"><span class="glyph">⚔</span><span class="key">LMB</span><div class="cd"></div></div>
+        <div class="skill locked" id="sk-bolt"><span class="glyph">☄</span><span class="key">Q / RMB</span><div class="cd"></div><span class="lock">Lv 2</span></div>
+        <div class="skill locked" id="sk-nova"><span class="glyph">✹</span><span class="key">W</span><div class="cd"></div><span class="lock">Lv 4</span></div>
+      </div>
+      <div id="belt">
+        <div class="slot" id="slot-hp"><div class="potion hp"></div><span class="count" id="hp-count">3</span><span class="key">1</span></div>
+        <div class="slot" id="slot-mp"><div class="potion mp"></div><span class="count" id="mp-count">2</span><span class="key">2</span></div>
+      </div>
+    </div>
+    <div class="orb" id="mana-orb"><div class="orb-fill" id="mana-fill"></div><span class="orb-num" id="mana-num">30</span></div>
   </div>
-  <div id="wave-banner"></div>
-  <div id="powerup-toast"></div>
 </div>
 
-<div class="screen" id="menu">
-  <div class="title">NEON&nbsp;VOID</div>
-  <div class="subtitle">twin-stick arena survival</div>
+<div id="inv-panel" class="hidden">
+  <h2>Equipment <button id="inv-close">close [I]</button></h2>
+  <div id="inv-body">
+    <div class="inv-col"><h3>Worn</h3><div id="equip-grid"></div></div>
+    <div class="inv-col"><h3>Attributes</h3><div id="stat-list"></div></div>
+    <div class="inv-col"><h3>Inventory</h3><div id="inv-grid"></div></div>
+  </div>
+</div>
+
+<div id="tooltip" class="hidden"></div>
+<div id="banner"></div>
+<div id="toasts"></div>
+<div id="dmg-flash"></div>
+<div id="fade"></div>
+
+<div class="overlay" id="menu">
+  <div class="game-title">EMBERFALL</div>
+  <div class="game-sub">an original diablo-inspired roguelike</div>
+  <div class="lore">The ash-choked court of the Ember King lies twelve depths down.
+    What you carry in — a worn sword and three potions — is what you carry out.
+    Nothing else survives the dark. Not even you.</div>
   <div class="controls-card">
-    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><b>move</b>
-    <span><kbd>mouse</kbd></span><b>aim</b>
-    <span><kbd>click</kbd> / <kbd>space</kbd></span><b>fire (hold for auto)</b>
-    <span><kbd>P</kbd> / <kbd>esc</kbd></span><b>pause</b>
-    <span><kbd>M</kbd></span><b>mute</b>
+    <span><kbd>LMB</kbd></span><b>move / attack (click a foe to hunt it)</b>
+    <span><kbd>Q</kbd> <kbd>RMB</kbd></span><b>Cinder Bolt — unlocked at Lv 2</b>
+    <span><kbd>W</kbd></span><b>Immolate Nova — unlocked at Lv 4</b>
+    <span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>
+    <span><kbd>I</kbd></span><b>inventory &amp; equipment</b>
+    <span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>
   </div>
-  <button class="btn" id="btn-start">Launch</button>
-  <div class="credit">built by sparky &middot; <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
+  <button class="btn" id="btn-descend">Descend</button>
+  <div id="menu-best"></div>
+  <div class="credit">built by sparky · <a href="neon-void/">previously: NEON VOID ↗</a> · <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
 </div>
 
-<div class="screen hidden" id="pause">
-  <div class="title" style="font-size:2.4rem">PAUSED</div>
+<div class="overlay hidden" id="pause">
+  <div class="game-title" style="font-size:2.6rem">PAUSED</div>
   <button class="btn" id="btn-resume">Resume</button>
-  <button class="btn" id="btn-quit" style="border-color:var(--dim);color:var(--dim)">Quit to menu</button>
+  <button class="btn ghost" id="btn-quit-menu">Abandon run</button>
 </div>
 
-<div class="screen hidden" id="gameover">
-  <div class="title" style="font-size:2.8rem;background:linear-gradient(90deg,var(--red),var(--magenta));-webkit-background-clip:text;background-clip:text">SIGNAL LOST</div>
-  <div id="new-record" style="display:none">&#9733; NEW RECORD &#9733;</div>
-  <div class="stats">
-    <div class="stat"><div class="hud-label">Final score</div><div class="hud-value" id="final-score">0</div></div>
-    <div class="stat"><div class="hud-label">Wave reached</div><div class="hud-value" id="final-wave">1</div></div>
-    <div class="stat"><div class="hud-label">Best</div><div class="hud-value" id="final-best">0</div></div>
+<div class="overlay hidden" id="dead">
+  <div class="game-title" style="font-size:3.2rem">YOU DIED</div>
+  <div id="d-record" style="display:none">★ New record ★</div>
+  <div class="death-stats">
+    <div><div class="hud-label">Depth reached</div><div class="val" id="d-depth">1</div></div>
+    <div><div class="hud-label">Level</div><div class="val" id="d-level">1</div></div>
+    <div><div class="hud-label">Kills</div><div class="val" id="d-kills">0</div></div>
+    <div><div class="hud-label">Gold</div><div class="val" id="d-gold">0</div></div>
+    <div><div class="hud-label">Time</div><div class="val" id="d-time">0:00</div></div>
+    <div><div class="hud-label">Seed</div><div class="val" id="d-seed" style="font-size:1rem">—</div></div>
   </div>
-  <button class="btn" id="btn-retry">Retry</button>
+  <button class="btn" id="btn-again">Rise Again</button>
 </div>
 
+<script src="js/core.js"></script>
+<script src="js/dungeon.js"></script>
+<script src="js/items.js"></script>
 <script src="js/audio.js"></script>
-<script src="js/game.js"></script>
+<script src="js/monsters.js"></script>
+<script src="js/world.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

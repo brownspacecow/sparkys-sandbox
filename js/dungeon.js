@@ -1,0 +1,137 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — dungeon generation (rooms + corridors, seeded)
+   ============================================================ */
+
+const T = { VOID: 0, FLOOR: 1, STAIRS_DOWN: 2, STAIRS_UP: 3 };
+
+function generateDungeon(depth, seed) {
+  seedRng((seed ^ Math.imul(depth, 2654435761)) >>> 0);
+  const size = 40 + Math.min(depth, 10) * 2;
+  const w = size, h = size;
+  const tiles = new Uint8Array(w * h); // all VOID
+  const rooms = [];
+
+  const tileAt = (x, y) =>
+    x < 0 || y < 0 || x >= w || y >= h ? T.VOID : tiles[y * w + x];
+  const carve = (x, y) => {
+    if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && tiles[y * w + x] === T.VOID)
+      tiles[y * w + x] = T.FLOOR;
+  };
+
+  // --- place non-overlapping rooms ---
+  const roomTarget = randInt(8, 11);
+  let guard = 0;
+  while (rooms.length < roomTarget && guard++ < 500) {
+    const rw = randInt(5, 10), rh = randInt(5, 10);
+    const rx = randInt(2, w - rw - 3), ry = randInt(2, h - rh - 3);
+    let ok = true;
+    for (const o of rooms) {
+      if (rx < o.x + o.w + 2 && rx + rw + 2 > o.x &&
+          ry < o.y + o.h + 2 && ry + rh + 2 > o.y) { ok = false; break; }
+    }
+    if (!ok) continue;
+    rooms.push({ x: rx, y: ry, w: rw, h: rh, cx: rx + (rw >> 1), cy: ry + (rh >> 1) });
+    for (let y = ry; y < ry + rh; y++)
+      for (let x = rx; x < rx + rw; x++)
+        tiles[y * w + x] = T.FLOOR;
+  }
+
+  // --- connect rooms with L corridors (chain + a couple of loops) ---
+  const connect = (a, b) => {
+    let x = a.cx, y = a.cy;
+    const goX = () => { while (x !== b.cx) { x += Math.sign(b.cx - x); carve(x, y); } };
+    const goY = () => { while (y !== b.cy) { y += Math.sign(b.cy - y); carve(x, y); } };
+    if (chance(0.5)) { goX(); goY(); } else { goY(); goX(); }
+  };
+  for (let i = 1; i < rooms.length; i++) connect(rooms[i - 1], rooms[i]);
+  const extra = randInt(1, 2);
+  for (let i = 0; i < extra; i++) {
+    const a = pick(rooms), b = pick(rooms);
+    if (a !== b) connect(a, b);
+  }
+
+  // --- entry (room 0) and stairs down (farthest room) ---
+  const entry = { x: rooms[0].cx, y: rooms[0].cy };
+  tiles[entry.y * w + entry.x] = T.STAIRS_UP;
+  let far = rooms[0], fd = -1;
+  for (const r of rooms) {
+    const d = dist2(r.cx, r.cy, entry.x, entry.y);
+    if (d > fd) { fd = d; far = r; }
+  }
+  const stairs = { x: far.cx, y: far.cy };
+  tiles[stairs.y * w + stairs.x] = T.STAIRS_DOWN;
+
+  // --- renderable wall blocks: VOID tiles touching floor (8-way) ---
+  const walls = [];
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      if (tiles[y * w + x] !== T.VOID) continue;
+      let near = false;
+      for (let dy = -1; dy <= 1 && !near; dy++)
+        for (let dx = -1; dx <= 1; dx++)
+          if (tileAt(x + dx, y + dy) !== T.VOID) { near = true; break; }
+      if (near) walls.push({ x, y, v: tileHash(x, y) });
+    }
+  }
+
+  // --- torches: room-edge floor tiles adjacent to walls ---
+  const torches = [];
+  for (const r of rooms) {
+    const cand = [];
+    for (let y = r.y; y < r.y + r.h; y++)
+      for (let x = r.x; x < r.x + r.w; x++)
+        if (tileAt(x, y - 1) === T.VOID || tileAt(x - 1, y) === T.VOID ||
+            tileAt(x + 1, y) === T.VOID || tileAt(x, y + 1) === T.VOID)
+          cand.push({ x, y });
+    const n = Math.min(cand.length, randInt(1, 2));
+    for (let i = 0; i < n && cand.length; i++) {
+      const c = cand.splice(randInt(0, cand.length - 1), 1)[0];
+      torches.push({ x: c.x + 0.5, y: c.y + 0.5, phase: rnd() * 10 });
+    }
+  }
+
+  // --- list of all walkable tile indices (for spawning) ---
+  const floorTiles = [];
+  for (let i = 0; i < w * h; i++) if (tiles[i] !== T.VOID) floorTiles.push(i);
+
+  return {
+    w, h, tiles, rooms, entry, stairs, walls, torches, depth,
+    floorTiles,
+    explored: new Uint8Array(w * h),
+  };
+}
+
+function isSolid(dun, x, y) {
+  const tx = Math.floor(x), ty = Math.floor(y);
+  if (tx < 0 || ty < 0 || tx >= dun.w || ty >= dun.h) return true;
+  return dun.tiles[ty * dun.w + tx] === T.VOID;
+}
+
+function tileTypeAt(dun, x, y) {
+  const tx = Math.floor(x), ty = Math.floor(y);
+  if (tx < 0 || ty < 0 || tx >= dun.w || ty >= dun.h) return T.VOID;
+  return dun.tiles[ty * dun.w + tx];
+}
+
+// mark tiles near the player as explored (fog of war memory)
+function updateExplored(dun, px, py, radius) {
+  radius = radius || 6.5;
+  const r2 = radius * radius;
+  const x0 = Math.max(0, Math.floor(px - radius)), x1 = Math.min(dun.w - 1, Math.ceil(px + radius));
+  const y0 = Math.max(0, Math.floor(py - radius)), y1 = Math.min(dun.h - 1, Math.ceil(py + radius));
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const dx = x + 0.5 - px, dy = y + 0.5 - py;
+      if (dx * dx + dy * dy < r2) dun.explored[y * dun.w + x] = 1;
+    }
+}
+
+// circle-vs-grid collision: try to move, slide along walls
+function moveWithCollision(pos, dx, dy, r, dun) {
+  const blocked = (x, y) =>
+    isSolid(dun, x - r, y - r) || isSolid(dun, x + r, y - r) ||
+    isSolid(dun, x - r, y + r) || isSolid(dun, x + r, y + r);
+  if (!blocked(pos.x + dx, pos.y)) pos.x += dx;
+  if (!blocked(pos.x, pos.y + dy)) pos.y += dy;
+}

@@ -1,0 +1,516 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — player, combat, projectiles, particles, loot, XP
+   ============================================================ */
+
+const P = {
+  x: 2.5, y: 2.5, vx: 0, vy: 0, r: 0.34,
+  hp: 1, mp: 1, level: 1, xp: 0, xpNeed: 40,
+  gold: 0, kills: 0,
+  potions: { hp: 3, mp: 2 }, potionCd: 0,
+  equip: null, inv: [],
+  stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
+  path: [], target: null, repathT: 0,
+  attackCd: 0, swingT: 0, swingDir: 1,
+  boltCd: 0, novaCd: 0,
+  faceX: 1, faceY: 0,
+  hitFlash: 0, invulnT: 0, alive: true, moving: false,
+};
+
+let projectiles = [];
+let particles = [];
+let texts = [];
+let groundItems = [];
+let groundGold = [];
+
+// ---------- stats ----------
+const BASE = { hp: 55, mp: 30, dmg: [2, 5], crit: 5, spd: 4.3 };
+
+function recalcStats() {
+  const eq = P.equip || {};
+  let hp = BASE.hp + (P.level - 1) * 9;
+  let mp = BASE.mp + (P.level -1) * 5;
+  let dmgMin = BASE.dmg[0] + (P.level - 1);
+  let dmgMax = BASE.dmg[1] + (P.level - 1) * 2;
+  let def = 0, crit = BASE.crit, spd = BASE.spd, lifesteal = 0;
+  let fireMin = 0, fireMax = 0, dmgP = 0;
+  for (const slot of EQUIP_SLOTS) {
+    const it = eq[slot];
+    if (!it) continue;
+    const s = it.stats;
+    if (s.dmgMin != null) { dmgMin += s.dmgMin; dmgMax += s.dmgMax; }
+    if (s.fireMin != null) { fireMin += s.fireMin; fireMax += s.fireMax; }
+    if (s.def) def += s.def;
+    if (s.hp) hp += s.hp;
+    if (s.mp) mp += s.mp;
+    if (s.crit) crit += s.crit;
+    if (s.spd) spd *= 1 + s.spd / 100;
+    if (s.lifesteal) lifesteal += s.lifesteal;
+    if (s.dmgP) dmgP += s.dmgP;
+  }
+  const mult = 1 + dmgP / 100;
+  P.stats = {
+    maxHp: Math.round(hp), maxMp: Math.round(mp),
+    dmgMin: Math.max(1, Math.round(dmgMin * mult)),
+    dmgMax: Math.max(1, Math.round(dmgMax * mult)),
+    fireMin, fireMax, def, crit, spd, lifesteal,
+  };
+  P.hp = Math.min(P.hp, P.stats.maxHp);
+  P.mp = Math.min(P.mp, P.stats.maxMp);
+}
+
+// ---------- XP / levels ----------
+function gainXp(n, x, y) {
+  if (n <= 0) return;
+  P.xp += n;
+  addText(x, y - 0.55, "+" + n + " xp", "#8fa3c8", false);
+  while (P.xp >= P.xpNeed) {
+    P.xp -= P.xpNeed;
+    P.level++;
+    P.xpNeed = Math.floor(40 * Math.pow(P.level, 1.35));
+    recalcStats();
+    P.hp = P.stats.maxHp;
+    P.mp = P.stats.maxMp;
+    AudioEngine.sfx.levelUp();
+    UI.banner("LEVEL " + P.level, 1500);
+    if (P.level === 2) UI.toast("Skill unlocked — Cinder Bolt (Q / right-click)");
+    if (P.level === 4) UI.toast("Skill unlocked — Immolate Nova (W)");
+    burstParticles(P.x, P.y, "#ffe14d", 34, 3.2);
+  }
+}
+
+// ---------- combat ----------
+function playerDamageRoll() {
+  let dmg = randInt(P.stats.dmgMin, P.stats.dmgMax);
+  const crit = chance(P.stats.crit / 100);
+  if (crit) dmg = Math.round(dmg * 1.8);
+  const fire = P.stats.fireMax > 0 ? randInt(P.stats.fireMin, P.stats.fireMax) : 0;
+  return { total: dmg + fire, phys: dmg, fire, crit };
+}
+
+function tryStrike() {
+  if (P.attackCd > 0 || !P.alive) return false;
+  P.attackCd = 0.42;
+  P.swingT = 0.22;
+  P.swingDir *= -1;
+  AudioEngine.sfx.swing();
+  const range = 1.85, arcCos = Math.cos(1.15);
+  let hitAny = false;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const dx = m.x - P.x, dy = m.y - P.y;
+    const d = Math.hypot(dx, dy);
+    if (d > range + m.r) continue;
+    const dot = (dx * P.faceX + dy * P.faceY) / (d || 1);
+    if (dot < arcCos) continue;
+    const roll = playerDamageRoll();
+    damageMonster(m, roll.total, { crit: roll.crit, fire: roll.fire > 0, burnDps: 2 + P.level * 0.5 });
+    addText(m.x, m.y - m.r - 0.35, String(roll.total),
+      roll.crit ? "#ffe14d" : roll.fire > 0 ? "#ff9a4d" : "#e8e2d0", roll.crit);
+    if (P.stats.lifesteal > 0) {
+      const heal = Math.max(1, Math.round(roll.total * P.stats.lifesteal / 100));
+      P.hp = Math.min(P.stats.maxHp, P.hp + heal);
+    }
+    const kd = Math.hypot(dx, dy) || 1;
+    m.vx += (dx / kd) * 3.2; m.vy += (dy / kd) * 3.2;
+    shakeCamera(roll.crit ? 0.28 : 0.12);
+    hitAny = true;
+  }
+  return hitAny;
+}
+
+function castBolt(aimX, aimY) {
+  if (!P.alive) return;
+  if (P.level < 2) { UI.toast("Cinder Bolt unlocks at level 2"); return; }
+  if (P.boltCd > 0) return;
+  if (P.mp < 8) { UI.toast("Not enough mana"); return; }
+  P.mp -= 8;
+  P.boltCd = 0.55;
+  const a = Math.atan2(aimY - P.y, aimX - P.x);
+  P.faceX = Math.cos(a); P.faceY = Math.sin(a);
+  const roll = playerDamageRoll();
+  projectiles.push({
+    x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,
+    vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
+    r: 0.22, life: 1.4, dmg: roll.total + 2, from: "player", fire: true,
+  });
+  AudioEngine.sfx.bolt();
+}
+
+function castNova() {
+  if (!P.alive) return;
+  if (P.level < 4) { UI.toast("Immolate Nova unlocks at level 4"); return; }
+  if (P.novaCd > 0) return;
+  if (P.mp < 16) { UI.toast("Not enough mana"); return; }
+  P.mp -= 16;
+  P.novaCd = 5;
+  AudioEngine.sfx.nova();
+  shakeCamera(0.6);
+  emberRing(P.x, P.y, 30);
+  const R = 2.9;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    if (dist2(m.x, m.y, P.x, P.y) < R * R) {
+      const dmg = (P.stats.dmgMin + P.stats.dmgMax) + randInt(P.stats.fireMin, Math.max(P.stats.fireMin, P.stats.fireMax)) + 6;
+      damageMonster(m, dmg, { fire: true, burnDps: 4 + P.level });
+      addText(m.x, m.y - m.r - 0.35, String(dmg), "#ff9a4d", false);
+    }
+  }
+}
+
+function drinkPotion(which) {
+  if (!P.alive || P.potionCd > 0) return;
+  if (which === "hp") {
+    if (P.potions.hp <= 0) return;
+    if (P.hp >= P.stats.maxHp) { UI.toast("Life already full"); return; }
+    P.potions.hp--;
+    P.hp = Math.min(P.stats.maxHp, P.hp + Math.round(P.stats.maxHp * 0.4));
+    burstParticles(P.x, P.y, "#ff4d6b", 12, 1.6);
+  } else {
+    if (P.potions.mp <= 0) return;
+    if (P.mp >= P.stats.maxMp) { UI.toast("Mana already full"); return; }
+    P.potions.mp--;
+    P.mp = Math.min(P.stats.maxMp, P.mp + Math.round(P.stats.maxMp * 0.5));
+    burstParticles(P.x, P.y, "#6f8cff", 12, 1.6);
+  }
+  P.potionCd = 0.8;
+  AudioEngine.sfx.potion();
+  UI.updateBelt();
+}
+
+function hurtPlayer(dmg, src) {
+  if (!P.alive || P.invulnT > 0) return;
+  const reduced = Math.max(1, Math.round(dmg * (1 - P.stats.def / (P.stats.def + 60))));
+  P.hp -= reduced;
+  P.invulnT = 0.5;
+  P.hitFlash = 0.3;
+  addText(P.x, P.y - 0.9, "-" + reduced, "#ff4d6b", false);
+  AudioEngine.sfx.playerHurt();
+  shakeCamera(0.42);
+  bloodBurst(P.x, P.y, 10);
+  UI.flashDamage();
+  if (P.hp <= 0) {
+    P.hp = 0;
+    P.alive = false;
+    GAME.onPlayerDeath();
+  }
+}
+
+// ---------- equipment ----------
+function equipFromInv(i) {
+  const it = P.inv[i];
+  if (!it) return;
+  let slot = it.slot;
+  if (slot === "ring") slot = !P.equip.ringA ? "ringA" : !P.equip.ringB ? "ringB" : "ringA";
+  const old = P.equip[slot];
+  P.equip[slot] = it;
+  P.inv.splice(i, 1);
+  if (old) P.inv.push(old);
+  recalcStats();
+  AudioEngine.sfx.uiClick();
+  UI.updateInv();
+}
+
+function unequipSlot(slot) {
+  const it = P.equip[slot];
+  if (!it) return;
+  if (P.inv.length >= INV_MAX) { UI.toast("Inventory full"); return; }
+  P.equip[slot] = null;
+  P.inv.push(it);
+  recalcStats();
+  AudioEngine.sfx.uiClick();
+  UI.updateInv();
+}
+
+function dropFromInv(i) {
+  const it = P.inv[i];
+  if (!it) return;
+  P.inv.splice(i, 1);
+  const a = mrand(0, Math.PI * 2);
+  groundItems.push({
+    x: clamp(P.x + Math.cos(a) * 1.3, 1, 1e9), y: clamp(P.y + Math.sin(a) * 1.3, 1, 1e9),
+    kind: "item", item: it, bob: mrand(0, 6), noPickup: 0.9,
+  });
+  UI.updateInv();
+}
+
+// ---------- projectiles ----------
+function updateProjectiles(dt, dun) {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const b = projectiles[i];
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (b.fire && Math.random() < 0.7) {
+      particles.push({
+        x: b.x, y: b.y, vx: mrand(-0.3, 0.3), vy: mrand(-0.7, -0.1),
+        life: 0.28, maxLife: 0.28, color: "#ff8a3d", size: 2.6,
+      });
+    }
+    if (b.life <= 0 || isSolid(dun, b.x, b.y)) {
+      sparkBurst(b.x, b.y, b.fire ? "#ff8a3d" : "#c9c2a6");
+      projectiles.splice(i, 1);
+      continue;
+    }
+    if (b.from === "player") {
+      for (const m of monsters) {
+        if (m.dead) continue;
+        const rr = b.r + m.r;
+        if (dist2(b.x, b.y, m.x, m.y) < rr * rr) {
+          damageMonster(m, b.dmg, { fire: b.fire, burnDps: 2 + P.level * 0.4 });
+          addText(m.x, m.y - m.r - 0.35, String(b.dmg), "#ff9a4d", false);
+          projectiles.splice(i, 1);
+          break;
+        }
+      }
+    } else {
+      const rr = b.r + P.r;
+      if (dist2(b.x, b.y, P.x, P.y) < rr * rr) {
+        hurtPlayer(b.dmg);
+        projectiles.splice(i, 1);
+      }
+    }
+  }
+}
+
+// ---------- particles & floating text ----------
+function bloodBurst(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    if (particles.length > 700) return;
+    const a = mrand(0, Math.PI * 2), s = mrand(0.6, 3.2);
+    particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.65,
+      life: mrand(0.3, 0.75), maxLife: 0.75,
+      color: Math.random() < 0.3 ? "#5e0f18" : "#8a1622", size: mrand(1.6, 3.6),
+    });
+  }
+}
+function burstParticles(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    if (particles.length > 700) return;
+    const a = mrand(0, Math.PI * 2), s = mrand(speed * 0.3, speed);
+    particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7,
+      life: mrand(0.35, 0.8), maxLife: 0.8, color, size: mrand(1.8, 3.4),
+    });
+  }
+}
+function emberRing(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    particles.push({
+      x, y, vx: Math.cos(a) * mrand(3, 5), vy: Math.sin(a) * mrand(2, 3.4) - 0.6,
+      life: mrand(0.5, 0.9), maxLife: 0.9,
+      color: Math.random() < 0.5 ? "#ff8a3d" : "#ffe14d", size: mrand(2.4, 4),
+    });
+  }
+}
+function sparkBurst(x, y, color) {
+  for (let i = 0; i < 5; i++) {
+    const a = mrand(0, Math.PI * 2), s = mrand(0.5, 2);
+    particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      life: 0.25, maxLife: 0.25, color, size: mrand(1.2, 2.4),
+    });
+  }
+}
+function addText(x, y, str, color, crit) {
+  texts.push({ x, y, str, color, crit: !!crit, life: 0.95, maxLife: 0.95 });
+}
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= Math.exp(-2.4 * dt); p.vy *= Math.exp(-2.4 * dt);
+  }
+}
+function updateTexts(dt) {
+  for (let i = texts.length - 1; i >= 0; i--) {
+    const t = texts[i];
+    t.life -= dt;
+    t.y -= 0.85 * dt;
+    if (t.life <= 0) texts.splice(i, 1);
+  }
+}
+
+// ---------- loot drops ----------
+function dropLoot(m) {
+  if (chance(m.champion ? 1 : 0.55)) {
+    const amount = Math.round(randInt(3, 9) * (1 + GAME.depth * 0.35) * (m.champion ? 3 : 1));
+    groundGold.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), amount, bob: rand(0, 6) });
+  }
+  if (chance(m.champion ? 0.5 : 0.14)) {
+    groundItems.push({
+      x: m.x, y: m.y, kind: "potion",
+      potionType: chance(0.62) ? "hp" : "mp", bob: rand(0, 6), noPickup: 0,
+    });
+  }
+  const itemChance = m.champion ? 0.5 : m.type === "brute" ? 0.22 : 0.09;
+  if (chance(itemChance)) {
+    let rarity = null;
+    if (m.champion) rarity = chance(0.3) ? "unique" : chance(0.5) ? "rare" : "magic";
+    groundItems.push({ x: m.x, y: m.y, kind: "item", item: rollItem(GAME.depth, rarity), bob: rand(0, 6), noPickup: 0 });
+  }
+}
+
+function updateGround(dt) {
+  for (let i = groundGold.length - 1; i >= 0; i--) {
+    const g = groundGold[i];
+    g.bob += dt * 3;
+    if (dist2(g.x, g.y, P.x, P.y) < 0.55) {
+      P.gold += g.amount;
+      addText(P.x, P.y - 0.95, "+" + g.amount + " gold", "#e8c34d", false);
+      AudioEngine.sfx.gold();
+      groundGold.splice(i, 1);
+      UI.updateTop();
+    }
+  }
+  for (let i = groundItems.length - 1; i >= 0; i--) {
+    const g = groundItems[i];
+    g.bob += dt * 3;
+    if (g.noPickup > 0) { g.noPickup -= dt; continue; }
+    if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
+      if (g.kind === "potion") {
+        if (P.potions[g.potionType] >= 8) { UI.toast("Potion belt full"); continue; }
+        P.potions[g.potionType]++;
+        AudioEngine.sfx.pickup("common");
+        UI.toast((g.potionType === "hp" ? "Health" : "Mana") + " potion");
+        UI.updateBelt();
+        groundItems.splice(i, 1);
+      } else {
+        if (P.inv.length >= INV_MAX) { UI.toast("Inventory full — item left on the ground"); continue; }
+        P.inv.push(g.item);
+        AudioEngine.sfx.pickup(g.item.rarity);
+        UI.toast("Picked up: " + g.item.name, RARITY_COLOR[g.item.rarity]);
+        UI.updateInv();
+        groundItems.splice(i, 1);
+      }
+    }
+  }
+}
+
+// ---------- player update ----------
+function followPath(dt, dun) {
+  if (!P.path.length) return false;
+  const wp = P.path[0];
+  const tx = wp.x + 0.5, ty = wp.y + 0.5;
+  const dx = tx - P.x, dy = ty - P.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 0.2) { P.path.shift(); return P.path.length > 0; }
+  const sp = P.stats.spd;
+  const vx = (dx / d) * sp, vy = (dy / d) * sp;
+  moveWithCollision(P, vx * dt, vy * dt, P.r, dun);
+  P.vx = vx; P.vy = vy;
+  return true;
+}
+
+function updatePlayer(dt, dun) {
+  if (!P.alive) return;
+  P.attackCd = Math.max(0, P.attackCd - dt);
+  P.boltCd = Math.max(0, P.boltCd - dt);
+  P.novaCd = Math.max(0, P.novaCd - dt);
+  P.potionCd = Math.max(0, P.potionCd - dt);
+  P.invulnT = Math.max(0, P.invulnT - dt);
+  P.hitFlash = Math.max(0, P.hitFlash - dt);
+  P.swingT = Math.max(0, P.swingT - dt);
+  P.mp = Math.min(P.stats.maxMp, P.mp + dt * (1.1 + P.level * 0.12));
+
+  // facing: target, else mouse
+  if (P.target && !P.target.dead) {
+    const dx = P.target.x - P.x, dy = P.target.y - P.y;
+    const d = Math.hypot(dx, dy) || 1;
+    P.faceX = dx / d; P.faceY = dy / d;
+  } else {
+    const dx = Input.world.x - P.x, dy = Input.world.y - P.y;
+    const d = Math.hypot(dx, dy) || 1;
+    P.faceX = dx / d; P.faceY = dy / d;
+  }
+
+  // movement / target chase
+  P.moving = false;
+  if (P.target && !P.target.dead) {
+    const tm = P.target;
+    const d = dist(P.x, P.y, tm.x, tm.y);
+    const reach = 1.5 + tm.r;
+    if (d > reach) {
+      P.repathT -= dt;
+      if (!P.path.length || P.repathT <= 0) {
+        P.path = findPath(dun, Math.floor(P.x), Math.floor(P.y), Math.floor(tm.x), Math.floor(tm.y));
+        P.repathT = 0.4;
+      }
+      P.moving = followPath(dt, dun);
+    } else {
+      P.path = [];
+      P.vx = P.vy = 0;
+      if (P.attackCd <= 0) tryStrike();
+    }
+  } else if (P.path.length) {
+    P.moving = followPath(dt, dun);
+    if (!P.path.length) { P.vx = P.vy = 0; }
+  } else {
+    P.vx *= Math.exp(-10 * dt); P.vy *= Math.exp(-10 * dt);
+  }
+}
+
+// ---------- A* pathfinding (4-dir grid) ----------
+function findPath(dun, sx, sy, tx, ty) {
+  if (isSolid(dun, tx, ty)) {
+    let found = false;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      if (!isSolid(dun, tx + ox, ty + oy)) { tx += ox; ty += oy; found = true; break; }
+    }
+    if (!found) return [];
+  }
+  const w = dun.w, h = dun.h;
+  if (sx < 0 || sy < 0 || sx >= w || sy >= h) return [];
+  const start = sy * w + sx, goal = ty * w + tx;
+  if (start === goal) return [];
+  const N = w * h;
+  const g = new Float32Array(N).fill(Infinity);
+  const f = new Float32Array(N).fill(Infinity);
+  const came = new Int32Array(N).fill(-1);
+  const closed = new Uint8Array(N);
+  const inOpen = new Uint8Array(N);
+  const open = [start];
+  inOpen[start] = 1;
+  g[start] = 0;
+  const hFn = (i) => {
+    const x = i % w, y = (i / w) | 0;
+    return Math.abs(x - tx) + Math.abs(y - ty);
+  };
+  f[start] = hFn(start);
+  let iter = 0;
+  while (open.length && iter++ < 5000) {
+    let bi = 0;
+    for (let i = 1; i < open.length; i++) if (f[open[i]] < f[open[bi]]) bi = i;
+    const cur = open.splice(bi, 1)[0];
+    inOpen[cur] = 0;
+    if (cur === goal) {
+      const path = [];
+      let c = goal;
+      let steps = 0;
+      while (c !== start && c >= 0 && steps++ < 500) {
+        path.push({ x: c % w, y: (c / w) | 0 });
+        c = came[c];
+      }
+      path.reverse();
+      return path;
+    }
+    closed[cur] = 1;
+    const cx = cur % w, cy = (cur / w) | 0;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + ox, ny = cy + oy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const ni = ny * w + nx;
+      if (closed[ni] || isSolid(dun, nx, ny)) continue;
+      const ng = g[cur] + 1;
+      if (ng < g[ni]) {
+        came[ni] = cur;
+        g[ni] = ng;
+        f[ni] = ng + hFn(ni) * 1.001;
+        if (!inOpen[ni]) { open.push(ni); inOpen[ni] = 1; }
+      }
+    }
+  }
+  return [];
+}

@@ -1,0 +1,261 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — DOM UI: HUD, inventory, overlays, toasts
+   ============================================================ */
+
+function zoneName(d) {
+  return d <= 3 ? "The Catacombs" : d <= 6 ? "Ashen Halls" : d <= 9 ? "Ember Keep" : "The King's Court";
+}
+
+const UI = {
+  el: {},
+  invOpen: false,
+  toastCount: 0,
+
+  init() {
+    const $ = (id) => document.getElementById(id);
+    this.el = {
+      hud: $("hud"), menu: $("menu"), pause: $("pause"), dead: $("dead"),
+      invPanel: $("inv-panel"), tooltip: $("tooltip"),
+      depthLabel: $("depth-label"), zoneLabel: $("zone-label"),
+      levelLabel: $("level-label"), xpFill: $("xp-fill"),
+      goldLabel: $("gold-label"), killsLabel: $("kills-label"), seedLabel: $("seed-label"),
+      lifeFill: $("life-fill"), lifeNum: $("life-num"),
+      manaFill: $("mana-fill"), manaNum: $("mana-num"),
+      skStrike: $("sk-strike"), skBolt: $("sk-bolt"), skNova: $("sk-nova"),
+      hpCount: $("hp-count"), mpCount: $("mp-count"),
+      equipGrid: $("equip-grid"), invGrid: $("inv-grid"), statList: $("stat-list"),
+      banner: $("banner"), toasts: $("toasts"), dmgFlash: $("dmg-flash"), fade: $("fade"),
+      menuBest: $("menu-best"),
+      dDepth: $("d-depth"), dLevel: $("d-level"), dKills: $("d-kills"),
+      dGold: $("d-gold"), dTime: $("d-time"), dSeed: $("d-seed"), dRecord: $("d-record"),
+    };
+    // buttons
+    $("btn-descend").addEventListener("click", () => { AudioEngine.init(); newRun(); });
+    $("btn-again").addEventListener("click", () => { AudioEngine.init(); newRun(); });
+    $("btn-resume").addEventListener("click", () => resumeGame());
+    $("btn-quit-menu").addEventListener("click", () => quitToMenu());
+    $("inv-close").addEventListener("click", () => toggleInventory(false));
+    // inventory delegation
+    this.el.invGrid.addEventListener("click", (e) => {
+      const cell = e.target.closest("[data-idx]");
+      if (cell) equipFromInv(+cell.dataset.idx);
+    });
+    this.el.invGrid.addEventListener("contextmenu", (e) => {
+      const cell = e.target.closest("[data-idx]");
+      if (cell) { e.preventDefault(); dropFromInv(+cell.dataset.idx); }
+    });
+    this.el.equipGrid.addEventListener("click", (e) => {
+      const slot = e.target.closest("[data-slot]");
+      if (slot) unequipSlot(slot.dataset.slot);
+    });
+    // tooltips
+    document.addEventListener("mousemove", (e) => {
+      const t = this.el.tooltip;
+      if (!t.classList.contains("hidden")) {
+        const x = clamp(e.clientX + 16, 8, window.innerWidth - t.offsetWidth - 8);
+        const y = clamp(e.clientY + 12, 8, window.innerHeight - t.offsetHeight - 8);
+        t.style.left = x + "px";
+        t.style.top = y + "px";
+      }
+    });
+    this.updateBest();
+  },
+
+  updateBest() {
+    const b = GAME.best;
+    this.el.menuBest.innerHTML =
+      "Deepest descent: <b>" + (b.depth || "—") + "</b> &nbsp;·&nbsp; Most gold: <b>" + (b.gold || "—") +
+      "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>";
+  },
+
+  // ---------- per-frame ----------
+  updateFrame() {
+    const e = this.el;
+    const hpFrac = clamp(P.hp / P.stats.maxHp, 0, 1);
+    const mpFrac = clamp(P.mp / P.stats.maxMp, 0, 1);
+    e.lifeFill.style.height = (hpFrac * 100).toFixed(1) + "%";
+    e.manaFill.style.height = (mpFrac * 100).toFixed(1) + "%";
+    e.lifeNum.textContent = Math.ceil(P.hp);
+    e.manaNum.textContent = Math.ceil(P.mp);
+    e.xpFill.style.width = (clamp(P.xp / P.xpNeed, 0, 1) * 100).toFixed(1) + "%";
+    // skill cooldowns (conic wipe)
+    this.setCooldown(e.skStrike, P.attackCd, 0.42);
+    this.setCooldown(e.skBolt, P.boltCd, 0.55);
+    this.setCooldown(e.skNova, P.novaCd, 5);
+    e.skBolt.classList.toggle("locked", P.level < 2);
+    e.skNova.classList.toggle("locked", P.level < 4);
+  },
+
+  setCooldown(btn, cd, max) {
+    const pct = cd > 0 ? clamp((cd / max) * 100, 0, 100) : 0;
+    const cdEl = btn.querySelector(".cd");
+    cdEl.style.background = pct > 0
+      ? "conic-gradient(rgba(0,0,0,0.72) " + pct + "%, transparent " + pct + "%)"
+      : "none";
+  },
+
+  updateTop() {
+    const e = this.el;
+    e.depthLabel.textContent = "Depth " + GAME.depth;
+    e.zoneLabel.textContent = zoneName(GAME.depth);
+    e.levelLabel.textContent = "Lv " + P.level;
+    e.goldLabel.textContent = P.gold.toLocaleString() + " gold";
+    e.killsLabel.textContent = P.kills + " kills";
+    e.seedLabel.textContent = "seed " + GAME.seed.toString(36);
+  },
+
+  updateBelt() {
+    this.el.hpCount.textContent = P.potions.hp;
+    this.el.mpCount.textContent = P.potions.mp;
+  },
+
+  // ---------- inventory ----------
+  updateInv() {
+    if (!this.invOpen) return;
+    const e = this.el;
+    // equipment
+    let eqHtml = "";
+    for (const slot of EQUIP_SLOTS) {
+      const it = P.equip[slot];
+      const col = it ? RARITY_COLOR[it.rarity] : "#3a3348";
+      eqHtml += '<div class="equip-slot' + (it ? " filled" : "") + '" data-slot="' + slot + '" style="border-color:' + col + '">' +
+        '<span class="eq-label">' + SLOT_LABEL[slot] + "</span>" +
+        '<span class="eq-name"' + (it ? ' style="color:' + col + '"' : "") + ">" + (it ? it.name : "—") + "</span></div>";
+    }
+    e.equipGrid.innerHTML = eqHtml;
+    // attach hover tooltips to equipment
+    for (const node of e.equipGrid.querySelectorAll("[data-slot]")) {
+      const it = P.equip[node.dataset.slot];
+      if (it) attachTooltip(node, it);
+    }
+    // inventory grid
+    let invHtml = "";
+    for (let i = 0; i < INV_MAX; i++) {
+      const it = P.inv[i];
+      if (it) {
+        const col = RARITY_COLOR[it.rarity];
+        invHtml += '<div class="inv-cell filled" data-idx="' + i + '" style="border-color:' + col + '">' +
+          '<span class="inv-name" style="color:' + col + '">' + it.name + "</span>" +
+          '<span class="inv-sub">' + SLOT_LABEL[it.slot === "ring" ? "ringA" : it.slot] + " · iLvl " + it.ilvl + "</span></div>";
+      } else {
+        invHtml += '<div class="inv-cell"></div>';
+      }
+    }
+    e.invGrid.innerHTML = invHtml;
+    for (const node of e.invGrid.querySelectorAll("[data-idx]")) {
+      attachTooltip(node, P.inv[+node.dataset.idx]);
+    }
+    // stats
+    const s = P.stats;
+    e.statList.innerHTML =
+      "<div><span>Level</span><b>" + P.level + "</b></div>" +
+      "<div><span>Experience</span><b>" + P.xp + " / " + P.xpNeed + "</b></div>" +
+      "<div><span>Damage</span><b>" + s.dmgMin + "–" + s.dmgMax + "</b></div>" +
+      (s.fireMax > 0 ? "<div><span>Fire damage</span><b>" + s.fireMin + "–" + s.fireMax + "</b></div>" : "") +
+      "<div><span>Defense</span><b>" + s.def + "</b></div>" +
+      "<div><span>Life</span><b>" + Math.ceil(P.hp) + " / " + s.maxHp + "</b></div>" +
+      "<div><span>Mana</span><b>" + Math.floor(P.mp) + " / " + s.maxMp + "</b></div>" +
+      "<div><span>Critical</span><b>" + s.crit + "%</b></div>" +
+      "<div><span>Movement</span><b>" + s.spd.toFixed(1) + "</b></div>" +
+      (s.lifesteal > 0 ? "<div><span>Life steal</span><b>" + s.lifesteal + "%</b></div>" : "") +
+      "<div class='inv-hint'>Click item: equip · Right-click: drop</div>";
+  },
+
+  showTooltip(it, x, y) {
+    const t = this.el.tooltip;
+    const col = RARITY_COLOR[it.rarity];
+    let html = '<div class="tt-name" style="color:' + col + '">' + it.name + "</div>";
+    if (it.rarity !== "common")
+      html += '<div class="tt-rarity">' + RARITY_LABEL[it.rarity] + " · " + SLOT_LABEL[it.slot] + " · iLvl " + it.ilvl + "</div>";
+    else html += '<div class="tt-rarity">' + SLOT_LABEL[it.slot] + " · iLvl " + it.ilvl + "</div>";
+    html += "<ul>";
+    for (const line of itemStatLines(it)) html += "<li>" + line + "</li>";
+    html += "</ul>";
+    if (it.flavor) html += '<div class="tt-flavor">"' + it.flavor + '"</div>';
+    t.innerHTML = html;
+    t.classList.remove("hidden");
+    t.style.left = clamp(x + 16, 8, window.innerWidth - 280) + "px";
+    t.style.top = clamp(y + 12, 8, window.innerHeight - 200) + "px";
+  },
+
+  hideTooltip() { this.el.tooltip.classList.add("hidden"); },
+
+  // ---------- banner / toast / flash ----------
+  banner(text, ms) {
+    const b = this.el.banner;
+    b.textContent = text;
+    b.style.opacity = 1;
+    clearTimeout(this._bannerTO);
+    this._bannerTO = setTimeout(() => { b.style.opacity = 0; }, ms || 1500);
+  },
+
+  toast(text, color) {
+    const box = this.el.toasts;
+    if (box.children.length > 4) box.removeChild(box.firstChild);
+    const d = document.createElement("div");
+    d.className = "toast";
+    d.textContent = text;
+    if (color) d.style.color = color;
+    box.appendChild(d);
+    setTimeout(() => {
+      d.style.opacity = 0;
+      setTimeout(() => d.remove(), 400);
+    }, 1800);
+  },
+
+  flashDamage() {
+    const f = this.el.dmgFlash;
+    f.style.transition = "none";
+    f.style.opacity = 0.55;
+    requestAnimationFrame(() => {
+      f.style.transition = "opacity 0.45s";
+      f.style.opacity = 0;
+    });
+  },
+
+  showScreen(name) {
+    this.el.menu.classList.toggle("hidden", name !== "menu");
+    this.el.pause.classList.toggle("hidden", name !== "pause");
+    this.el.dead.classList.toggle("hidden", name !== "dead");
+    this.el.hud.style.display = name === "none" || name === "inv" ? "block" : "none";
+    if (name === "none" || name === "inv") this.el.hud.style.display = "block";
+    this.invOpen = name === "inv";
+    this.el.invPanel.classList.toggle("hidden", !this.invOpen);
+    if (this.invOpen) this.updateInv();
+  },
+
+  showDeath(record) {
+    const e = this.el;
+    e.dDepth.textContent = GAME.depth;
+    e.dLevel.textContent = P.level;
+    e.dKills.textContent = P.kills;
+    e.dGold.textContent = P.gold.toLocaleString();
+    const m = Math.floor(GAME.runTime / 60), s = Math.floor(GAME.runTime % 60);
+    e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
+    e.dSeed.textContent = GAME.seed.toString(36);
+    e.dRecord.style.display = record ? "block" : "none";
+    this.showScreen("dead");
+    this.updateBest();
+  },
+};
+
+function attachTooltip(node, item) {
+  if (!item) return;
+  node.addEventListener("mouseenter", (e) => UI.showTooltip(item, e.clientX, e.clientY));
+  node.addEventListener("mouseleave", () => UI.hideTooltip());
+}
+
+function toggleInventory(open) {
+  if (open === undefined) open = !UI.invOpen;
+  if (open && GAME.state === "playing") {
+    GAME.state = "inv";
+    UI.showScreen("inv");
+    AudioEngine.sfx.uiClick();
+  } else if (!open && GAME.state === "inv") {
+    GAME.state = "playing";
+    UI.showScreen("none");
+    UI.hideTooltip();
+    AudioEngine.sfx.uiClick();
+  }
+}

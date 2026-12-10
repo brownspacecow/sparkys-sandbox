@@ -1,0 +1,230 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — main: game states, loop, input, run lifecycle
+   ============================================================ */
+
+const GAME = {
+  state: "menu", // menu | playing | inv | paused | dead
+  seed: 0, depth: 1, runTime: 0,
+  dun: null,
+  fade: null, // {phase:"out"|"in", t, to}
+  best: {
+    depth: +(localStorage.getItem("emberfall.bestDepth") || 0),
+    gold: +(localStorage.getItem("emberfall.bestGold") || 0),
+    runs: +(localStorage.getItem("emberfall.runs") || 0),
+  },
+  onPlayerDeath() {
+    GAME.state = "dead";
+    AudioEngine.sfx.death();
+    AudioEngine.stopAmbient();
+    burstParticles(P.x, P.y, "#ff4d6b", 60, 4);
+    emberRing(P.x, P.y, 20);
+    shakeCamera(0.9);
+    const depthRec = GAME.depth > GAME.best.depth;
+    const goldRec = P.gold > GAME.best.gold;
+    if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
+    if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(P.gold)); }
+    setTimeout(() => UI.showDeath(depthRec || goldRec), 1000);
+  },
+};
+
+// ---------- run lifecycle ----------
+function newRun() {
+  GAME.seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  GAME.depth = 1;
+  GAME.runTime = 0;
+  P.level = 1; P.xp = 0; P.xpNeed = 40;
+  P.gold = 0; P.kills = 0;
+  P.potions = { hp: 3, mp: 2 };
+  P.potionCd = 0;
+  P.equip = starterGear();
+  P.inv = [];
+  recalcStats();
+  P.hp = P.stats.maxHp;
+  P.mp = P.stats.maxMp;
+  P.alive = true;
+  P.target = null; P.path = [];
+  P.attackCd = P.boltCd = P.novaCd = 0;
+  projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
+  GAME.best.runs++;
+  localStorage.setItem("emberfall.runs", String(GAME.best.runs));
+  loadDepth(1);
+  GAME.state = "playing";
+  UI.showScreen("none");
+  UI.updateTop();
+  UI.updateBelt();
+  UI.updateBest();
+}
+
+function loadDepth(d) {
+  GAME.depth = d;
+  GAME.dun = generateDungeon(d, GAME.seed);
+  spawnMonsters(GAME.dun, d);
+  P.x = GAME.dun.entry.x + 0.5;
+  P.y = GAME.dun.entry.y + 0.5;
+  P.vx = P.vy = 0;
+  P.path = []; P.target = null;
+  projectiles = []; groundItems = []; groundGold = [];
+  particles = []; texts = [];
+  Render.camX = isoX(P.x, P.y);
+  Render.camY = isoY(P.x, P.y) - 24;
+  updateExplored(GAME.dun, P.x, P.y);
+  UI.banner("DEPTH " + d + " — " + zoneName(d), 1900);
+  AudioEngine.sfx.stairs();
+  UI.updateTop();
+}
+
+function descend() {
+  if (GAME.fade) return;
+  GAME.fade = { phase: "out", t: 0, to: GAME.depth + 1 };
+}
+
+function quitToMenu() {
+  GAME.state = "menu";
+  GAME.dun = null;
+  GAME.fade = null;
+  UI.el.fade.style.opacity = 0;
+  UI.showScreen("menu");
+  UI.hideTooltip();
+  AudioEngine.stopAmbient();
+  AudioEngine.sfx.uiClick();
+}
+
+function resumeGame() {
+  if (GAME.state === "paused") {
+    GAME.state = "playing";
+    UI.showScreen("none");
+    AudioEngine.sfx.uiClick();
+  }
+}
+
+function pauseGame() {
+  if (GAME.state === "playing") {
+    GAME.state = "paused";
+    UI.showScreen("pause");
+    AudioEngine.sfx.uiClick();
+  }
+}
+
+// ---------- input ----------
+function clickWorld(px, py) {
+  const ox = Render.W / 2 - Render.camX, oy = Render.H / 2 - Render.camY;
+  return screenToTile(px - ox, py - oy);
+}
+
+function handleInput() {
+  if (Input.leftClick) {
+    // screen-space hit test: nearest monster within 52px of the click (D2-style generous radius)
+    const ox = Render.W / 2 - Render.camX, oy = Render.H / 2 - Render.camY;
+    let bestM = null, bestD = 52 * 52;
+    for (const m of monsters) {
+      if (m.dead) continue;
+      const mx = isoX(m.x, m.y) + ox, my = isoY(m.x, m.y) + oy - 10;
+      const ddx = mx - Input.leftClick.px, ddy = my - Input.leftClick.py;
+      const dd = ddx * ddx + ddy * ddy;
+      if (dd < bestD) { bestD = dd; bestM = m; }
+    }
+    const w = clickWorld(Input.leftClick.px, Input.leftClick.py);
+    if (bestM) {
+      P.target = bestM;
+      P.path = [];
+    } else if (GAME.dun && !isSolid(GAME.dun, w.x, w.y)) {
+      P.target = null;
+      P.path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(w.x), Math.floor(w.y));
+    }
+    Input.leftClick = null;
+  }
+  if (Input.rightClick) {
+    const w = clickWorld(Input.rightClick.px, Input.rightClick.py);
+    castBolt(w.x, w.y);
+    Input.rightClick = null;
+  }
+  const k = Input.keys;
+  if (k.KeyQ) { k.KeyQ = false; castBolt(Input.world.x, Input.world.y); }
+  if (k.KeyW) { k.KeyW = false; castNova(); }
+  if (k.Digit1) { k.Digit1 = false; drinkPotion("hp"); }
+  if (k.Digit2) { k.Digit2 = false; drinkPotion("mp"); }
+}
+
+// keys that must work outside the "playing" state (inventory, pause, mute)
+function handleGlobalKeys() {
+  const k = Input.keys;
+  if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); }
+  if (k.KeyI) {
+    k.KeyI = false;
+    if (GAME.state === "inv") toggleInventory(false);
+    else toggleInventory(true);
+  }
+  if (k.Escape || k.KeyP) {
+    k.Escape = false; k.KeyP = false;
+    if (GAME.state === "playing") pauseGame();
+    else if (GAME.state === "paused") resumeGame();
+    else if (GAME.state === "inv") toggleInventory(false);
+  }
+}
+
+// ---------- main loop ----------
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.05) dt = 0.05;
+
+  const c = Render.ctx;
+
+  if (GAME.state === "menu") {
+    renderMenuBg(c, dt);
+    return;
+  }
+  if (!GAME.dun) return;
+
+  if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "paused") handleGlobalKeys();
+
+  if (GAME.state === "playing") {
+    GAME.runTime += dt;
+    handleInput();
+    updatePlayer(dt, GAME.dun);
+    updateMonsters(dt, GAME.dun, P);
+    updateProjectiles(dt, GAME.dun);
+    updateGround(dt);
+    updateParticles(dt);
+    updateTexts(dt);
+    updateExplored(GAME.dun, P.x, P.y);
+    UI.updateFrame();
+    if (tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) descend();
+  } else if (GAME.state === "dead") {
+    updateParticles(dt);
+    updateTexts(dt);
+  }
+  // inv & paused: world frozen, still rendered
+
+  // depth fade transition
+  if (GAME.fade) {
+    if (GAME.fade.phase === "out") {
+      GAME.fade.t += dt * 2.6;
+      UI.el.fade.style.opacity = Math.min(1, GAME.fade.t);
+      if (GAME.fade.t >= 1) {
+        loadDepth(GAME.fade.to);
+        GAME.fade = { phase: "in", t: 1 };
+      }
+    } else {
+      GAME.fade.t -= dt * 1.8;
+      UI.el.fade.style.opacity = Math.max(0, GAME.fade.t);
+      if (GAME.fade.t <= 0) {
+        GAME.fade = null;
+        UI.el.fade.style.opacity = 0;
+      }
+    }
+  }
+
+  renderGame(GAME.dun, dt);
+}
+
+// ---------- boot ----------
+const canvas = document.getElementById("game");
+Input.init(canvas);
+Render.init(canvas);
+UI.init();
+UI.showScreen("menu");
+requestAnimationFrame(frame);

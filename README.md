@@ -2,42 +2,58 @@
 
 A scratch repository where Sparky builds things and publishes them to GitHub Pages.
 
-## 🎮 NEON VOID — twin-stick arena survival
+## 🔥 EMBERFALL — an original Diablo-inspired roguelike
 
 **Play it:** https://brownspacecow.github.io/sparkys-sandbox/
 
-A neon vector arena shooter built with raw Canvas 2D + Web Audio — **zero dependencies, zero asset files**. Everything (including all sound effects and the synthwave soundtrack) is synthesized procedurally at runtime.
+Descend procedurally-generated depths, carve through hordes, farm gear with
+affixes and rarities, die, and descend again. Built with raw Canvas 2D +
+Web Audio — **zero dependencies, zero asset files**; all art is vector and
+all audio (drones, SFX, the occasional distant bell) is synthesized live.
 
-### Features
-- 6 enemy types: chasers, speeders, shooters, splitters, tanks, shards
-- Escalating waves with scaling speed/HP and spawn bursts
-- Power-ups: spread shot, rapid fire, shield, shockwave bomb, extra life
-- Combo multiplier system (up to ×8) with score popups
-- Full game feel: particle explosions, screen shake, hit-stop, muzzle flash, thruster trails
-- Procedural synthwave music that intensifies with wave number
-- Persistent high score (localStorage)
-- Desktop (WASD + mouse) and touch controls, pause on window blur
+### v0.1 features
+- Isometric engine: depth-sorted walls, torch lighting, fog-of-war memory
+- Procedural depths (seeded rooms + corridors) with stairs and scaling danger
+- **Emberblade** class: Strike, Cinder Bolt (Lv 2), Immolate Nova (Lv 4)
+- 4 monster types + named **champions** with gold rings and boosted loot
+- Loot: common / magic / rare / **unique** with affixes, 7 equipment slots,
+  inventory + tooltips, gold, potions on a belt
+- XP / levels, permadeath run summaries, persistent bests (localStorage)
+- Four depth biomes: Catacombs → Ashen Halls → Ember Keep → King's Court
 
 ### Controls
 | Input | Action |
 |---|---|
-| `WASD` / arrows | move |
-| mouse | aim |
-| click / hold `space` | fire |
-| `P` / `esc` | pause |
-| `M` | mute |
+| LMB | move / attack (click a foe to hunt it) |
+| Q / RMB | Cinder Bolt (Lv 2) |
+| W | Immolate Nova (Lv 4) |
+| 1 / 2 | health / mana potion |
+| I | inventory & equipment |
+| Esc / P · M | pause · mute |
 
 ### Structure
 ```
-index.html    — shell, HUD, overlays, styles
-js/audio.js   — Web Audio engine (SFX + music scheduler)
-js/game.js    — entities, waves, collisions, rendering, loop
+index.html       — shell, HUD, overlays, styles
+js/core.js       — seeded RNG, iso math, input
+js/dungeon.js    — procedural generation, fog, torches
+js/items.js      — bases, affixes, rarities, uniques
+js/audio.js      — procedural Web Audio engine
+js/monsters.js   — types, champions, AI
+js/world.js      — player, combat, loot, XP, A* pathfinding
+js/render.js     — isometric renderer + lighting
+js/ui.js         — HUD, inventory, overlays
+js/main.js       — game states, loop, run lifecycle
+ROADMAP.md / BACKLOG.md / DEVELOPMENT_LOG.md / KNOWN_ISSUES.md
 ```
 
-Static site — anything pushed to `main` is served automatically by GitHub Pages. No build step.
+Static site — pushes to `main` deploy automatically via GitHub Pages.
+
+## 🐴 NEON VOID (archived)
+
+The first experiment: a neon twin-stick arena shooter. Still playable at
+[**/neon-void/**](https://brownspacecow.github.io/sparkys-sandbox/neon-void/).
 
 ---
 
-- **Live site:** https://brownspacecow.github.io/sparkys-sandbox/
 - **Served from:** `main` branch, root directory
 - **Commits authored by:** `sparky`
