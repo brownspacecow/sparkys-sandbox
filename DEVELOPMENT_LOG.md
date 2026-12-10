@@ -104,3 +104,52 @@ fixed immediately — it blocked all ranged combat.
 **Next priorities:** B-004 AI v2 (separation force, LoS aggro, monster
 pathfinding), then B-015 visual fidelity pass (screenshot review flagged
 "prototype-y" visuals), then B-002 champion affixes/auras.
+
+---
+
+## Cycle 3 — 2026-12-10 — B-004 monster AI v2
+
+**Changed:**
+- **B-004 implemented** (monsters.js + a render.js touch):
+  - `hasLineOfSight()` — ray-march (0.24-tile steps) vs. solid tiles.
+  - **LoS-gated aggro**: idle monsters only wake on sight (`d < aggroR` AND
+    LoS) or if the player bumps them (`d < 2.4`). Damage always aggros,
+    sight or no sight. No more next-room wake-ups.
+  - **Pack alert**: waking a monster wakes every idle monster within 3.5
+    tiles — packs move as packs now.
+  - **Wall-aware pathfinding**: chasing monsters with broken sight use the
+    existing A* `findPath` (`followMonsterPath`), with per-monster repath
+    throttling (0.45–0.75 s, staggered at spawn) and a global per-frame
+    budget of 8 repaths (perf guard). Sight regained → direct steering.
+    Ranged types back away when blind-and-close; imps only dash with sight;
+    rattlers only wind up arrows with sight (no more shots through walls).
+  - **Separation force**: pairwise positional correction (35 % of overlap
+    per frame, split between the pair, wall-safe) — packs no longer stack
+    into one tile.
+  - **Aggro alert pop**: red "!" floats above a monster that just noticed
+    you (0.85 s, fades/rises) — makes the new AI readable (Pillar 3).
+- Judgment call (recorded): full *flanking* AI (monitors approaching from
+  varied angles) is deferred — separation + pack alert + LoS + pathfinding
+  is this cycle's bounded scope; flanking can ride a later AI/boss cycle.
+
+**Why:** Backlog #1 by ROI. It resolves all three active monster KNOWN_ISSUES
+at once (stacking, wall-hugging/stuck, distance-only aggro) and directly
+serves Pillar 3 (readable danger).
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean.
+- LoS fn: correctly false across a 4.5-tile wall gap, true same-room.
+- Aggro gating: monster 4.47 tiles behind a wall stayed `idle` 1 s; monster
+  3 tiles in sight went `chase` + alert pop.
+- Blind pathing: damaged monster behind a wall aggroed, took a 6-waypoint
+  A* path around the corner, closed 4.47 → 1.91 tiles in 2.45 s.
+- Separation: three monsters stacked on one tile spread to ≥0.687 pairwise
+  distance in 1 s (min requirement ≈0.69), all coords finite.
+- Real input: synthetic click-to-move walked the player 3.81 tiles.
+- Screenshot-verified: "!" pop renders over the aggroed husk; world/HUD
+  render clean.
+
+**Next priorities:** B-015 visual fidelity pass (now #1 — perceived quality
+is a pillar and screenshots keep flagging "prototype-y"), then B-002
+champion affixes/auras (completes more of the v0.2 milestone), then B-003
+Bone Choir. Optional follow-ups inside AI: 8-dir path smoothing, flanking.

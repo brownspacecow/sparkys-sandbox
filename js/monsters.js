@@ -26,6 +26,7 @@ const CHAMP_PRE = ["Ember-marked", "Grave-bound", "Rot-touched", "Ash-crowned", 
 const CHAMP_SUF = ["the Unquiet", "of the Pit", "the Forsaken", "the ravenous", "of the deep dark"];
 
 let monsters = [];
+let pathBudget = 0; // per-frame cap on monster A* repaths (perf guard)
 
 function scaleForDepth(depth) {
   return { hp: 1 + depth * 0.22, dmg: 1 + depth * 0.14 };
@@ -58,6 +59,7 @@ function spawnMonsters(dun, depth) {
       state: "idle", windupT: 0, attackCd: rand(0, 1), dashT: 0, dashVX: 0, dashVY: 0,
       hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
       burnT: 0, burnDps: 0,
+      path: null, repathT: rand(0, 0.6), alertT: 0, // B-004: pathing + aggro pop
     };
     // champion roll
     const champChance = 0.06 + depth * 0.012;
@@ -88,10 +90,60 @@ function monsterAt(x, y, tol) {
   return best;
 }
 
+// B-004: ray-march line-of-sight check (walls block sight)
+function hasLineOfSight(dun, x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0;
+  const d = Math.hypot(dx, dy);
+  if (d < 0.001) return true;
+  const steps = Math.ceil(d / 0.24);
+  const sx = dx / steps, sy = dy / steps;
+  let x = x0, y = y0;
+  for (let i = 0; i < steps; i++) {
+    x += sx; y += sy;
+    if (isSolid(dun, x, y)) return false;
+  }
+  return true;
+}
+
+// B-004: follow a cached A* path toward the player (used when sight is broken).
+// Repaths are throttled per monster and capped globally per frame (pathBudget).
+function followMonsterPath(m, dt, dun, P) {
+  m.repathT -= dt;
+  if (!m.path || !m.path.length || m.repathT <= 0) {
+    if (pathBudget > 0) {
+      pathBudget--;
+      m.path = findPath(dun, Math.floor(m.x), Math.floor(m.y), Math.floor(P.x), Math.floor(P.y));
+      m.repathT = m.path.length ? 0.45 + rnd() * 0.3 : 0.9; // nothing found: retry less often
+    }
+  }
+  if (m.path && m.path.length) {
+    const wp = m.path[0];
+    const tx = wp.x + 0.5, ty = wp.y + 0.5;
+    const dx = tx - m.x, dy = ty - m.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 0.25) { m.path.shift(); }
+    else {
+      const vx = (dx / d) * m.speed, vy = (dy / d) * m.speed;
+      m.vx = lerp(m.vx, vx, 1 - Math.exp(-6 * dt));
+      m.vy = lerp(m.vy, vy, 1 - Math.exp(-6 * dt));
+      moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    }
+  } else {
+    // no path (blocked or budget spent): drift directly as a last resort
+    const dx = P.x - m.x, dy = P.y - m.y;
+    const d = Math.hypot(dx, dy) || 1;
+    m.vx = lerp(m.vx, (dx / d) * m.speed * 0.7, 1 - Math.exp(-4 * dt));
+    m.vy = lerp(m.vy, (dy / d) * m.speed * 0.7, 1 - Math.exp(-4 * dt));
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+  }
+}
+
 function updateMonsters(dt, dun, P) {
+  pathBudget = 8; // B-004: max A* repaths per frame across all monsters
   for (const m of monsters) {
     if (m.dead) continue;
     m.hitFlash = Math.max(0, m.hitFlash - dt);
+    m.alertT = Math.max(0, m.alertT - dt);
     m.wobble += dt * 3;
     m.attackCd -= dt;
 
@@ -115,7 +167,18 @@ function updateMonsters(dt, dun, P) {
       // shamble in place
       m.vx = Math.cos(m.wobble * 0.4) * 0.3;
       m.vy = Math.sin(m.wobble * 0.33) * 0.3;
-      if (d < aggroR) { m.state = "chase"; if (m.champion) AudioEngine.sfx.champion(); }
+      // B-004: aggro needs line of sight (or you bumping into us) — no waking through walls
+      const sees = d < 2.4 || (d < aggroR && hasLineOfSight(dun, m.x, m.y, P.x, P.y));
+      if (sees) {
+        m.state = "chase";
+        m.alertT = 0.85;
+        if (m.champion) AudioEngine.sfx.champion();
+        // pack alert: monsters near an awakened one wake too
+        for (const o of monsters) {
+          if (o === m || o.dead || o.state !== "idle") continue;
+          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; }
+        }
+      }
       moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);
       continue;
     }
@@ -148,35 +211,73 @@ function updateMonsters(dt, dun, P) {
     }
 
     // --- chasing ---
+    const los = hasLineOfSight(dun, m.x, m.y, P.x, P.y); // B-004: sight drives steering vs pathing
     if (m.dashT > 0) {
       // imp dash burst
       m.dashT -= dt;
       moveWithCollision(m, m.dashVX * dt, m.dashVY * dt, m.r, dun);
     } else if (t.ranged) {
-      // keep distance, strafe
-      const want = d > t.atkRange * 0.85 ? 1 : d < t.minRange ? -1 : 0;
-      const tang = Math.sin(m.wobble * 0.7) * 0.55;
-      m.vx = lerp(m.vx, (nx * want - ny * tang) * m.speed, 1 - Math.exp(-4 * dt));
-      m.vy = lerp(m.vy, (ny * want + nx * tang) * m.speed, 1 - Math.exp(-4 * dt));
-      moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
-      if (m.attackCd <= 0 && d < t.atkRange && d > 1) {
+      if (los) {
+        // keep distance, strafe
+        m.path = null;
+        const want = d > t.atkRange * 0.85 ? 1 : d < t.minRange ? -1 : 0;
+        const tang = Math.sin(m.wobble * 0.7) * 0.55;
+        m.vx = lerp(m.vx, (nx * want - ny * tang) * m.speed, 1 - Math.exp(-4 * dt));
+        m.vy = lerp(m.vy, (ny * want + nx * tang) * m.speed, 1 - Math.exp(-4 * dt));
+        moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+      } else if (d < t.minRange) {
+        // blind and too close: back away
+        m.path = null;
+        m.vx = lerp(m.vx, -nx * m.speed, 1 - Math.exp(-4 * dt));
+        m.vy = lerp(m.vy, -ny * m.speed, 1 - Math.exp(-4 * dt));
+        moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+      } else {
+        // blind: path around walls toward the player
+        followMonsterPath(m, dt, dun, P);
+      }
+      // only shoot with sight — no arrows materializing through walls
+      if (m.attackCd <= 0 && los && d < t.atkRange && d > 1) {
         m.state = "windup"; m.windupT = t.windup;
       }
     } else {
       // melee chase
-      if (t.charger && m.attackCd <= 0 && d > 2.5 && d < 7) {
+      if (t.charger && los && m.attackCd <= 0 && d > 2.5 && d < 7) {
         m.dashT = 0.38;
         m.dashVX = nx * m.speed * 3.2;
         m.dashVY = ny * m.speed * 3.2;
         m.attackCd = t.atkCd + 1.2;
         continue;
       }
-      m.vx = lerp(m.vx, nx * m.speed, 1 - Math.exp(-4 * dt));
-      m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
-      moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+      if (los) {
+        m.path = null;
+        m.vx = lerp(m.vx, nx * m.speed, 1 - Math.exp(-4 * dt));
+        m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
+        moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+      } else {
+        followMonsterPath(m, dt, dun, P);
+      }
       if (d < t.atkRange && m.attackCd <= 0) {
         m.state = "windup"; m.windupT = t.windup;
       }
+    }
+  }
+  // B-004: separation — push overlapping monsters apart so packs don't stack
+  for (let i = 0; i < monsters.length; i++) {
+    const a = monsters[i];
+    if (a.dead) continue;
+    for (let j = i + 1; j < monsters.length; j++) {
+      const b = monsters[j];
+      if (b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const minD = a.r + b.r + 0.05;
+      const dd = dx * dx + dy * dy;
+      if (dd >= minD * minD) continue;
+      if (dd < 1e-9) { moveWithCollision(b, 0.05, 0, b.r, dun); continue; }
+      const sep = Math.sqrt(dd);
+      const push = (minD - sep) * 0.35; // gentle, split between the pair
+      const px = (dx / sep) * push, py = (dy / sep) * push;
+      moveWithCollision(a, -px, -py, a.r, dun);
+      moveWithCollision(b, px, py, b.r, dun);
     }
   }
   // remove dead
@@ -189,7 +290,7 @@ function damageMonster(m, dmg, opts) {
   m.hp -= dmg;
   m.hitFlash = 0.15;
   shakeCamera(0.05); // micro-shake per hit
-  if (m.state === "idle") m.state = "chase";
+  if (m.state === "idle") { m.state = "chase"; m.alertT = 0.85; } // hurt = always aggro, even blind
   if (opts.fire) { m.burnT = Math.max(m.burnT, 2); m.burnDps = Math.max(m.burnDps, opts.burnDps || 2); }
   bloodBurst(m.x, m.y, opts.crit ? 14 : 8);
   if (opts.crit) AudioEngine.sfx.crit(); else AudioEngine.sfx.hit();

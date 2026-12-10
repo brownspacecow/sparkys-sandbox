@@ -340,6 +340,18 @@ function drawMonster(c, m) {
     c.fillText(m.champion.name, sx, sy - 40);
     c.restore();
   }
+  // B-004: aggro alert pop — readable "this one just noticed you"
+  if (m.alertT > 0) {
+    const a = clamp(m.alertT / 0.35, 0, 1);
+    c.save();
+    c.font = "700 15px Georgia, serif";
+    c.textAlign = "center";
+    c.fillStyle = "rgba(255,96,64," + a.toFixed(3) + ")";
+    c.shadowColor = "rgba(0,0,0,0.9)";
+    c.shadowBlur = 3;
+    c.fillText("!", sx, sy - 46 - (0.85 - m.alertT) * 12);
+    c.restore();
+  }
 }
 
 // ---------- player ----------

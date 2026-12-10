@@ -5,14 +5,8 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [med] Monsters stack/overlap while chasing the player (no separation force)
-  — cosmetic now, but packs can pile into one tile. Fix = B-004 (separation
-  + pack behavior).
-- [med] Monster navigation uses direct steering (no pathfinding) — monsters
-  can hug walls or get stuck behind obstacles in complex rooms. Fix planned
-  as B-004 (grid pathfinding for monsters).
-- [low] Monster aggro is distance-only (no line-of-sight) — enemies in the
-  next room can wake up. Accepted for v0.1; B-004 adds LoS.
+- [low] Monster A* is 4-directional — blind-chase paths can look boxy in
+  open areas. Cosmetic; B-016 may add 8-dir smoothing.
 - [low] Loot is auto-picked-up on walk-over (D2 uses click pickup) — v0.1
   simplification; B-007 adds proper ground control.
 - [low] Inventory is a list, not D2's grid — deliberate v0.1 simplification.
@@ -21,6 +15,15 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [med] Monsters stack/overlap while chasing the player (no separation
+  force) — fixed cycle 3 (B-004): pairwise separation pass; verified a
+  stacked trio spreads to ≥0.687 pairwise distance in 1 s.
+- [med] Monster navigation uses direct steering (no pathfinding) — fixed
+  cycle 3 (B-004): blind chasers use throttled A* with a per-frame budget;
+  verified a monster pathed around a wall and closed 4.47 → 1.91 tiles.
+- [low] Monster aggro is distance-only (no line-of-sight) — fixed cycle 3
+  (B-004): aggro now requires LoS (or bumping/damage); verified a monster
+  4.47 tiles behind a wall stays idle. Pack alert wakes nearby monsters.
 - [high] **Monsters had no radius field (`r`)** — one missing field silently
   broke projectile collisions (bolts/bullets never hit), contact damage,
   champion rings, windup telegraphs, and shadows (all NaN geometry). Found
