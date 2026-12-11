@@ -35,6 +35,12 @@ const CHAMP_AFFIXES = [
   { id: "swift", label: "Swift", color: "#e8e2d0" },
 ];
 
+// B-026: the champion-teaching hint — fires the moment a champion first
+// wakes (seer OR pack-woken), once per run (hint() dedupes by id). The
+// label above the hp bar and the aura ring are the two readable surfaces;
+// this line names them so a fresh player knows to look.
+const CHAMP_HINT = "A champion stirs — read the label above it: its aura ring shows the reach of its power";
+
 let monsters = [];
 let pathBudget = 0; // per-frame cap on monster A* repaths (perf guard)
 
@@ -305,7 +311,7 @@ function updateMonsters(dt, dun, P) {
         m.alertT = 0.85;
         m.loseT = 0; // B-016: fresh aggro, fresh de-aggro budget
         if (pulled && !sees) m.focusMinion = pulled;
-        if (m.champion) AudioEngine.sfx.champion();
+        if (m.champion) { AudioEngine.sfx.champion(); hint("champ", CHAMP_HINT, "#e8c34d"); } // B-026
         // B-010: the horde stirs — only the seer calls out (pack-woken
         // monsters stay silent), distance- and coin-gated so a waking room
         // doesn't become a growl storm. Math.random, not the seeded RNG.
@@ -313,7 +319,7 @@ function updateMonsters(dt, dun, P) {
         // pack alert: monsters near an awakened one wake too
         for (const o of monsters) {
           if (o === m || o.dead || o.state !== "idle") continue;
-          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; }
+          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; if (o.champion) hint("champ", CHAMP_HINT, "#e8c34d"); } // B-026: a pack-woken champion still teaches
         }
       }
       moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);

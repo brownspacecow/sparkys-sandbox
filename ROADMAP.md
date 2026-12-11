@@ -63,7 +63,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       pixel-perfect, and reverted on measured data — parked as B-020.
       Audio suite v2 landed cycle 11. Touch controls landed cycle 22
       (B-013). Onboarding landed cycle 26 (B-024) — contextual first-run
-      hints for the post-cycle-9 loot systems. Remaining: balance via
+      hints for the post-cycle-9 loot systems — and cycle 27 (B-026)
+      extended it to the combat/depth half (champion wakes, warden floors,
+      difficulty tiers, the automap). Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

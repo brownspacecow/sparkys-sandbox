@@ -6,11 +6,26 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
 | 1 | B-025 | **Third original class** (v0.5 roster seed) — the roster is two classes; a third archetype (precision/ranged or a wardens-style bruiser) completes the v0.5 "2–3 more original classes" goal | Completes a milestone, but large effort (stats + kit + rendering + variants + balance) — its own cycle. The CLASSES/skill-bar/variant systems are proven across two classes, so it is additive, not exploratory. Seed from ROADMAP v0.5 | todo |
-| 2 | B-026 | **Combat & depth teaching hints** (B-024 follow-up) — extend the cycle-26 `hint()` mechanism to the non-loot systems a fresh player meets: first champion woken → affix/aura legend; warded stair (depth 5) → "the warden seals the stair until it falls"; the menu tier row → what Torment/Hell change; first Tab press → automap one-liner. Same once-per-run toasts, no new UI surface. | Small effort on a proven mechanism; closes the onboarding gap for the combat/depth half of the game that B-024 deliberately scoped out. Seed from the cycle-26 log. | todo |
-| 3 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-026 (cycle 27): combat & depth teaching hints.** The cycle-26
+  `hint()` mechanism extended to the non-loot half of the game — four
+  once-per-run toasts at the moment each system first matters: first
+  champion wakes (seer OR pack-woken) → read the label + aura ring; arrival
+  at a warden floor (depth 5/10) → the stair stays sealed until it falls;
+  run start on Torment/Hell → what the tier multiplies (text derived from
+  the `TIERS` table, so it can't drift; Normal fires nothing); first Tab
+  open → what the automap is for. Judgment: the tier hint fires at run
+  start, not the menu row (a menu toast would be wiped by newRun's
+  hintSeen reset and sits under the menu overlay). Verified: all four
+  triggers through the real game path (real descend click, real Tab
+  keydown, real AI wake, loadDepth(5), newRun on both tiers), dedupe
+  confirmed (second champion silent, close-map silent, depth-10 silent),
+  hintSeen resets per run, screenshot vision-clean, click-to-move/Tab/I
+  regressions green, 0 JS errors. See DEVELOPMENT_LOG cycle 27.
 
 - **B-024 (cycle 26): onboarding — contextual first-run hints.** A tiny
   `hint(id, text, color)` system in world.js (reset in newRun next to

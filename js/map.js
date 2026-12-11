@@ -15,6 +15,10 @@ function toggleMap() {
   GAME.mapOpen = !GAME.mapOpen;
   GAME.mapOpenT = 0;
   AudioEngine.sfx.uiClick();
+  // B-026: first open teaches what the automap is for (the legend already
+  // lists the markers; the hint names the map itself). Opening only —
+  // closing must not re-fire (the id dedupes anyway, but this is cleaner).
+  if (GAME.mapOpen) hint("map", "The automap — your explored depths; stairs, shrine and warden are marked", "#d8d2b8");
 }
 
 function mapRoundedRect(c, x, y, w, h, r) {

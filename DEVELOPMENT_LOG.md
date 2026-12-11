@@ -2349,3 +2349,82 @@ can see what identify, runes, salvage, sets and hoards actually do.
 v0.5 roster goal; the CLASSES/skill-bar/variant systems are proven across
 two classes, so it is additive), then B-026 combat/depth teaching hints
 (same mechanism as this cycle), then B-023b (watch) / B-020 (parked).
+
+---
+
+## Cycle 27 — 2026-12-11 — B-026: combat & depth teaching hints
+
+**Changed:** The cycle-26 `hint()` mechanism (B-024) extended from the loot
+loop to the combat/depth half of the game — four new once-per-run hints,
+no new UI surface, no new systems:
+- **Champion** (`champ`, gold `#e8c34d`): fires the moment a champion first
+  wakes — "A champion stirs — read the label above it: its aura ring shows
+  the reach of its power". Wired at BOTH wake paths in js/monsters.js: the
+  seer (`if (m.champion)` next to the champion sfx) and the pack-alert loop
+  (a pack-woken champion still teaches; id dedupe makes the pair safe).
+  Text names the two readable surfaces B-002 built: the name/affix labels
+  above the hp bar and the colored danger ring.
+- **Warden** (`warden`, ward green `#b8ffb0`): fires on ARRIVAL at a boss
+  floor (js/main.js `loadDepth`, inside `if (BOSS_DEPTH[d])`) — "A warden
+  rules this floor — the stair stays sealed until it falls". Teaches the
+  seal before the player ever steps on the stair; the existing step-on-stair
+  toast ("A ward seals the stair…") stays as the in-place confirmation.
+  Once per run covers both warden floors (depth 5 fires, depth 10 dedupes).
+- **Tier** (`tier`, ember `#ff8a3d`): fires at RUN START on Torment/Hell
+  (js/main.js `newRun`) — text derived from the `TIERS` table
+  (`t.n + " descent — " + t.desc + " — crueler, and richer"`), so the hint
+  can never drift from the balance constants. Normal fires nothing.
+- **Automap** (`map`, parchment `#d8d2b8`): fires on the first Tab OPEN
+  (js/map.js `toggleMap`, open-branch only) — "The automap — your explored
+  depths; stairs, shrine and warden are marked". Closing must not re-fire
+  (guarded by the open-branch + id dedupe).
+**Why:** Backlog #2 by ROI — small effort on the proven cycle-26 mechanism,
+closing the onboarding gap for the combat/depth systems B-024 deliberately
+scoped out. A fresh player meeting their first champion, first warden
+floor, first Torment run or first Tab press currently gets zero context.
+Judgment calls (recorded):
+- **Tier hint fires at run start, not on the menu tier row.** The backlog
+  sketched the menu row, but a menu toast would fire BEFORE `newRun` resets
+  `hintSeen` (wiped by the reset) and would sit under the menu overlay;
+  run start is the moment the multipliers actually bite and fits the
+  once-per-run model exactly. The menu row still names the tiers (with
+  unlock hints); the run-start toast says what the chosen tier DOES.
+- **Champion hint covers the pack-woken path too** — the seer-only wiring
+  would miss a champion woken by a nearby alert (pack-woken monsters stay
+  silent by B-010 design, but the teaching moment matters more than the
+  audio convention).
+- **Warden hint on arrival, not on the stair** — the stair toast only fires
+  when the player stands ON the warded tile; the seal is the floor's rule,
+  so the lesson lands on arrival.
+**Results (node --check + headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (15 files).
+- **Live run (real #btn-descend click), every trigger verified through the
+  real game path:**
+  - A: normal-tier run start → NO tier hint (correct silence), shrine
+    greeting toast unaffected ✓
+  - B: real Tab keydown → automap opens, map hint fires ✓; Tab again →
+    closes, NO re-fire (open-branch guard + id dedupe) ✓
+  - C: champion staged on an idle monster and woken by the real AI (state
+    idle→chase) → champ hint fires ✓; a SECOND champion woken right after →
+    hint count stays 1 (dedupe) ✓
+  - D: `loadDepth(5)` → warden hint fires, `GAME.warded` true, Whisperer
+    spawned, hintSeen `{map, champ, warden}` ✓
+  - E: `newRun` on Torment → "Torment descent — monster life ×1.9 · damage
+    ×1.45 · xp ×1.5 · gold ×1.35 — crueler, and richer" ✓; `hintSeen`
+    resets to `{tier}` only (map/champ/warden re-arm for the new run) ✓;
+    Hell variant renders its own ×3.1/×2.1/×2.2/×1.8 line ✓
+- **Visual**: screenshot with the automap open + map hint + shrine toast
+  stacked — vision-reviewed: both toasts fully readable in their boxes, no
+  clipping/overflow, map panel + legend render clean, no corruption. (Toast
+  wrap behavior was fixed in cycle 26; the new hints are all shorter than
+  the longest B-024 hint, so wrapping is already proven.)
+- **Regressions**: Tab close works; click-to-move walked and completed the
+  path (pos 26.50,26.28); I opens the pack (state inv); player alive
+  throughout; error array empty at every checkpoint.
+- Test hygiene: test-browser `emberfall.*` storage wiped, test server
+  killed, working tree limited to js/monsters.js + js/main.js + js/map.js +
+  the four standing docs.
+
+**Next priorities:** B-025 third original class (now the only ranked todo —
+completes the v0.5 roster goal; large, its own cycle), then B-023b (watch) /
+B-020 (parked, needs GPU-verified hardware).

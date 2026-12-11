@@ -112,6 +112,15 @@ function newRun(classId, mode) {
   UI.updateTop();
   UI.updateBelt();
   UI.updateBest();
+  // B-026: the tier's one-line lesson fires as the run starts — the menu
+  // row only names the tiers; this says what the chosen one DOES, at the
+  // moment its multipliers start biting. (Judgment: a menu toast would
+  // fire before newRun resets hintSeen and sit under the menu overlay;
+  // run start is the relevance moment and fits the once-per-run model.)
+  if (GAME.tier !== "normal") {
+    const t = TIERS[GAME.tier];
+    hint("tier", t.n + " descent — " + t.desc + " — crueler, and richer", "#ff8a3d");
+  }
 }
 
 function loadDepth(d) {
@@ -147,6 +156,10 @@ function loadDepth(d) {
   if (BOSS_DEPTH[d]) {
     spawnBoss(GAME.dun, BOSS_DEPTH[d], d);
     GAME.warded = true;
+    // B-026: arrival on a warden floor is the moment the seal becomes
+    // relevant — teach it before the player ever steps on the stair (the
+    // stair toast stays as the in-place confirmation). Once per run.
+    hint("warden", "A warden rules this floor — the stair stays sealed until it falls", "#b8ffb0");
   }
   P.x = GAME.dun.entry.x + 0.5;
   P.y = GAME.dun.entry.y + 0.5;

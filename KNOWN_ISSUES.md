@@ -5,6 +5,15 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The B-026 combat/depth hints are probe-verified but unplaytested
+  (cycle 27) — the four new hints (champion wake / warden-floor arrival /
+  tier run-start / first Tab open) fire at the right moments, dedupe
+  once-per-run, and reset with the run, but the *feel* needs live play:
+  do they land while the player is paying attention (a champion waking
+  mid-fight may be the worst moment to teach)? The tier hint's placement
+  at run start (judgment call — see DEVELOPMENT_LOG cycle 27) is the one
+  to watch. Single knobs: the `hint()` call sites in js/monsters.js,
+  js/main.js, js/map.js.
 - [low] The B-024 hints are probe-verified but unplaytested (cycle 26) —
   the six first-run hints (unid / scroll-source / rune / set / salvage /
   merge) fire at the right moments, dedupe once-per-run, and reset with
