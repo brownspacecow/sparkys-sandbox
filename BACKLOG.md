@@ -5,9 +5,9 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | **Unblocked cycle 13** — the rune system B-007b part 1 shipped is its prerequisite. Build variety within a class; the natural payoff for the whole socket layer. Scope a slice: design the shared rune-mod system, land 2–3 variants for one class first | todo |
-| 2 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where); cycle 12 added choir aggro dynamics worth measuring; `AudioEngine.intensity` (cycle 11) offers a live danger signal. Cheap, high-information | todo |
-| 3 | B-018 | Gold sink: a merchant shrine on depth 1 (potions / identify scrolls for gold) | Gold currently accumulates with no use; a sink makes the loot economy close the loop and gives salvage a purpose | todo |
+| 1 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses + six skill variants now in play (cycle 14) — the measurement surface keeps growing; `AudioEngine.intensity` (cycle 11) offers a live danger signal. Cheap, high-information | todo |
+| 2 | B-018 | Gold sink: a merchant shrine on depth 1 (potions / identify scrolls for gold) | Gold currently accumulates with no use; a sink makes the loot economy close the loop and gives salvage a purpose | todo |
+| 3 | B-019 | Bone Choir skill variants — the B-009 system is class-agnostic; the choir's four skills (rend/summon/armor/explosion) need variants + effect code | Completes the roster promise of B-009; the attunement system, badges and toasts all work for free — only data + effect hooks remain | todo |
 | 4 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; salvage deferred until B-018 exists) | Demoted — gold already drops as scaled stacks with amounts; the display/pickup remainder is the lowest-value slice left | todo |
 | 5 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
 | 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
@@ -94,3 +94,13 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   sfx. Socketing is inventory-only and permanent (recorded judgment calls).
   Remainder (/gold stacks) demoted in the ranking; salvage still waits on a
   gold sink (B-018). See DEVELOPMENT_LOG cycle 13.
+- **B-009 (cycle 14): rune-attuned skill variants — Emberblade slice** —
+  shared attunement system (level gate + rune socketed in the equipped
+  weapon; first-match wins; weapon-only, never consumed) + six Emberblade
+  variants: Sear (◆ wider arc, +50% fire, burns ×2, unconditional ignite) /
+  Cleave (▲ full-circle sweep, heavy knockback), Scattershot (✦ three-bolt
+  fan at 75%) / Threadneedle (✚ pierces 3 foes, +10% crit re-roll),
+  Emberwrap (■ radius 4.2 + shove) / Pyre (● +50% dmg, burns ×2, 22 mana).
+  Attune/fade toasts diff through recalcStats; rune-colored badge + tooltip
+  on the skill button; controls-card teaching line. Bone Choir variants
+  split out as B-019 (system is class-agnostic). See DEVELOPMENT_LOG cycle 14.

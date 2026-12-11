@@ -15,9 +15,25 @@ const CLASSES = {
     // base = level-1 stats; *Lvl = per-level growth (matches the original v0.1 curve)
     base: { hp: 55, mp: 30, dmg: [2, 5], crit: 5, spd: 4.3, hpLvl: 9, mpLvl: 5, dmgMinLvl: 1, dmgMaxLvl: 2 },
     skills: [
-      { id: "strike", glyph: "⚔", key: "LMB", name: "Strike", unlock: 1, cd: 0.42, desc: "melee arc that ignites burns" },
-      { id: "bolt", glyph: "☄", key: "Q / RMB", name: "Cinder Bolt", unlock: 2, cd: 0.55, desc: "burning projectile · 8 mana" },
-      { id: "nova", glyph: "✹", key: "W", name: "Immolate Nova", unlock: 4, cd: 5, desc: "ring of ruin around you · 16 mana" },
+      // B-009: skills may carry `variants` — rune-attuned forms. A variant is
+      // active when the player meets its level gate AND its rune is socketed
+      // in the equipped weapon (runeword-lite; first qualifying variant wins).
+      // Effects are read by the cast functions in world.js.
+      { id: "strike", glyph: "⚔", key: "LMB", name: "Strike", unlock: 1, cd: 0.42, desc: "melee arc that ignites burns",
+        variants: [
+          { id: "sear", rune: "ember", unlock: 3, name: "Sear", desc: "wider arc · +50% fire · burns ×2" },
+          { id: "cleave", rune: "tooth", unlock: 6, name: "Cleave", desc: "full-circle sweep · heavy knockback" },
+        ] },
+      { id: "bolt", glyph: "☄", key: "Q / RMB", name: "Cinder Bolt", unlock: 2, cd: 0.55, desc: "burning projectile · 8 mana",
+        variants: [
+          { id: "scatter", rune: "gale", unlock: 3, name: "Scattershot", desc: "three bolts in a spread · 8 mana" },
+          { id: "pierce", rune: "eye", unlock: 6, name: "Threadneedle", desc: "pierces 3 foes · +10% crit · 8 mana" },
+        ] },
+      { id: "nova", glyph: "✹", key: "W", name: "Immolate Nova", unlock: 4, cd: 5, desc: "ring of ruin around you · 16 mana",
+        variants: [
+          { id: "emberwrap", rune: "ward", unlock: 5, name: "Emberwrap", desc: "wider ring · hurls foes back · 16 mana" },
+          { id: "pyre", rune: "bone", unlock: 7, name: "Pyre", desc: "+50% damage · burns ×2 · 22 mana" },
+        ] },
     ],
   },
   bone: {

@@ -32,8 +32,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       monster line-of-sight aggro + pack behavior, second class
       ("Bone Choir" summoner), skill variants. *(cycle 12: minion
       aggro/targeting, de-aggro timers + 8-dir paths landed — B-016;
-      cycle 13: runes landed — B-007b p1. Only skill variants remain, as
-      B-009, now unblocked.)*
+      cycle 13: runes landed — B-007b p1; cycle 14: rune-attuned skill
+      variants landed for the Emberblade — B-009. Remaining: Bone Choir
+      variants as B-019.)*
 - [ ] **v0.3 — Loot depth**: uniques pool expansion, item identification
       (scrolls), sockets + runes, salvage, set pieces, ground-item control
       (D2-style click pickup, /gold stacks). *(cycle 9: identification +

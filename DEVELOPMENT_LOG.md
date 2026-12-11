@@ -1043,3 +1043,102 @@ system exists; design a shared "rune modifies skill" layer, likely a scoped
 slice: 2–3 variants for one class first), then B-011 balance telemetry
 (`AudioEngine.intensity` is the live danger signal; log death depth/cause/
 killer/class), then B-018 gold sink. B-007b remainder (gold stacks) demoted.
+## Cycle 14 — 2026-12-11 — B-009: rune-attuned skill variants (Emberblade slice)
+**Changed:**
+- **B-009 implemented (scoped slice)** — the rune layer finally changes how
+  skills play. Classes/world/ui/index.html touched; no new files.
+  - **Shared attunement system** (world.js): a skill variant is active when
+    (a) the player meets its level gate and (b) its rune is socketed in the
+    EQUIPPED weapon (`weaponRunes`/`activeVariant`). Runeword-lite: the stone
+    rides in the steel, never consumed, weapon-only, and only one variant per
+    skill — the first listed that qualifies wins. Variant data lives in
+    classes.js (`variants` arrays), so the system is class-agnostic and Bone
+    Choir variants are a data+effects follow-up (B-019).
+  - **Six Emberblade variants** (two per skill, one per rune):
+    - Strike → **Sear** (◆ Embers, Lv 3): near-full half-circle arc, +50%
+      fire, burns ×2 — and ignites unconditionally (see judgment calls).
+      → **Cleave** (▲ Teeth, Lv 6): the sweep becomes a full circle with
+      heavy knockback (5.6 vs 3.2).
+    - Cinder Bolt → **Scattershot** (✦ Gale, Lv 3): a fan of three bolts at
+      ±0.26 rad, each carrying 75% of its roll, same 8 mana.
+      → **Threadneedle** (✚ Eye, Lv 6): the bolt pierces up to 3 foes (one
+      bite per frame, no re-hits — `pierce`/`hitSet` in updateProjectiles)
+      with a +10% crit re-roll on top of base crit.
+    - Immolate Nova → **Emberwrap** (■ Warding, Lv 5): radius 2.9 → 4.2 and
+      the ring shoves foes back (knockback 4.6) — control as defense.
+      → **Pyre** (● Bone, Lv 7): +50% damage, burns ×2, mana 16 → 22.
+  - **Feedback**: attunement changes toast ("◆ Sear attunes your Strike" /
+    "...attunement faded — the socket fell silent") via a diff in
+    `syncVariantToasts`, hooked into `recalcStats` — equip, unequip, socket
+    and level-up all funnel through it, so every path that can change
+    attunement speaks up. The skill button carries the active variant as a
+    rune-colored glyph badge (`.var`, tinted by the rune) with a native
+    tooltip naming the form, its effect and how to attune it; the menu
+    controls card gained the "socket runes in your weapon to attune skill
+    variants" line. `variantSeen` resets with the run.
+- Judgment calls (recorded):
+  - **Weapon-only attunement** — armor/ring sockets stat the body, weapon
+    sockets attune the craft. One worn slot to think about; thematic
+    ("the steel remembers the stone").
+  - **Sear ignites unconditionally** — the starter blade is pure physical, so
+    `opts.fire` was false on a fire=0 roll and the base burn never applied;
+    Sear is the fire-identity form and its "burns ×2" must read true even on
+    a pure-phys blade. (Base Strike keeps its fire-gated burn — unchanged.)
+  - **Effects use existing mechanics only** (arc, knockback, burn, pierce,
+    radius, mana) — no new status systems; monsters have no slow mechanic
+    (frost slow is player-side), so Emberwrap got shove instead of slow.
+  - **One variant per skill, first-match wins** — a two-socket weapon picks a
+    loadout, it doesn't stack every form. Documented in the code comment.
+  - **Emberblade first** — per the backlog's own scoping ("land 2–3 variants
+    for one class first"); Bone Choir variants split out as B-019.
+
+**Why:** Backlog #1 by ROI, unblocked by cycle 13's rune system. Runes were
+stat fuel; variants make socket choice a *build* decision (which two runes,
+on which weapon, at which level) — the natural payoff for the whole socket
+layer and the class-identity differentiator D2's skill+runeword interplay
+runs on.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (13 files).
+- **Gates**: Lv1+◆ → null (level gate); Lv3+◆ → Sear; Lv6+▲ → Cleave;
+  Lv6 ember+tooth → Sear (first-match rule); ✚@Lv3 → null, @Lv6 → Threadneedle;
+  ✦@Lv3 → Scattershot; ■@Lv5 → Emberwrap; ●@Lv5 → null, @Lv7 → Pyre;
+  **unid weapon with runes attunes nothing**; `classOf("bone")` carries no
+  variants (system is a verified no-op for the choir).
+- **Sear**: hit for 9 + `burnT 2 / burnDps 7` (= (2+1.5)×2 at Lv3) on a
+  pure-phys blade — unconditional ignite works.
+- **Cleave**: monster directly BEHIND the player (outside the base arc) hit
+  for 11 with knockback vx −5.60; base-arc control on the same setup misses
+  (hit=false, dmg=0) — the arc logic itself is untouched.
+- **Scattershot**: 3 projectiles, dmgs [11,13,10] (75% rolls), mana 50→42.
+- **Threadneedle fields**: pierce=3, hitSet is a Set. **Live pierce**: one
+  bolt through 3 foes in a line — all three dropped ~22–23 hp (direct + burn
+  ticks), bolt expired after its 3rd bite (projLeft 0). A base bolt hits one.
+- **Emberwrap**: knockback vx +4.60 on a monster at 2 tiles, mana 50→34
+  (cost 16). **Pyre**: at 20 mana the 22-cost cast is refused ("Not enough
+  mana" toast, cd untouched); at 50 mana it casts for 65 dmg (×1.5 of base)
+  and lands on 28.
+- **Badges (DOM)**: ✦ rgb(143,216,255) on Bolt under gale@Lv3; ◆ + ■ under
+  ember+ward@Lv7 with the bolt badge removed; all badges removed with an
+  empty weapon; titles carry form + effect + attuning rune.
+- **Toasts (live)**: attune + fade toasts fired through recalcStats flows;
+  the screenshot shows both "◆ Sear attunes your Strike" and "✦ Scattershot
+  attunes your Cinder Bolt" stacked cleanly over the HUD.
+- **Regressions**: descent (stairs crossing → depth 2), inventory open/close
+  via real KeyI, rune pouch render, menu controls card line, `GAME.state`
+  playing throughout; error array empty at every step.
+- **Screenshot-reviewed** (vision): badges sit cleanly in the button corners,
+  no overlap/clipping; world, HUD, orbs and minimap render normally.
+- Test-hygiene note: one probe run died mid-suite — monsters teleported for
+  earlier probes stayed aggroed and killed the player between calls (correct
+  game behavior; the state guard caught it and the run was restarted via
+  Rise Again before the pierce test). Later probes used far-monsters +
+  post-test hygiene (dummies sent away, idle).
+- Test server killed after the run; working tree limited to the 5 changed
+  files (classes/world/ui/main/index.html) + the 4 standing docs.
+
+**Next priorities:** B-011 balance telemetry (now with variant loadouts as a
+telemetry dimension — `AudioEngine.intensity` is the live danger signal; log
+death depth/cause/killer/class), then B-018 gold sink (potions/scrolls for
+gold on depth 1; unblocks salvage), then B-019 Bone Choir variants (the
+system is class-agnostic; rend/summon/armor/explosion need effect code).

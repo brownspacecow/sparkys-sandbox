@@ -68,6 +68,7 @@ function recalcStats() {
   };
   P.hp = Math.min(P.hp, P.stats.maxHp);
   P.mp = Math.min(P.mp, P.stats.maxMp);
+  syncVariantToasts(); // B-009: equip/unequip/socket/level-up all funnel here
 }
 
 // ---------- XP / levels ----------
@@ -94,6 +95,53 @@ function gainXp(n, x, y) {
   }
 }
 
+// ---------- B-009: rune-attuned skill variants ----------
+// A skill variant is active when (a) the player meets its level gate and
+// (b) its rune is socketed in the EQUIPPED weapon — the steel remembers the
+// stone (runeword-lite; recorded judgment: weapon-only, never consumed, and
+// only one variant per skill — the first listed that qualifies wins). The
+// variant data lives in classes.js; the cast functions read it live.
+function weaponRunes() {
+  const w = P.equip && P.equip.weapon;
+  const out = [];
+  if (w && !w.unid) for (const rid of w.runes) out.push(rid);
+  return out;
+}
+
+function activeVariant(skillId) {
+  for (const sk of classOf(GAME.classId).skills) {
+    if (sk.id !== skillId) continue;
+    if (!sk.variants) return null;
+    const worn = weaponRunes();
+    for (const v of sk.variants) {
+      if (P.level >= v.unlock && worn.includes(v.rune)) return v;
+    }
+    return null;
+  }
+  return null;
+}
+
+// attunement toasts: diff the active variant set on every recalcStats so
+// socketing a rune, swapping weapons or hitting a level gate all speak up
+let variantSeen = {};
+function syncVariantToasts() {
+  if (!P.equip || (GAME.state !== "playing" && GAME.state !== "inv")) return;
+  for (const sk of classOf(GAME.classId).skills) {
+    if (!sk.variants) continue;
+    const v = activeVariant(sk.id);
+    const seen = variantSeen[sk.id];
+    if ((seen && seen.id) !== (v && v.id)) {
+      variantSeen[sk.id] = v;
+      if (v) {
+        UI.toast(RUNES[v.rune].glyph + " " + v.name + " attunes your " + sk.name, RUNES[v.rune].color);
+        AudioEngine.sfx.rune();
+      } else if (seen) {
+        UI.toast(seen.name + " attunement faded — the socket fell silent", "#8a8272");
+      }
+    }
+  }
+}
+
 // ---------- combat ----------
 function playerDamageRoll() {
   let dmg = randInt(P.stats.dmgMin, P.stats.dmgMax);
@@ -106,13 +154,17 @@ function playerDamageRoll() {
 function tryStrike(dun) {
   if (P.attackCd > 0 || !P.alive) return false;
   const isBone = GAME.classId === "bone"; // B-003: Bone Choir flanks with blunt bone damage
+  const v = activeVariant("strike"); // B-009: rune-attuned forms
+  const sear = v && v.id === "sear";
+  const cleave = v && v.id === "cleave";
   P.attackCd = isBone ? 0.38 : 0.42;
   P.swingT = 0.22;
   P.swingDir *= -1;
   AudioEngine.sfx.swing();
   // small forward lunge for presence
   if (dun) moveWithCollision(P, P.faceX * 0.13, P.faceY * 0.13, P.r, dun);
-  const range = 1.85, arcCos = Math.cos(1.15);
+  const range = 1.85;
+  const arcCos = Math.cos(sear ? 1.55 : 1.15); // B-009 Sear: near-full half-circle sweep
   let hitAny = false;
   for (const m of monsters) {
     if (m.dead) continue;
@@ -120,20 +172,24 @@ function tryStrike(dun) {
     const d = Math.hypot(dx, dy);
     if (d > range + m.r) continue;
     const dot = (dx * P.faceX + dy * P.faceY) / (d || 1);
-    if (dot < arcCos) continue;
+    if (!cleave && dot < arcCos) continue; // B-009 Cleave: the sweep is a full circle
     const roll = playerDamageRoll();
+    const fire = sear ? Math.round(roll.fire * 1.5) : roll.fire; // B-009 Sear
     GAME.hitStop = Math.max(GAME.hitStop, roll.crit ? 0.045 : 0.02);
-    damageMonster(m, roll.total, isBone
+    damageMonster(m, roll.total - roll.fire + fire, isBone
       ? { crit: roll.crit } // no burn DoT — the choir does blunt damage
-      : { crit: roll.crit, fire: roll.fire > 0, burnDps: 2 + P.level * 0.5 });
-    addText(m.x, m.y - m.r - 0.35, String(roll.total),
-      roll.crit ? "#ffe14d" : roll.fire > 0 ? "#ff9a4d" : isBone ? "#d8d2b8" : "#e8e2d0", roll.crit);
+      // B-009 Sear ignites unconditionally — it is the fire-identity form and
+      // its burns must read true even on a pure-phys blade (fire=0 roll)
+      : { crit: roll.crit, fire: sear || fire > 0, burnDps: (2 + P.level * 0.5) * (sear ? 2 : 1) });
+    addText(m.x, m.y - m.r - 0.35, String(roll.total - roll.fire + fire),
+      roll.crit ? "#ffe14d" : fire > 0 ? "#ff9a4d" : isBone ? "#d8d2b8" : "#e8e2d0", roll.crit);
     if (P.stats.lifesteal > 0) {
-      const heal = Math.max(1, Math.round(roll.total * P.stats.lifesteal / 100));
+      const heal = Math.max(1, Math.round((roll.total - roll.fire + fire) * P.stats.lifesteal / 100));
       P.hp = Math.min(P.stats.maxHp, P.hp + heal);
     }
     const kd = Math.hypot(dx, dy) || 1;
-    m.vx += (dx / kd) * 3.2; m.vy += (dy / kd) * 3.2;
+    const kb = cleave ? 5.6 : 3.2; // B-009 Cleave: heavy knockback
+    m.vx += (dx / kd) * kb; m.vy += (dy / kd) * kb;
     shakeCamera(roll.crit ? 0.32 : 0.16);
     hitAny = true;
   }
@@ -149,32 +205,66 @@ function castBolt(aimX, aimY) {
   P.boltCd = 0.55;
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
+  const v = activeVariant("bolt"); // B-009: rune-attuned forms
+  AudioEngine.sfx.bolt();
+  if (v && v.id === "scatter") {
+    // B-009 Scattershot: a fan of three bolts, each carrying 75% of its roll
+    for (const off of [-0.26, 0, 0.26]) {
+      const aa = a + off;
+      const roll = playerDamageRoll();
+      projectiles.push({
+        x: P.x + Math.cos(aa) * 0.45, y: P.y + Math.sin(aa) * 0.45,
+        vx: Math.cos(aa) * 11, vy: Math.sin(aa) * 11,
+        r: 0.22, life: 1.4, dmg: Math.max(1, Math.round((roll.total + 2) * 0.75)),
+        from: "player", fire: true,
+      });
+    }
+    return;
+  }
   const roll = playerDamageRoll();
-  projectiles.push({
+  const proj = {
     x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,
     vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
     r: 0.22, life: 1.4, dmg: roll.total + 2, from: "player", fire: true,
-  });
-  AudioEngine.sfx.bolt();
+  };
+  if (v && v.id === "pierce") {
+    // B-009 Threadneedle: the bolt bites through three foes; the Eye rune's
+    // precision adds a +10% crit re-roll on top of the base crit chance
+    proj.pierce = 3;
+    proj.hitSet = new Set();
+    if (!roll.crit && chance(0.10)) proj.dmg = Math.round(proj.dmg * 1.8);
+  }
+  projectiles.push(proj);
 }
 
 function castNova() {
   if (!P.alive) return;
   if (P.level < 4) { UI.toast("Immolate Nova unlocks at level 4"); return; }
   if (P.novaCd > 0) return;
-  if (P.mp < 16) { UI.toast("Not enough mana"); return; }
-  P.mp -= 16;
+  const v = activeVariant("nova"); // B-009: rune-attuned forms
+  const pyre = v && v.id === "pyre";
+  const wrap = v && v.id === "emberwrap";
+  const cost = pyre ? 22 : 16;
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.novaCd = 5;
   AudioEngine.sfx.nova();
   shakeCamera(0.6);
-  emberRing(P.x, P.y, 30);
-  const R = 2.9;
+  emberRing(P.x, P.y, wrap ? 42 : 30);
+  const R = wrap ? 4.2 : 2.9; // B-009 Emberwrap: the ring reaches further
   for (const m of monsters) {
     if (m.dead) continue;
     if (dist2(m.x, m.y, P.x, P.y) < R * R) {
-      const dmg = (P.stats.dmgMin + P.stats.dmgMax) + randInt(P.stats.fireMin, Math.max(P.stats.fireMin, P.stats.fireMax)) + 6;
-      damageMonster(m, dmg, { fire: true, burnDps: 4 + P.level });
+      let dmg = (P.stats.dmgMin + P.stats.dmgMax) + randInt(P.stats.fireMin, Math.max(P.stats.fireMin, P.stats.fireMax)) + 6;
+      if (pyre) dmg = Math.round(dmg * 1.5); // B-009 Pyre
+      damageMonster(m, dmg, { fire: true, burnDps: (4 + P.level) * (pyre ? 2 : 1) });
       addText(m.x, m.y - m.r - 0.35, String(dmg), "#ff9a4d", false);
+      if (wrap) {
+        // B-009 Emberwrap: the ring doubles as a shove — control as defense
+        const kd = Math.hypot(m.x - P.x, m.y - P.y) || 1;
+        m.vx += ((m.x - P.x) / kd) * 4.6;
+        m.vy += ((m.y - P.y) / kd) * 4.6;
+      }
     }
   }
 }
@@ -295,16 +385,26 @@ function updateProjectiles(dt, dun) {
       continue;
     }
     if (b.from === "player") {
+      let spent = false;
       for (const m of monsters) {
         if (m.dead) continue;
+        if (b.hitSet && b.hitSet.has(m)) continue; // B-009: pierce bolts don't re-hit
         const rr = b.r + m.r;
         if (dist2(b.x, b.y, m.x, m.y) < rr * rr) {
           damageMonster(m, b.dmg, { fire: b.fire, burnDps: 2 + P.level * 0.4 });
           addText(m.x, m.y - m.r - 0.35, String(b.dmg), "#ff9a4d", false);
-          projectiles.splice(i, 1);
+          if (b.pierce > 0) {
+            // B-009 Threadneedle: one bite per frame, the bolt flies on
+            b.hitSet.add(m);
+            b.pierce--;
+            if (b.pierce <= 0) spent = true;
+            break;
+          }
+          spent = true;
           break;
         }
       }
+      if (spent) projectiles.splice(i, 1);
     } else {
       // B-016: monster arrows hit the choir too — skeletons no longer
       // phantom-tank rattler fire (projectile collision was player-only).

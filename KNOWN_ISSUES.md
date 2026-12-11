@@ -5,6 +5,20 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Skill variants are Emberblade-only (cycle-14 scope: "one class
+  first") — the Bone Choir's four skills carry no `variants` data yet. The
+  attunement system is class-agnostic and verified a no-op for the choir;
+  B-019 is the data+effects follow-up.
+- [low] Attunement needs a *socketed weapon* — starter weapons have 0
+  sockets, so a fresh Lv3 player with an ember rune in the pouch sees
+  nothing until they find/identify a socketed weapon and seat the rune.
+  Deliberate (runeword-lite; recorded judgment call); teaching rides on the
+  menu controls-card line + the attune toast. If playtests flag the system
+  as invisible, a "socketable gear" inventory filter or a first-rune
+  guidance toast are the cheap levers.
+- [low] Only one variant per skill is active (first-match in list order) —
+  a two-socket weapon can't stack Sear+Cleave on Strike. Deliberate
+  (loadout, not accumulation); documented in the classes.js comment.
 - [low] Socketed runes cannot be removed and gear cannot be socketed while
   worn (inventory-only, no Horadric Cube) — deliberate cycle-13 scope call;
   unequip → socket → re-equip works. If playtests flag rune regret as

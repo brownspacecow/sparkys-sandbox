@@ -158,6 +158,33 @@ const UI = {
       const [cd, max] = this.skillCdOf(sk);
       this.setCooldown(btn, cd, max);
       btn.classList.toggle("locked", P.level < sk.unlock);
+      this.syncSkillBadge(btn, sk); // B-009: rune-attuned variant badge
+    }
+  },
+
+  // B-009: the active rune-attuned variant rides on the skill button as a
+  // rune-colored glyph badge; the native tooltip carries name, effect and
+  // how to attune it. Only touched when the attunement actually changes.
+  syncSkillBadge(btn, sk) {
+    const v = activeVariant(sk.id);
+    const key = v ? v.id : "";
+    if (btn._varKey === key) return;
+    btn._varKey = key;
+    let badge = btn.querySelector(".var");
+    if (v) {
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "var";
+        btn.appendChild(badge);
+      }
+      badge.textContent = RUNES[v.rune].glyph;
+      badge.style.color = RUNES[v.rune].color;
+      btn.title = v.name + " — " + v.desc +
+        "\nAttuned by the " + RUNES[v.rune].n + " socketed in your weapon";
+    } else {
+      if (badge) badge.remove();
+      btn.title = sk.name + " — " + sk.desc +
+        (sk.variants ? "\nRune-attuned variants: socket the rune in your weapon" : "");
     }
   },
 
@@ -440,6 +467,7 @@ function renderClassControls() {
     html += "<span>" + keys + "</span><b>" + sk.name + " — " + sk.desc + "</b>";
   }
   html += "<span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>";
+  html += "<span><kbd>◆</kbd></span><b>socket runes in your weapon to attune skill variants</b>";
   html += "<span><kbd>I</kbd></span><b>inventory, equipment &amp; rune pouch</b>";
   html += "<span><kbd>Tab</kbd></span><b>automap (corner minimap always on)</b>";
   html += "<span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>";
