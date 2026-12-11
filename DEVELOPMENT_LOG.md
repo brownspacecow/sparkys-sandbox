@@ -839,3 +839,111 @@ they see it, and the horde should sound like distinct creatures.
 loot loop's last mile), then B-011 (balance telemetry — `AudioEngine.intensity`
 is now available as a live danger signal to log against deaths), then B-016
 (minion aggro/targeting — the summoner-completer).
+
+---
+
+## Cycle 12 — 2026-12-11 — B-016 (scoped): the choir draws a fight
+
+**Changed:**
+- **B-016 implemented (scoped)** — three AI upgrades in `js/monsters.js`,
+  `js/world.js`, `js/summons.js`, `js/bosses.js` (field consistency only):
+  - **Minion aggro/targeting** — monsters now have a *focus*: the skeleton
+    they are fighting, else the player (`monsterTarget()`). Focus is set
+    (a) when a skeleton **strikes** a monster (`damageMonster` opts.byMinion —
+    first-comer keeps focus, a live focus is never yanked away, bosses are
+    excluded via `!m.boss`) and (b) when an **idle** monster spots a skeleton
+    within ~6.5 tiles with LoS (a tighter pull radius than the player's 8.5 —
+    the choir pulls packs). Everything downstream of targeting now runs on
+    the focus: chase vectors, LoS steering vs pathing, imp dashes, windup
+    triggers, and attack resolution — a focused monster winds up and hits the
+    **skeleton** (`hurtMinion`), and rattlers **aim their arrows at it**. The
+    B-003 melee-swing skeleton splash still applies when the swing is aimed
+    at the player (no double-dip on an already-focused skeleton).
+  - **Arrows hit the choir** — monster projectile collision was player-only;
+    it now checks the player first, then skeletons (`world.js
+    updateProjectiles`). Skeletons no longer phantom-tank rattler fire.
+  - **De-aggro timers** — a hunting monster that loses sight of its target
+    for 6 continuous seconds shambles back to idle (focus cleared, path
+    dropped); regaining sight resets the clock. Aggro transitions (sight,
+    pack alert, damage) reset the budget. Bosses are excluded — their arena
+    AI owns targeting and they never give up.
+  - **8-dir A\*** — `findPath` moved from 4-dir to 8-dir with √2 diagonal
+    costs, **no corner cutting** (a diagonal step requires both orthogonal
+    flank tiles open) and an octile heuristic (consistent with the step
+    costs; the old 1.001 inflation was dropped as slightly inadmissible).
+    Paths now hug open floor instead of boxing around walls — the KNOWN
+    "boxy blind-chase" issue is resolved for player, monsters, and minions
+    alike (all three share findPath).
+- Judgment calls (recorded):
+  - **Flanking approaches dropped** — the backlog listed them under B-016,
+    but with minion focus + the separation force, packs already spread
+    around their target; true multi-angle approaches need a playtest signal
+    before the added AI complexity is justified. Not implemented.
+  - **Bosses keep player-only targeting** — reworking the two boss AIs to
+    fight minions is a bigger change than this cycle's scope; the boss
+    melee splash already punishes skeletons glued to them. Logged as a
+    KNOWN_ISSUE (skeletons can safely DPS a boss that is walking past).
+  - **Auras stay player-only** — champion ember/frost/storm auras and the
+    King's crown burn do not tick on skeletons; the choir has its own hp
+    economy and melee exposure. Deliberate.
+  - **De-aggro is LoS-based only** — a monster with sight of its target
+    never gives up, however far the chase runs (D2-like). Blind chasers give
+    up after 6 s of lost sight; an actively-pathing monster with intermittent
+    sight keeps coming. Recorded as intentional.
+  - **Promotion over B-007b** — the backlog had B-007b (loot v2 remainder)
+    at #1, but it is three systems (sockets+runes, salvage, gold stacks) and
+    too big to land safely in one bounded run; its salvage half also lacks a
+    gold sink (no vendor exists — new backlog item B-018). B-016's scoped
+    slice fixes a live defect in shipped content (Bone Choir skeletons were
+    risk-free safe DPS; KNOWN_ISSUES documented it), clears two KNOWN_ISSUES
+    entries, and completes the summoner fantasy. Promoted with rationale.
+
+**Why:** Pillar 1 (feel) + Pillar 3 (readable danger): the necromancer
+fantasy only works if the choir *matters* — skeletons that draw attacks,
+pull packs, and die in the player's place turn summoning into a real
+decision instead of a free DPS upgrade. De-aggro fixes the forever-train
+(one aggroed monster drags the whole level behind you), and 8-dir paths make
+every chase read smoothly.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (13 files).
+- **Probe A — strike draws the fight**: husk idle, skeleton spawned on top of
+  it (player teleported 17 tiles away, both duelists buffed to 500 hp so the
+  brawl lasts): after 4 s the husk is `focusMinion === skeleton`, mid-windup
+  **hitting the skeleton** (500→486) while taking its own damage (→481).
+- **Probe B — sight pulls packs**: idle imp 4.7 tiles from a skeleton, no
+  contact, no player proximity: after 1.5 s the imp is `chase` with
+  `focusMinion === skeleton`, skeleton untouched — the wake is purely
+  sight-driven.
+- **Probe C — arrows hit the choir**: a monster projectile fired at a
+  skeleton connected (hp 351→340, projectile consumed). (No rattler existed
+  on the test floor, so the natural windup→arrow path was verified by
+  code-identity with the player-targeted arrow + this collision test.)
+- **Probe D — de-aggro**: rattler focused on a skeleton; skeleton shattered,
+  player relocated 37.7 tiles away with no LoS: the rattler returned to
+  `idle` with focus cleared and loseT reset. First attempt was invalid —
+  the husk from Probe A blindly pathed 19 tiles and **killed the
+  defenseless player** (blind A* chase works; the death→Rise Again cycle was
+  then verified twice). Redo on a fresh run passed.
+- **Probe E — 8-dir A\***: on a staged 4×4 diagonal corridor the path is
+  **4 diagonal steps, 0 orthogonal, 0 corner cuts** — straight through the
+  open floor where 4-dir produced a staircase.
+- **Regressions**: click-to-move walked 5.7 tiles to the clicked tile and
+  arrived; player melee dealt damage (6); a spawned Whisperer took
+  `{byMinion}` damage and **never** gained focus (guard holds) while its AI
+  ticked clean for 2 s; Tab automap and I inventory toggles both work;
+  `GAME.state` playing throughout the final soak.
+- **Soak**: 6+ s of live skeleton-vs-imp combat with the player watching —
+  both sides traded damage continuously, minimap/HUD/damage numbers render
+  clean (screenshot-reviewed), error array empty at every step.
+- Test-hygiene lesson (again): teleporting the player into a corner and
+  walking away lets blind-chasing monsters find and kill them — regression
+  probes must either neutralize nearby monsters first or keep the player
+  fed/hidden. Both mid-run deaths were probe artifacts, not game bugs.
+- Test server killed after the run; working tree limited to the 4 changed
+  files (monsters/world/summons/bosses) + the four standing docs.
+
+**Next priorities:** B-007b loot v2 remainder, split and ranked internally:
+sockets+runes first (unblocks B-009 skill variants), then gold stacks;
+salvage waits on a gold sink (B-018 vendor). Then B-011 balance telemetry —
+now with more to measure (two classes, two bosses, choir aggro dynamics).

@@ -5,11 +5,11 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-007b | Loot v2 remainder: sockets + simple runes, salvage for gold, /gold stacks | The loot loop's last mile; also a prerequisite for B-009 (rune-modified skill forms need runes to exist). Big scope — keep split | todo |
-| 2 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; `AudioEngine.intensity` (cycle 11) now offers a live danger signal to log against deaths | todo |
-| 3 | B-016 | AI polish: 8-dir path smoothing, flanking approaches, de-aggro timers, **minion aggro/targeting (monsters currently ignore skeletons unless they swing at them)** | Completes the summoner + clears two KNOWN_ISSUES entries (minion aggro, projectile pass-through); bosses already path well via the shared A* | todo |
-| 4 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; blocked on B-007b runes — design a shared rune-mod system first | todo |
-| 5 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; biome decor adds per-tile overlays (hash-gated, cheap) — the cache pass now pays off more | todo |
+| 1 | B-007b | Loot v2 remainder, split: **sockets + runes first** (unblocks B-009), then /gold stacks. Salvage deferred until a gold sink exists (B-018) | The loot loop's last mile; runes are the prerequisite for skill-variant builds. Keep the split — three systems at once is a broken-build risk | todo |
+| 2 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; cycle 12 added choir aggro dynamics worth measuring; `AudioEngine.intensity` (cycle 11) offers a live danger signal | todo |
+| 3 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; blocked on B-007b runes — design a shared rune-mod system first | todo |
+| 4 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
+| 5 | B-018 | Gold sink: a merchant shrine on depth 1 (potions / identify scrolls for gold) | Gold currently accumulates with no use; a sink makes the loot economy close the loop and gives salvage (B-007b) a purpose | todo |
 | 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
 | 7 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
 | 8 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
@@ -67,8 +67,19 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   See DEVELOPMENT_LOG cycle 10.
 - **B-010 (cycle 11): audio suite v2** — combat-intensity tension bed under
   the biome drone (swells with awake monsters in earshot + recent bloodshed,
-  heartbeat LFO quickens with danger); per-type monster voices (hurt/die/
-  wake growl for husk/rattler/imp/brute + skeleton shatter, generic fallback
+  heartbeat LFO quickens with danger); per-type monster voices (hurt/die/wake
+  growl for husk/rattler/imp/brute + skeleton shatter, generic fallback
   for bosses); per-biome ambient event loops (drips/creaks, wind/ash-grit,
   coal pops, distant choir) on an 8–20 s scheduler. `AudioEngine.intensity`
   exported for future telemetry. See DEVELOPMENT_LOG cycle 11.
+- **B-016 (cycle 12, scoped): monster AI v3 — the choir draws a fight** —
+  monster *focus* system: skeletons strike-draw aggro (`damageMonster`
+  `byMinion`) and pull idle monsters within ~6.5 tiles on sight; focused
+  monsters chase/windup/hit the skeleton, rattlers aim arrows at it, and
+  monster projectiles now collide with skeletons (were player-only).
+  De-aggro timers: 6 s without sight of the target → back to idle (bosses
+  excluded). 8-dir A* (√2 diagonals, no corner cutting, octile heuristic)
+  replaces the boxy 4-dir grid for player/monsters/minions alike. Flanking
+  approaches dropped (recorded judgment — separation + focus already spread
+  packs); boss-vs-minion targeting logged as a KNOWN_ISSUE follow-up. See
+  DEVELOPMENT_LOG cycle 12.

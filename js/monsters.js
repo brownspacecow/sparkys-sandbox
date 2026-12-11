@@ -70,6 +70,7 @@ function spawnMonsters(dun, depth) {
       hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
       burnT: 0, burnDps: 0,
       path: null, repathT: rand(0, 0.6), alertT: 0, // B-004: pathing + aggro pop
+      focusMinion: null, loseT: 0, // B-016: minion focus + de-aggro timer
     };
     // champion roll
     const champChance = 0.06 + depth * 0.012;
@@ -126,14 +127,22 @@ function hasLineOfSight(dun, x0, y0, x1, y1) {
   return true;
 }
 
+// B-016: a monster's attention — the skeleton it is fighting, else the player.
+// Focus is set when a skeleton strikes the monster or pulls it from idle, and
+// clears when the monster de-aggros or the skeleton shatters. Bosses keep
+// hunting the player (their AI owns targeting; `!m.boss` guards the setters).
+function monsterTarget(m) {
+  return (m.focusMinion && !m.focusMinion.dead) ? m.focusMinion : P;
+}
+
 // B-004: follow a cached A* path toward the player (used when sight is broken).
 // Repaths are throttled per monster and capped globally per frame (pathBudget).
-function followMonsterPath(m, dt, dun, P) {
+function followMonsterPath(m, dt, dun, tgt) {
   m.repathT -= dt;
   if (!m.path || !m.path.length || m.repathT <= 0) {
     if (pathBudget > 0) {
       pathBudget--;
-      m.path = findPath(dun, Math.floor(m.x), Math.floor(m.y), Math.floor(P.x), Math.floor(P.y));
+      m.path = findPath(dun, Math.floor(m.x), Math.floor(m.y), Math.floor(tgt.x), Math.floor(tgt.y));
       m.repathT = m.path.length ? 0.45 + rnd() * 0.3 : 0.9; // nothing found: retry less often
     }
   }
@@ -151,7 +160,7 @@ function followMonsterPath(m, dt, dun, P) {
     }
   } else {
     // no path (blocked or budget spent): drift directly as a last resort
-    const dx = P.x - m.x, dy = P.y - m.y;
+    const dx = tgt.x - m.x, dy = tgt.y - m.y;
     const d = Math.hypot(dx, dy) || 1;
     m.vx = lerp(m.vx, (dx / d) * m.speed * 0.7, 1 - Math.exp(-4 * dt));
     m.vy = lerp(m.vy, (dy / d) * m.speed * 0.7, 1 - Math.exp(-4 * dt));
@@ -227,9 +236,6 @@ function updateMonsters(dt, dun, P) {
     }
 
     const t = MTYPES[m.type];
-    const dx = P.x - m.x, dy = P.y - m.y;
-    const d = Math.hypot(dx, dy) || 0.001;
-    const nx = dx / d, ny = dy / d;
     const aggroR = 8.5;
 
     if (m.state === "idle") {
@@ -237,24 +243,57 @@ function updateMonsters(dt, dun, P) {
       m.vx = Math.cos(m.wobble * 0.4) * 0.3;
       m.vy = Math.sin(m.wobble * 0.33) * 0.3;
       // B-004: aggro needs line of sight (or you bumping into us) — no waking through walls
-      const sees = d < 2.4 || (d < aggroR && hasLineOfSight(dun, m.x, m.y, P.x, P.y));
-      if (sees) {
+      const pd = Math.hypot(P.x - m.x, P.y - m.y); // the wake check measures the PLAYER
+      const sees = pd < 2.4 || (pd < aggroR && hasLineOfSight(dun, m.x, m.y, P.x, P.y));
+      // B-016: the choir pulls packs — an idle monster that spots a skeleton
+      // wakes on it and focuses it (a tighter pull radius than the player's).
+      let pulled = null;
+      if (!sees && P.alive) {
+        let bd = 42.25; // ~6.5 tiles
+        for (const s of minions) {
+          if (s.dead) continue;
+          const sd2 = dist2(s.x, s.y, m.x, m.y);
+          if (sd2 < bd && hasLineOfSight(dun, m.x, m.y, s.x, s.y)) { bd = sd2; pulled = s; }
+        }
+      }
+      if (sees || pulled) {
         m.state = "chase";
         m.alertT = 0.85;
+        m.loseT = 0; // B-016: fresh aggro, fresh de-aggro budget
+        if (pulled && !sees) m.focusMinion = pulled;
         if (m.champion) AudioEngine.sfx.champion();
         // B-010: the horde stirs — only the seer calls out (pack-woken
         // monsters stay silent), distance- and coin-gated so a waking room
         // doesn't become a growl storm. Math.random, not the seeded RNG.
-        else if (d < 11 && Math.random() < 0.55) AudioEngine.sfx.monsterWake(m.type);
+        else if (pd < 11 && Math.random() < 0.55) AudioEngine.sfx.monsterWake(m.type);
         // pack alert: monsters near an awakened one wake too
         for (const o of monsters) {
           if (o === m || o.dead || o.state !== "idle") continue;
-          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; }
+          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; }
         }
       }
       moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);
       continue;
     }
+
+    // B-016: who is this monster beating on? A focused skeleton, else the player.
+    const tgt = monsterTarget(m);
+    const los = hasLineOfSight(dun, m.x, m.y, tgt.x, tgt.y); // B-004/B-016: sight to the current target drives steering vs pathing
+    // B-016: de-aggro — lose sight of your target for 6 s and you shamble back
+    // to idle (focus cleared). Regaining sight resets the clock.
+    if (los) {
+      m.loseT = 0;
+    } else {
+      m.loseT = (m.loseT || 0) + dt;
+      if (m.loseT > 6) {
+        m.state = "idle"; m.focusMinion = null; m.path = null; m.loseT = 0;
+        continue;
+      }
+    }
+
+    const dx = tgt.x - m.x, dy = tgt.y - m.y;
+    const d = Math.hypot(dx, dy) || 0.001;
+    const nx = dx / d, ny = dy / d;
 
     // --- windup -> attack (no chase movement while winding up) ---
     if (m.state === "windup") {
@@ -265,27 +304,32 @@ function updateMonsters(dt, dun, P) {
         m.state = "chase";
         m.attackCd = t.atkCd * rand(0.85, 1.2);
         if (t.ranged) {
-          // fire arrow at player (lead slightly)
-          const a = Math.atan2(P.y + P.vy * 0.15 - m.y, P.x + P.vx * 0.15 - m.x) + rand(-0.05, 0.05);
+          // fire an arrow at the current target (lead slightly) — B-016: the
+          // choir is a valid target now, arrows no longer pass through skeletons
+          const a = Math.atan2(tgt.y + (tgt.vy || 0) * 0.15 - m.y, tgt.x + (tgt.vx || 0) * 0.15 - m.x) + rand(-0.05, 0.05);
           projectiles.push({
             x: m.x, y: m.y, vx: Math.cos(a) * 8.5, vy: Math.sin(a) * 8.5,
             r: 0.18, life: 2.2, dmg: randInt(m.dmg[0], m.dmg[1]), from: "monster",
           });
           AudioEngine.sfx.arrowShot();
         } else {
-          // melee: hit if still in range
-          if (dist(m.x, m.y, P.x, P.y) < t.atkRange + 0.4) {
-            hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
+          // melee: hit the current target if still in range — B-016
+          if (tgt !== P) {
+            if (dist(m.x, m.y, tgt.x, tgt.y) < t.atkRange + 0.4) hurtMinion(tgt, randInt(m.dmg[0], m.dmg[1]));
+          } else {
+            if (dist(m.x, m.y, P.x, P.y) < t.atkRange + 0.4) {
+              hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
+            }
+            // B-003: skeletons caught in the swing take the hit too (nearest first)
+            let bs = null, bd = 1e9;
+            const sr = t.atkRange + 0.5;
+            for (const s of minions) {
+              if (s.dead) continue;
+              const sd2 = dist2(m.x, m.y, s.x, s.y);
+              if (sd2 < sr * sr && sd2 < bd) { bd = sd2; bs = s; }
+            }
+            if (bs) hurtMinion(bs, randInt(m.dmg[0], m.dmg[1]));
           }
-          // B-003: skeletons caught in the swing take the hit too (nearest first)
-          let bs = null, bd = 1e9;
-          const sr = t.atkRange + 0.5;
-          for (const s of minions) {
-            if (s.dead) continue;
-            const sd2 = dist2(m.x, m.y, s.x, s.y);
-            if (sd2 < sr * sr && sd2 < bd) { bd = sd2; bs = s; }
-          }
-          if (bs) hurtMinion(bs, randInt(m.dmg[0], m.dmg[1]));
           AudioEngine.sfx.swing();
         }
       }
@@ -293,7 +337,6 @@ function updateMonsters(dt, dun, P) {
     }
 
     // --- chasing ---
-    const los = hasLineOfSight(dun, m.x, m.y, P.x, P.y); // B-004: sight drives steering vs pathing
     if (m.dashT > 0) {
       // imp dash burst
       m.dashT -= dt;
@@ -314,8 +357,8 @@ function updateMonsters(dt, dun, P) {
         m.vy = lerp(m.vy, -ny * m.speed, 1 - Math.exp(-4 * dt));
         moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
       } else {
-        // blind: path around walls toward the player
-        followMonsterPath(m, dt, dun, P);
+        // blind: path around walls toward the target
+        followMonsterPath(m, dt, dun, tgt);
       }
       // only shoot with sight — no arrows materializing through walls
       if (m.attackCd <= 0 && los && d < t.atkRange && d > 1) {
@@ -336,7 +379,7 @@ function updateMonsters(dt, dun, P) {
         m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
         moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
       } else {
-        followMonsterPath(m, dt, dun, P);
+        followMonsterPath(m, dt, dun, tgt);
       }
       if (d < t.atkRange && m.attackCd <= 0) {
         m.state = "windup"; m.windupT = t.windup;
@@ -375,7 +418,14 @@ function damageMonster(m, dmg, opts) {
   m.hp -= dmg;
   m.hitFlash = 0.15;
   shakeCamera(0.05); // micro-shake per hit
-  if (m.state === "idle") { m.state = "chase"; m.alertT = 0.85; } // hurt = always aggro, even blind
+  if (m.state === "idle") { m.state = "chase"; m.alertT = 0.85; m.loseT = 0; } // hurt = always aggro, even blind
+  // B-016: the choir draws a fight — a monster struck by a skeleton turns on
+  // the skeleton. First-comer keeps focus (no flip-flop mid-brawl); a live
+  // focus is never yanked away; bosses keep hunting the player.
+  if (opts.byMinion && !m.boss && (!m.focusMinion || m.focusMinion.dead)) {
+    m.focusMinion = opts.byMinion;
+    m.loseT = 0;
+  }
   if (opts.fire) { m.burnT = Math.max(m.burnT, 2); m.burnDps = Math.max(m.burnDps, opts.burnDps || 2); }
   bloodBurst(m.x, m.y, opts.crit ? 14 : 8);
   if (opts.crit) AudioEngine.sfx.crit(); else AudioEngine.sfx.hit();

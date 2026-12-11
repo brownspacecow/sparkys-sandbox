@@ -305,11 +305,21 @@ function updateProjectiles(dt, dun) {
         }
       }
     } else {
-      const rr = b.r + P.r;
-      if (dist2(b.x, b.y, P.x, P.y) < rr * rr) {
-        hurtPlayer(b.dmg);
-        projectiles.splice(i, 1);
+      // B-016: monster arrows hit the choir too — skeletons no longer
+      // phantom-tank rattler fire (projectile collision was player-only).
+      let hit = false;
+      if (P.alive) {
+        const rr = b.r + P.r;
+        if (dist2(b.x, b.y, P.x, P.y) < rr * rr) { hurtPlayer(b.dmg); hit = true; }
       }
+      if (!hit) {
+        for (const s of minions) {
+          if (s.dead) continue;
+          const rr = b.r + s.r;
+          if (dist2(b.x, b.y, s.x, s.y) < rr * rr) { hurtMinion(s, b.dmg); hit = true; break; }
+        }
+      }
+      if (hit) projectiles.splice(i, 1);
     }
   }
 }
@@ -579,7 +589,14 @@ function updatePlayer(dt, dun) {
   }
 }
 
-// ---------- A* pathfinding (4-dir grid) ----------
+// ---------- A* pathfinding (8-dir grid — B-016) ----------
+// Diagonals cost √2 and are only allowed when BOTH orthogonal flank tiles are
+// open (no corner cutting), so paths hug open floor instead of boxing around
+// walls. The heuristic is octile distance — consistent with these step costs.
+const PATH_NEIGHBORS = [
+  [1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1],
+  [1, 1, Math.SQRT2], [1, -1, Math.SQRT2], [-1, 1, Math.SQRT2], [-1, -1, Math.SQRT2],
+];
 function findPath(dun, sx, sy, tx, ty) {
   if (isSolid(dun, tx, ty)) {
     let found = false;
@@ -603,7 +620,8 @@ function findPath(dun, sx, sy, tx, ty) {
   g[start] = 0;
   const hFn = (i) => {
     const x = i % w, y = (i / w) | 0;
-    return Math.abs(x - tx) + Math.abs(y - ty);
+    const ax = Math.abs(x - tx), ay = Math.abs(y - ty);
+    return Math.max(ax, ay) + (Math.SQRT2 - 1) * Math.min(ax, ay); // octile
   };
   f[start] = hFn(start);
   let iter = 0;
@@ -625,16 +643,18 @@ function findPath(dun, sx, sy, tx, ty) {
     }
     closed[cur] = 1;
     const cx = cur % w, cy = (cur / w) | 0;
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const [ox, oy, cost] of PATH_NEIGHBORS) {
       const nx = cx + ox, ny = cy + oy;
       if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const ni = ny * w + nx;
       if (closed[ni] || isSolid(dun, nx, ny)) continue;
-      const ng = g[cur] + 1;
+      // B-016: no corner cutting — a diagonal step needs both flanks open
+      if (ox !== 0 && oy !== 0 && (isSolid(dun, cx + ox, cy) || isSolid(dun, cx, cy + oy))) continue;
+      const ng = g[cur] + cost;
       if (ng < g[ni]) {
         came[ni] = cur;
         g[ni] = ng;
-        f[ni] = ng + hFn(ni) * 1.001;
+        f[ni] = ng + hFn(ni);
         if (!inOpen[ni]) { open.push(ni); inOpen[ni] = 1; }
       }
     }

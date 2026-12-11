@@ -5,8 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] Monster A* is 4-directional — blind-chase paths can look boxy in
-  open areas. Cosmetic; B-016 may add 8-dir smoothing.
 - [low] Inventory is a list, not D2's grid — deliberate v0.1 simplification.
 - [low] Audio starts only after the first user gesture (browser autoplay
   policy) — handled: AudioEngine.init() runs on the Descend click.
@@ -16,10 +14,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 - [low] Champion affixes are random per spawn — no player-facing "bestiary"
   preview of what a champion's affixes mean yet. Rings/labels teach it
   implicitly; a codex could ride a later UI cycle.
-- [low] Minions don't draw monster aggro (B-003 scope): monsters only target
-  the player, so skeletons deal damage safely while kiting, and rattler
-  arrows pass through them (projectile collision is player-only). Melee
-  swings do hit skeletons. Proper minion targeting/aggro → B-016.
 - [low] Bone Choir's Corpse Explosion needs a corpse within 5.5 tiles — on a
   fresh depth with nothing dead yet the skill is unusable until the first
   kill. By design (necromancer loop), but a "bone shard" fallback could be
@@ -37,8 +31,28 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   drone, voice distinctness, ambient-event volume) needs human ears on the
   live site. If the bed reads too loud/quiet, the single knob is the 0.085
   gain ceiling in `setCombatIntensity` (js/audio.js).
+- [low] Bosses don't target minions (cycle-12 scope note): the boss AI only
+  hunts the player, so a skeleton can safely DPS a boss that is walking past
+  (the boss's melee splash only connects when it swings at the player).
+  Regular monsters focus skeletons properly since B-016; boss-vs-minion
+  targeting is a candidate follow-up.
+- [low] Champion auras (ember/frost/storm) and the King's crown burn only
+  tick on the player — skeletons are aura-immune. Deliberate for now (the
+  choir has its own hp economy and melee exposure); revisit if the Bone
+  Choir reads too safe against champions in playtests.
 
 ## Resolved
+
+- [low] Monsters ignored skeletons entirely — skeletons were risk-free safe
+  DPS while kiting, and rattler arrows passed through them — fixed cycle 12
+  (B-016): monsters focus the skeleton that strikes them (or that they spot
+  within ~6.5 tiles), focused monsters chase/windup/hit skeletons, rattler
+  arrows aim at and collide with them. Verified: strike-draw brawl,
+  sight-pull wake, arrow hit, plus boss focus guard.
+- [low] Monster A* was 4-directional — blind-chase paths looked boxy —
+  fixed cycle 12 (B-016): 8-dir A* with √2 diagonals, no corner cutting,
+  octile heuristic; verified a 4×4 diagonal corridor paths as 4 diagonal
+  steps with zero corner cuts.
 
 - [low] Loot was auto-picked-up on walk-over (D2 uses click pickup) — fixed
   cycle 9 (B-007a): ground gear is now click-pickup (in-reach click takes it,

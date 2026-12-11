@@ -142,7 +142,7 @@ function updateMinions(dt, dun) {
         if (s.attackCd <= 0) {
           s.attackCd = 0.9;
           const dmg = randInt(s.dmgMin, s.dmgMax);
-          damageMonster(m, dmg, {}); // no burn — the choir does blunt bone damage
+          damageMonster(m, dmg, { byMinion: s }); // B-016: the fight lands on the skeleton — blunt bone damage, no burn
           addText(m.x, m.y - m.r - 0.35, String(dmg), "#d8d2b8", false);
           sparkBurst(m.x, m.y, "#d8d2b8");
           const kd = d || 1;

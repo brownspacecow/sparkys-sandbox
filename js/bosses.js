@@ -264,6 +264,7 @@ function bossSummonWave(m, dun, def) {
         hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
         burnT: 0, burnDps: 0,
         path: null, repathT: rand(0, 0.4), alertT: 0.85,
+        focusMinion: null, loseT: 0, // B-016 (summoned guard — fields for consistency)
       });
       burstParticles(x, y, "#d8d2b8", 10, 2);
     }
