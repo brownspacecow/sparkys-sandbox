@@ -55,6 +55,7 @@ const Input = {
   world: { x: 0, y: 0 },        // tile coords (written by render each frame)
   leftClick: null,              // {px,py} canvas px, consumed by main
   rightClick: null,
+  joystick: { x: 0, y: 0 },     // B-013: touch drag → direct steering (screen space, -1..1)
   init(canvas) {
     canvas.addEventListener("mousemove", (e) => {
       const r = canvas.getBoundingClientRect();
@@ -69,6 +70,51 @@ const Input = {
       else if (e.button === 2) Input.rightClick = { px: Input.mouse.x, py: Input.mouse.y };
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    // B-013 touch: tap = left-click (move / attack / pick up); drag = virtual joystick
+    const Touch = { active: null };
+    canvas.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      document.body.classList.add("touch-device");
+      if (Touch.active) return; // first finger wins; extra touches ignored
+      const t = e.changedTouches[0];
+      Touch.active = { id: t.identifier, sx: t.clientX, sy: t.clientY, t0: performance.now(), moved: false };
+    }, { passive: false });
+    canvas.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      const a = Touch.active;
+      if (!a) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier !== a.id) continue;
+        const dx = t.clientX - a.sx, dy = t.clientY - a.sy;
+        const d = Math.hypot(dx, dy);
+        if (d > 12) a.moved = true;
+        if (a.moved) {
+          const m = Math.min(d, 60) / 60;
+          Input.joystick.x = (dx / (d || 1)) * m;
+          Input.joystick.y = (dy / (d || 1)) * m;
+        }
+      }
+    }, { passive: false });
+    const endTouch = (e) => {
+      e.preventDefault();
+      const a = Touch.active;
+      if (!a) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier !== a.id) continue;
+        const dur = performance.now() - a.t0;
+        if (!a.moved && dur < 450) {
+          // tap → synthesize a left-click at the touch point
+          const r = canvas.getBoundingClientRect();
+          Input.mouse.x = t.clientX - r.left;
+          Input.mouse.y = t.clientY - r.top;
+          Input.leftClick = { px: Input.mouse.x, py: Input.mouse.y };
+        }
+        Touch.active = null;
+        Input.joystick.x = 0; Input.joystick.y = 0;
+      }
+    };
+    canvas.addEventListener("touchend", endTouch, { passive: false });
+    canvas.addEventListener("touchcancel", endTouch, { passive: false });
     window.addEventListener("keydown", (e) => {
       if (e.code === "Tab") e.preventDefault(); // B-008: Tab is the automap key, not focus traversal
       Input.keys[e.code] = true;

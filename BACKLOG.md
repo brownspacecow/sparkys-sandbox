@@ -5,13 +5,25 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-022 | **Boss-vs-minion targeting** — the boss AI only hunts the player, so a skeleton can safely DPS a boss that walks past it (KNOWN_ISSUES, open since cycle 12); let a boss focus the minion striking it when the player is out of reach | Promoted from KNOWN_ISSUES: a real Bone Choir combat wart (minions are the class's whole identity), small fix in the boss target selection (monsters.js/bosses.js), high feel-per-effort | todo |
-| 2 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved; the only remaining v1.0 pillar item besides audio polish | todo |
+| 1 | B-013 | Touch controls + mobile layout — **USER PRIORITY (2026-12-11): "prioritize mobile controls"**; plus the two movement fixes from the same feedback: player x-ray when a wall occludes the sprite, and wall/void clicks walking to the nearest reachable floor | Reach; D2-likes on phones are underserved; the only remaining v1.0 pillar item besides audio polish | **done (cycle 22)** |
+| 2 | B-022 | **Boss-vs-minion targeting** — the boss AI only hunts the player, so a skeleton can safely DPS a boss that walks past it (KNOWN_ISSUES, open since cycle 12); let a boss focus the minion striking it when the player is out of reach | Promoted from KNOWN_ISSUES: a real Bone Choir combat wart (minions are the class's whole identity), small fix in the boss target selection (monsters.js/bosses.js), high feel-per-effort | todo |
 | 3 | B-023 | Set pieces — the last named-but-unbuilt v0.3 loot item (ROADMAP) | Loot-loop depth (Pillar 2): sets give curated builds a hunt target; salvage (B-021) now makes their junk entries recoverable too | todo |
 | 4 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15; salvage landed cycle 21) | Demoted again — gold already drops as scaled stacks with amounts; the display/pickup remainder is the lowest-value slice left | todo |
 | 5 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-013 (cycle 22): touch controls + movement fixes — USER PRIORITY.**
+  Tap = click (move/attack/pickup through the existing pipeline), drag =
+  virtual joystick (iso-corrected direct steering), class-aware skill
+  buttons cast on tap (auto-aim bolt/summon helpers), belt potions drink
+  on tap, new top-bar sys row (pause/mute/MAP/BAG), responsive HUD tiers
+  down to 640 px. Movement fixes from the same feedback: x-ray ghost
+  silhouette + ember eyes whenever a wall block occludes the player, and
+  wall/void clicks path to the nearest reachable floor (Chebyshev ring
+  search). Verified: tap/drag/button playtests, occlusion call-counter +
+  pixel forensics, 812×375 layout fit, 0 JS errors. See DEVELOPMENT_LOG
+  cycle 22.
 
 - **B-021 (cycle 21): salvage at the Wandering Shrine — the loot loop
   closes** — the shrine panel gains a SALVAGE bench: every pack item listed

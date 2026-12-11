@@ -1666,6 +1666,50 @@ function drawLighting(c, dun, ox, oy) {
   c.restore();
 }
 
+// ---------- B-013: player x-ray when a wall block hides the sprite ----------
+function playerOccluded(dun) {
+  const tx = Math.floor(P.x), ty = Math.floor(P.y);
+  const pk = P.x + P.y;
+  const px = isoX(P.x, P.y), py = isoY(P.x, P.y);
+  // wall blocks one step toward the camera can cover the sprite
+  for (const off of [[1, 0], [0, 1], [1, 1]]) {
+    const wx = tx + off[0], wy = ty + off[1];
+    if (wx < 0 || wy < 0 || wx >= dun.w || wy >= dun.h) continue;
+    if (dun.tiles[wy * dun.w + wx] !== T.VOID) continue; // must be solid rock
+    if (wx + wy <= pk) continue; // depth-sorted before the player — cannot occlude
+    const bx = isoX(wx + 0.5, wy + 0.5), by = isoY(wx + 0.5, wy + 0.5);
+    // rough screen overlap: the block spans ±TW2 around its centre, WALL_H tall
+    if (Math.abs(bx - px) < TW2 + 16 && by - WALL_H < py + TH2 && by > py - 44) return true;
+  }
+  return false;
+}
+
+function drawPlayerGhost(c) {
+  const sx = isoX(P.x, P.y), sy = isoY(P.x, P.y);
+  const py = sy - 14;
+  c.save();
+  c.globalAlpha = 0.42;
+  c.fillStyle = "#8f7fd8";
+  c.strokeStyle = "#c9b8ff";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(sx, py - 16);
+  c.quadraticCurveTo(sx + 12, py - 4, sx + 9, py + 12);
+  c.lineTo(sx - 9, py + 12);
+  c.quadraticCurveTo(sx - 12, py - 4, sx, py - 16);
+  c.closePath();
+  c.fill(); c.stroke();
+  c.restore();
+  // the ember eyes stay bright — your beacon in the dark
+  c.save();
+  c.fillStyle = "#ff8a3d";
+  c.shadowColor = "#ff8a3d";
+  c.shadowBlur = 12;
+  c.fillRect(sx - 5, py - 11, 3, 3);
+  c.fillRect(sx + 2, py - 11, 3, 3);
+  c.restore();
+}
+
 // ---------- main render ----------
 function renderGame(dun, dt) {
   const c = Render.ctx;
@@ -1693,6 +1737,7 @@ function renderGame(dun, dt) {
   drawCorpses(c);
   drawBossZones(c); // B-005: ember-rain telegraphs sit on the floor layer
   drawDepthSorted(c, dun, ox, oy);
+  if (P.alive && playerOccluded(dun)) drawPlayerGhost(c); // B-013: x-ray beacon behind walls
   drawParticlesWorld(c);
   drawTextsWorld(c);
   drawCursor(c);

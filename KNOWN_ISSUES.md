@@ -5,6 +5,21 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Minimap right edge slightly clipped at 812×375 mobile emulation
+  (cycle 22 screenshot) — the 148 px corner panel (js/map.js) may want a
+  few px more right margin on narrow viewports; possibly an emulation
+  artifact — verify on a real device before tuning.
+- [low] Depth sorting gives the player a +0.3 k bias, so a wall block
+  directly at (+1,0)/(0,1) of the player draws BEHIND the player even
+  though it is geometrically in front (pre-existing since v0.1; minor
+  visual inaccuracy). Full-occlusion cases (diagonal-front walls) are
+  covered by the cycle-22 x-ray ghost; fixing the bias itself would need
+  a re-verification pass over every depth-sorted visual (door frames,
+  corpses, minions).
+- [low] Touch has no inventory-management gesture (no right-click /
+  long-press drop); inventory-full items simply stay on the ground.
+  Shrine salvage (B-021) covers disposal; a touch drop menu belongs to a
+  later loot cycle.
 - [low] Door frames stand on the corridor side of the room's wall line
   (cycle 20) — QA says the join "could be tightened by a pixel or two";
   the frameGeom offsets in js/render.js are the single tuning knob. Also:

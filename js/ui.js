@@ -46,6 +46,25 @@ const UI = {
     $("btn-daily").addEventListener("click", () => { AudioEngine.init(); newRun(null, "daily"); }); // B-012: the day's fixed seed
     $("btn-chronicle").addEventListener("click", () => { renderChronicle(); UI.showScreen("chronicle"); AudioEngine.sfx.uiClick(); }); // B-012
     $("btn-chronicle-back").addEventListener("click", () => { UI.showScreen("menu"); UI.updateBest(); AudioEngine.sfx.uiClick(); }); // B-012
+    // B-013 system buttons — touch-first, handy on desktop too
+    $("btn-sys-pause").addEventListener("click", () => {
+      if (GAME.state === "playing") pauseGame();
+      else if (GAME.state === "paused") resumeGame();
+    });
+    $("btn-sys-mute").addEventListener("click", () => {
+      const m = AudioEngine.toggleMute();
+      $("btn-sys-mute").classList.toggle("muted", m);
+    });
+    $("btn-sys-map").addEventListener("click", () => toggleMap());
+    $("btn-sys-bag").addEventListener("click", () => toggleInventory());
+    // B-013 skill buttons cast on tap (delegated — the bar is class-driven)
+    $("skills").addEventListener("click", (e) => {
+      const btn = e.target.closest(".skill");
+      if (btn && btn.id.indexOf("sk-") === 0) mobileCastSkill(btn.id.slice(3));
+    });
+    // B-013 belt potions drink on tap
+    $("slot-hp").addEventListener("click", () => drinkPotion("hp"));
+    $("slot-mp").addEventListener("click", () => drinkPotion("mp"));
     $("btn-again").addEventListener("click", () => { AudioEngine.init(); newRun(null, GAME.mode); }); // B-012: rise again in the same mode (a daily retry re-descends the day's dungeon)
     $("btn-resume").addEventListener("click", () => resumeGame());
     $("btn-quit-menu").addEventListener("click", () => quitToMenu());
@@ -638,5 +657,6 @@ function renderClassControls() {
   html += "<span><kbd>I</kbd></span><b>inventory, equipment &amp; rune pouch</b>";
   html += "<span><kbd>Tab</kbd></span><b>automap (corner minimap always on)</b>";
   html += "<span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>";
+  html += "<span><kbd>touch</kbd></span><b>tap to move / attack / pick up &middot; drag to steer &middot; buttons cast &amp; drink</b>";
   UI.el.controlsCard.innerHTML = html;
 }

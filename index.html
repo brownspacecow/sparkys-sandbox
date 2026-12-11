@@ -305,6 +305,38 @@
   .salvage-price{color:#e8c34d;font-weight:700;font-size:.78rem;white-space:nowrap}
   .salvage-empty{font-size:.7rem;color:#57506a;font-style:italic;padding:6px 2px}
   .shop-hint{margin-top:12px;font-size:.68rem;color:#57506a;font-style:italic;line-height:1.5}
+
+  /* ---------- B-013: mobile / touch ---------- */
+  #sysbox{display:flex;gap:5px;align-items:center;padding:5px 8px}
+  .sysbtn{pointer-events:auto;cursor:pointer;background:#1c1626;border:1px solid #3a3048;
+    color:#c8a660;border-radius:6px;min-width:34px;height:28px;padding:0 7px;
+    font-size:.68rem;font-weight:700;letter-spacing:.06em;font-family:inherit}
+  .sysbtn:hover{border-color:#8a744a;color:#e8d5a8}
+  .sysbtn:active{transform:translateY(1px)}
+  .sysbtn.muted{color:#57506a;text-decoration:line-through}
+  .skill,.slot{pointer-events:auto;cursor:pointer}
+  .skill:active,.slot:active{transform:translateY(1px)}
+  body.touch-device #game{cursor:default}
+  body.touch-device .skill .key,body.touch-device .slot .key{display:none}
+  @media (max-width:900px),(max-height:520px){
+    .orb{width:74px;height:74px}
+    .orb-num{font-size:.9rem}
+    .skill{width:48px;height:48px}
+    .slot{width:44px;height:44px}
+    .top-box{padding:4px 9px;font-size:.72rem}
+    #depth-label{font-size:.8rem}
+    #xp-bar{width:90px}
+    #seed-label,#kills-label{display:none}
+    #toasts{bottom:170px}
+    #banner{font-size:1.4rem}
+  }
+  @media (max-width:640px){
+    .orb{width:62px;height:62px}
+    .skill{width:44px;height:44px}
+    .slot{width:40px;height:40px}
+    .sysbtn{min-width:30px;height:26px;font-size:.6rem;padding:0 5px}
+    #zone-label{display:none}
+  }
 </style>
 </head>
 <body>
@@ -314,6 +346,12 @@
   <div id="topbar">
     <div class="top-box"><span id="depth-label">Depth 1</span><span id="zone-label">The Catacombs</span></div>
     <div class="top-box" id="mid-box"><span id="level-label">Lv 1</span><div id="xp-bar"><div id="xp-fill"></div></div></div>
+    <div class="top-box" id="sysbox">
+      <button class="sysbtn" id="btn-sys-pause" title="Pause (Esc)">&#10074;&#10074;</button>
+      <button class="sysbtn" id="btn-sys-mute" title="Mute (M)">&#9834;</button>
+      <button class="sysbtn" id="btn-sys-map" title="Automap (Tab)">MAP</button>
+      <button class="sysbtn" id="btn-sys-bag" title="Inventory (I)">BAG</button>
+    </div>
     <div class="top-box" id="right-box">
       <span id="gold-label">0 gold</span><span id="kills-label">0 kills</span><span id="seed-label"></span>
     </div>

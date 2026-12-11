@@ -732,7 +732,18 @@ function updatePlayer(dt, dun) {
 
   // movement / target chase
   P.moving = false;
-  if (P.target && !P.target.dead) {
+  // B-013: touch joystick — screen-space drag steers directly (iso-corrected)
+  const jm = Math.hypot(Input.joystick.x, Input.joystick.y);
+  if (jm > 0.15) {
+    P.path = []; P.target = null; P.pickupItem = null;
+    let wx = (Input.joystick.x / TW2 + Input.joystick.y / TH2) / 2;
+    let wy = (Input.joystick.y / TH2 - Input.joystick.x / TW2) / 2;
+    const wm = Math.hypot(wx, wy) || 1;
+    const sp = P.stats.spd * Math.min(jm * 1.5, 1);
+    const vx = (wx / wm) * sp, vy = (wy / wm) * sp;
+    moveWithCollision(P, vx * dt, vy * dt, P.r, dun);
+    P.vx = vx; P.vy = vy; P.moving = true;
+  } else if (P.target && !P.target.dead) {
     const tm = P.target;
     const d = dist(P.x, P.y, tm.x, tm.y);
     const reach = 1.5 + tm.r;

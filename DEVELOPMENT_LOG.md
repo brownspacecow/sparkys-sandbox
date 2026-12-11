@@ -1876,3 +1876,60 @@ loop). Named in the ROADMAP v0.3 note; unblocked by B-018's gold sink.
 skeleton can safely DPS a boss that walks past — a real Bone Choir wart,
 small fix), then B-013 touch controls, then B-007b remainder. B-020 stays
 parked until GPU-composited hardware says the floor is the bottleneck.
+
+---
+
+## Cycle 22 — 2026-12-11 — B-013 touch controls + movement fixes (USER PRIORITY)
+
+**Changed:**
+- **User directive (2026-12-11):** "prioritize mobile controls" plus two
+  movement complaints: (1) the character can't be seen through walls,
+  (2) clicking a wall or empty area doesn't move. B-013 promoted to #1
+  (user override of the ROI ranking); both movement fixes bundled in.
+- **B-013 touch controls:**
+  - core.js: touch layer — tap (<450 ms, <12 px) synthesizes a left-click
+    at the touch point (move/attack/pickup all flow through the existing
+    click pipeline); drag = virtual joystick (Input.joystick, first finger
+    wins); `touch-device` body class hides keyboard hints.
+  - world.js: joystick steers directly in screen space (iso-corrected
+    inverse transform) and cancels path/target/pickup orders.
+  - ui.js + index.html: system-button row (pause / mute / MAP / BAG) in the
+    top bar; skill buttons cast on tap (delegated + class-aware: Emberblade
+    strike/bolt/nova, Bone Choir rend/summon/armor/explosion, with
+    auto-aim helpers castBoltAuto/castSummonAuto); belt potions drink on
+    tap; controls card gains a touch line.
+  - CSS: responsive tiers at ≤900 px / ≤520 px height and ≤640 px (orbs
+    96→74→62, skills 52→48→44, sysbtns shrink); touch targets ≥ ~44 px.
+- **Movement fix 1 — x-ray beacon (render.js):** `playerOccluded()` detects
+  the wall block that depth-sorts in front of the player (diagonal-front
+  (1,1) VOID tile with screen overlap); `drawPlayerGhost()` draws a
+  translucent silhouette + bright ember eyes over everything — the eyes
+  stay lit so the character is always findable. Alpha tuned 0.3→0.42 after
+  first screenshot review.
+- **Movement fix 2 — click scenery (main.js):** clicks on solid/void tiles
+  now path to `nearestWalkable()` (Chebyshev ring search, ≤8 tiles) instead
+  of being swallowed — D2-style "walk toward that point."
+
+**Why:** user feedback outranks the ROI ranking; all three items were
+reach/usability blockers — phones couldn't play at all, and the two
+movement complaints were the top desktop friction points.
+
+**Results (headless playtest, 0 JS errors):**
+- Wall click paths to a walkable tile beside the wall (dest ≠ clicked
+  wall) ✓; touch tap synthesizes a move order ✓; joystick drag moved the
+  player screen-right with joy=(0.92, 0) and reset on release ✓.
+- Sys buttons: bag opens/closes inventory, MAP toggles the automap, pause
+  toggles, mute toggles, strike-tap targeted the nearest husk ✓.
+- Occlusion: `playerOccluded` true at a diagonal-front wall tile; ghost
+  drew every frame (~50 calls/s, counter-verified) + pixel forensics found
+  the silhouette; screenshot-reviewed ✓.
+- Mobile viewport (812×375 emulation): orbs/skills/belt/sys-row all fit,
+  no overlap; BAG usable at phone size ✓. Minor: minimap right edge
+  slightly clipped under emulation — logged in KNOWN_ISSUES (possibly an
+  emulation artifact; verify on a real device).
+- `node --check` clean on all 9 JS files.
+
+**Next priorities:** B-022 boss-vs-minion targeting returns to #1 (B-013
+done), then B-023 set pieces. Real-device mobile feedback will be the
+tuning signal for the joystick dead-zone (12 px), tap window (450 ms) and
+ghost alpha.

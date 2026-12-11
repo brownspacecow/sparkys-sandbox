@@ -213,6 +213,73 @@ function clickWorld(px, py) {
   return screenToTile(px - ox, py - oy);
 }
 
+// B-013: nearest walkable tile to (x,y) within maxR Chebyshev rings —
+// clicking a wall/void now walks you to the closest reachable floor.
+function nearestWalkable(dun, x, y, maxR) {
+  for (let r = 0; r <= maxR; r++) {
+    let best = null, bd = 1e9;
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const tx = x + dx, ty = y + dy;
+      if (tx < 1 || ty < 1 || tx >= dun.w - 1 || ty >= dun.h - 1) continue;
+      if (isSolid(dun, tx, ty)) continue;
+      const d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = { x: tx, y: ty }; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+// B-013 mobile: tap-cast helpers — skill buttons carry no keyboard on touch
+function castBoltAuto() {
+  if (P.target && !P.target.dead) { castBolt(P.target.x, P.target.y); return; }
+  let best = null, bd = 100; // 10 tiles
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const d = dist2(m.x, m.y, P.x, P.y);
+    if (d < bd && hasLineOfSight(GAME.dun, P.x, P.y, m.x, m.y)) { bd = d; best = m; }
+  }
+  if (best) castBolt(best.x, best.y);
+  else castBolt(P.x + P.faceX * 6, P.y + P.faceY * 6);
+}
+function castSummonAuto() {
+  let best = null, bd = 64;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const d = dist2(m.x, m.y, P.x, P.y);
+    if (d < bd) { bd = d; best = m; }
+  }
+  if (best) castSummon(best.x, best.y);
+  else castSummon(P.x + P.faceX * 3, P.y + P.faceY * 3);
+}
+function mobileStrike() {
+  if (P.target && !P.target.dead && dist(P.x, P.y, P.target.x, P.target.y) <= 1.5 + P.target.r + 0.3) {
+    tryStrike(GAME.dun);
+    return;
+  }
+  let best = null, bd = 36; // 6 tiles — close the gap, swing on arrival
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const d = dist2(m.x, m.y, P.x, P.y);
+    if (d < bd) { bd = d; best = m; }
+  }
+  if (best) { P.target = best; P.path = []; P.pickupItem = null; }
+}
+function mobileCastSkill(id) {
+  if (GAME.state !== "playing") return;
+  if (GAME.classId === "bone") {
+    if (id === "rend") mobileStrike();
+    else if (id === "summon") castSummonAuto();
+    else if (id === "armor") castBoneArmor();
+    else if (id === "explosion") castCorpseExplosion();
+  } else {
+    if (id === "strike") mobileStrike();
+    else if (id === "bolt") castBoltAuto();
+    else if (id === "nova") castNova();
+  }
+}
+
 function handleInput() {
   const k = Input.keys;
   // B-008: while the automap covers the screen, move/attack orders are
@@ -280,10 +347,17 @@ function handleInput() {
       P.target = bestM;
       P.path = [];
       P.pickupItem = null; // B-007: a new order cancels any walk-to-pickup
-    } else if (GAME.dun && !isSolid(GAME.dun, w.x, w.y)) {
+    } else if (GAME.dun) {
+      // B-013: wall/void clicks walk you to the nearest reachable floor tile
+      // near the click — clicking scenery is a move order now, not a dead click.
       P.target = null;
       P.pickupItem = null; // B-007
-      P.path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(w.x), Math.floor(w.y));
+      let dest = { x: Math.floor(w.x), y: Math.floor(w.y) };
+      if (isSolid(GAME.dun, dest.x, dest.y)) {
+        const near = nearestWalkable(GAME.dun, dest.x, dest.y, 8);
+        if (near) dest = near; else dest = null;
+      }
+      if (dest) P.path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), dest.x, dest.y);
     }
     Input.leftClick = null;
   }
