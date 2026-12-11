@@ -5,6 +5,22 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Set tuning is probe-verified but unplaytested (cycle 24, B-023) —
+  the ten pieces' fixed stats, the stacking bonus tiers and the drop rates
+  (rarity weight 2+shift×0.12, champion 13.6%, boss hoard 35%) are exact,
+  but the *feel* needs live play: are the three sets worth hunting against
+  random rares/uniques, does the jade read clearly? Knobs: the `SETS` table,
+  the set weight in `rollRarity`, and the champion/boss chances (js/items.js,
+  js/world.js, js/bosses.js).
+- [low] Duplicate set pieces count toward the set bonus (wearing two copies
+  of the same ring = 2 pieces — D2-faithful, probe-verified cycle 24). If
+  it ever reads exploitable (ring-centric sets especially), the counter is
+  the single loop in `recalcStats` (js/world.js); the alternative lever is
+  a missing-piece bias in `rollItem` (backlog B-023b).
+- [low] Set stats do NOT scale with depth/ilvl — fixed items stay evergreen
+  (a depth-2 drop is as strong as a depth-9 one; D2-faithful, recorded
+  judgment). If early sets trivialize the mid-game, per-depth stat scaling
+  is the lever — but it would deviate from the D2 fixed-set model.
 - [low] Minimap right edge slightly clipped at 812×375 mobile emulation
   (cycle 22 screenshot) — the 148 px corner panel (js/map.js) may want a
   few px more right margin on narrow viewports; possibly an emulation

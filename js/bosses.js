@@ -405,6 +405,10 @@ function bossLoot(m) {
   groundItems.push({ x: m.x + 0.2, y: m.y + 0.9, kind: "scroll", bob: rand(0, 6), noPickup: 0.4 });
   // B-007b: …and the stones to socket it into
   groundItems.push({ x: m.x + 0.45, y: m.y + 0.5, kind: "rune", rune: pick(RUNE_IDS), bob: rand(0, 6), noPickup: 0.4 });
+  // B-023: wardens sometimes carry a set piece — the hoard is a hunt, twice over
+  if (chance(0.35)) {
+    groundItems.push({ x: m.x + 0.75, y: m.y + 0.35, kind: "item", item: rollItem(GAME.depth + 2, "set"), bob: rand(0, 6), noPickup: 0.4 });
+  }
 }
 
 // ---------- rendering ----------

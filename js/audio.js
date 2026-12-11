@@ -166,9 +166,10 @@ const AudioEngine = (() => {
         setTimeout(() => tone({ type: "triangle", f0: f, dur: 0.24, vol: 0.2 }), i * 95));
     },
     pickup(rarity) {
-      const base = rarity === "unique" ? 880 : rarity === "rare" ? 784 : rarity === "magic" ? 659 : 523;
+      // B-023: sets get their own voice — between rare and unique
+      const base = rarity === "unique" ? 880 : rarity === "rare" ? 784 : rarity === "set" ? 740 : rarity === "magic" ? 659 : 523;
       tone({ type: "triangle", f0: base, dur: 0.11, vol: 0.15 });
-      if (rarity === "rare" || rarity === "unique")
+      if (rarity === "rare" || rarity === "unique" || rarity === "set")
         setTimeout(() => tone({ type: "triangle", f0: base * 1.5, dur: 0.14, vol: 0.13 }), 85);
     },
     gold() { tone({ type: "square", f0: 1150, f1: 1650, dur: 0.06, vol: 0.07 }); },

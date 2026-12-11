@@ -407,6 +407,27 @@ const UI = {
     html += "<ul>";
     for (const line of itemStatLines(it)) html += "<li>" + line + "</li>";
     html += "</ul>";
+    // B-023: set block — the set's name, its piece list (worn pieces checked)
+    // and the bonus tiers, active ones bright. D2's collect-the-set read.
+    if (it.set && SETS[it.set]) {
+      const set = SETS[it.set];
+      const worn = {};
+      for (const slot of EQUIP_SLOTS) {
+        const w = P.equip[slot];
+        if (w && w.set === it.set && !w.unid) worn[w.name] = true;
+      }
+      const count = (P.setCounts && P.setCounts[it.set]) || 0;
+      html += '<div class="tt-set">';
+      html += '<div class="tt-set-name" style="color:' + RARITY_COLOR.set + '">' + set.n + "</div>";
+      for (const pc of set.pieces) {
+        html += '<div class="tt-set-piece' + (worn[pc.n] ? " worn" : "") + '">' +
+          (worn[pc.n] ? "✓ " : "· ") + pc.n + "</div>";
+      }
+      for (const bn of set.bonuses) {
+        html += '<div class="tt-set-bonus' + (count >= bn.at ? " active" : "") + '">(' + bn.at + ") " + bn.desc + "</div>";
+      }
+      html += "</div>";
+    }
     // B-007b: socket strip — seated runes read as chips, open sockets as dashed slots
     if (it.sockets) {
       html += '<div class="tt-sockets">';

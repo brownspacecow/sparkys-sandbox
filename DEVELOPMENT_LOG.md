@@ -2043,3 +2043,122 @@ the game. Small targeting change, high feel-per-effort.
 **Next priorities:** B-023 set pieces (new top of the ranking — the last
 named-but-unbuilt v0.3 loot item), then B-007b remainder (/gold stacks). B-020
 stays parked until GPU-composited hardware says the floor is the bottleneck.
+
+## Cycle 24 — 2026-12-11 — B-023: set pieces — the last v0.3 loot item
+**Changed:**
+- **B-023 implemented** — the fifth rarity, three sets, ten pieces (items/
+  world/main/ui/audio/bosses/index.html). Files: js/items.js (data + rolls),
+  js/world.js (recalcStats + toasts), js/ui.js (tooltip), js/audio.js (pickup
+  voice), js/bosses.js (hoard), js/main.js (run reset), index.html (CSS).
+  - **Three original sets** (`SETS` in items.js), each with fixed-stat pieces
+    and stacking bonus tiers (D2-style: a 4-piece wears its 2/3/4):
+    - **The Ashen Court** (4 pcs: weapon/helm/chest/amulet — fire offense):
+      (2) +8–14 Fire · (3) +15% Damage · (4) +18% Damage, +8% Crit.
+    - **The Silent Choir** (3 pcs: helm/chest/boots — tank/utility):
+      (2) +20 Life, +12 Mana · (3) +35 Life, +10 Defense, +15% Life Steal.
+    - **The Wanderer's Fate** (3 pcs: weapon/ring/amulet — speed/crit):
+      (2) +10% Move Speed · (3) +10% Crit, +10% Damage.
+  - **Set is a real rarity** — `RARITY_COLOR.set` jade `#8fd694` (distinct
+    from every other rarity on the dark UI), `RARITY_LABEL.set`, a slot in
+    `rollRarity` (weight `2 + shift×0.12` — ~2.2% @d1 → ~3.9% @d10, rarer
+    than uniques per piece: a set is a hunt), a salvage tier (base 70,
+    between rare 40 and unique 130), and its own pickup voice (740 Hz +
+    fifth, between rare and unique).
+  - **Drop integration** — set pieces roll from `rollItem` like other gear
+    (fixed stats, no affixes, drop **unidentified** showing their base type —
+    the identify loop reveals the set); champions favor them (13.6% of their
+    guaranteed item); **boss hoards** gain a 35% chance to carry a set piece
+    alongside the guaranteed unique; normal drops ride the rarity weights.
+  - **Set bonuses apply in recalcStats** — worn pieces are counted per set
+    (`P.setCounts`), every unlocked tier's stats merge into the same running
+    totals as gear stats (one source of truth; tooltips/combats/telemetry
+    inherit for free). Sockets roll on set pieces (farmable gear, not
+    one-of-a-kind uniques) — runes attune set weapons too, for free.
+  - **Set-bond toasts** — crossing a tier speaks up both ways ("The Ashen
+    Court (2) — +8–14 Fire Damage" / "…(2) bond frays — … lost"), the same
+    diff pattern as the cycle-14 attunement toasts; the diff iterates the
+    UNION of current+seen sets because a set that hits zero pieces loses its
+    key entirely. `setSeen` resets with the run.
+  - **D2 set tooltip** — identified set gear grows a set block: the set name
+    in jade, the piece list with ✓ on worn pieces, and the bonus tiers with
+    the active ones bright and locked ones dim. Unidentified set gear leaks
+    nothing (the unid branch returns before the block — the surprise survives
+    to the scroll).
+- Judgment calls (recorded):
+  - **Fixed stats, no depth scaling** — a depth-2 drop is as strong as a
+    depth-9 one. D2-faithful (set items are fixed) and it keeps every piece
+    an evergreen hunt target; the ilvl still scales salvage value.
+  - **Dupes count toward the bonus** — wearing two copies of the same ring
+    counts as 2 pieces (D2 counts worn set items, duplicates included;
+    verified: the wanderer dupe-ring probe counted 4 and kept the (3) tier).
+    If it ever reads exploitable, the counter is the single loop in
+    recalcStats.
+  - **Uniform piece selection** — no missing-piece bias; dupes happen, as in
+    D2. A pity system is a noted future lever, not built.
+  - **Sets are socketable** — unlike the fixed uniques. Runes on a set weapon
+    attune skill variants on top of the set bonus (build stacking is the
+    point of a set).
+  - **Champion odds retuned around the new rarity** — unique 35%→32%, set
+    13.6%, rare ~32.6%, magic ~21.8% (champions are late-run loot; the
+    retune keeps unique/set/rare roughly as a trio and magic as the floor).
+
+**Why:** Backlog #1 by ROI — the last named-but-unbuilt v0.3 loot item
+(ROADMAP). Sets give curated builds a hunt target (Pillar 2: loot is the
+loop) and complete the identify→equip→salvage economy's final flavor: the
+one rarity where finding a *piece* is the goal, not the stats.
+
+**Results (headless browser + node probes, all green, 0 JS errors):**
+- `node --check js/*.js` clean (15 files).
+- **Node probe (18/18 PASS)**: SETS table integrity (unique slots per set,
+  valid stat keys, ascending tiers); 3000 set rolls — fields/stats/unid/
+  sockets all valid, all 10 pieces reachable, uniform set distribution;
+  rarity weights (set 2.31% @d1 / 3.71% @d10, rarer than unique at both,
+  no rarity vanished); salvage (set ilvl1 = 70, ilvl12 = 162, unid pays as
+  common, rune-bound refused); common/magic/rare/unique rolls unaffected
+  with no set-field leak; uniques still socket-less, sets socket ~45% @d8.
+  **The probe caught a real bug in-cycle**: the set branch didn't overwrite
+  `item.slot`, so pieces inherited the random slotPool pick (a helm piece
+  with `slot:"ring"`) — fixed (`item.slot = piece.slot`), re-verified.
+- **Browser — exact math through the real equip path**:
+  - Wanderer's Fate 1→2→3 pieces: dmg 4-10 → 7-14 → 8-15 (×1.1 tier),
+    crit 5 → 10 → 14 → 24, spd 4.3 → 5.0138 (= 4.3×1.06×1.10 exact) →
+    5.2645, mp 30 → 38; dupe ring counted 4 (D2 rule), (3) tier held;
+    unequip kept the tier (count 3) with NO fray toast — correct, nothing
+    was lost. Toasts fired in order with exact desc text.
+  - Ashen Court 1→4: fire 2-5 → 10-19 → 11-22 → 13-26 (piece + (2) tier
+    exact), dmg 9-17 → 10-20 (×1.15) → 12-23 (×1.33, rounding exact),
+    crit 5 → 19, hp 55 → 79, def 0 → 15; all three tier toasts fired.
+  - Silent Choir (2): hp 93 / mp 64 / def 10 exact; fray toast on unequip
+    verified separately ("bond frays — +20 Life, +12 Mana lost").
+- **Identify loop**: rolled set drop lands unid (dispName = base type, e.g.
+  "Silver Ring"), `identifyItem` consumes a scroll (2→1) and reveals the set
+  name; unid tooltip leaks nothing (no set name, no tt-set block).
+- **Tooltip (DOM + vision)**: set block renders — name, ✓-marked worn pieces,
+  active/locked bonus tiers; equipped helm tooltip shows "Set · Helm · iLvl 5"
+  + 2 worn ✓ + (2) bright / (3) dim; screenshot-reviewed clean (no overlap,
+  no clipping — the inventory-cell ellipsis on a long base name is
+  pre-existing cell behavior).
+- **Drop economy sampling**: champions 3000 items — unique 31.6% / set
+  13.4% / rare 31.6% / magic 23.4% (design 32/13.6/32.6/21.8); boss hoards
+  2000+3000 kills across 4 seeds — unique 100%, set 33.4–37.5% (design 35%,
+  no bias); normal drops 9 sets / 4000 kills (~9% item chance × ~2.2% set @d1
+  ≈ 8 expected).
+- **Salvage bench**: set rows render jade with exact values (ilvl5 = 104);
+  real two-click DOM flow — arm (armed class + toast) → confirm (+104 gold,
+  item leaves, arm cleared); harness note: the list re-renders on arm, so
+  probes must re-query rows between clicks (stale-node first attempt was a
+  test artifact, not a game bug).
+- **Ground rendering**: jade diamonds + "Set · iLvl N" labels screenshot-
+  verified for identified pieces; unid set gear shows base name only.
+- **Regressions**: real KeyI opens/closes inventory, Tab automap toggles both
+  ways, synthetic click-to-move paths and completes (1.4 tiles walked),
+  shop wares unaffected, `GAME.state` playing throughout, error array empty
+  at every checkpoint.
+- Test hygiene: test-browser `emberfall.*` storage wiped, server killed,
+  probe file removed from scratch before commit; working tree limited to
+  index.html + js/{items,world,main,ui,audio,bosses}.js + the four docs.
+
+**Next priorities:** B-007b remainder (/gold stacks — the last loot item),
+then set-pity/missing-piece bias if playtests flag dupe frustration, then
+whatever the ledger says. B-020 stays parked until GPU-composited hardware
+says the floor is the bottleneck.

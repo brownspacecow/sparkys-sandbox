@@ -10,6 +10,7 @@ const P = {
   potions: { hp: 3, mp: 2 }, potionCd: 0,
   scrolls: 0, pickupItem: null,           // B-007: identify scrolls + walk-to-pickup target
   runes: {},                              // B-007b: held runes by id (rune pouch)
+  setCounts: {},                          // B-023: worn pieces per set id (recalcStats-owned)
   equip: null, inv: [],
   stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
   path: [], target: null, repathT: 0,
@@ -62,6 +63,31 @@ function recalcStats() {
     if (s.lifesteal) lifesteal += s.lifesteal;
     if (s.dmgP) dmgP += s.dmgP;
   }
+  // B-023: set bonuses — count worn pieces per set, then apply every bonus
+  // tier the count unlocks (tiers stack, D2-style: a 4-piece wears its 2/3/4).
+  const setCounts = {};
+  for (const slot of EQUIP_SLOTS) {
+    const it = eq[slot];
+    if (it && it.set) setCounts[it.set] = (setCounts[it.set] || 0) + 1;
+  }
+  P.setCounts = setCounts;
+  for (const sid in setCounts) {
+    const set = SETS[sid];
+    if (!set) continue;
+    for (const bn of set.bonuses) {
+      if (setCounts[sid] < bn.at) continue;
+      const s = bn.stats;
+      if (s.dmgMin != null) { dmgMin += s.dmgMin; dmgMax += s.dmgMax; }
+      if (s.fireMin != null) { fireMin += s.fireMin; fireMax += s.fireMax; }
+      if (s.def) def += s.def;
+      if (s.hp) hp += s.hp;
+      if (s.mp) mp += s.mp;
+      if (s.crit) crit += s.crit;
+      if (s.spd) spd *= 1 + s.spd / 100;
+      if (s.lifesteal) lifesteal += s.lifesteal;
+      if (s.dmgP) dmgP += s.dmgP;
+    }
+  }
   const mult = 1 + dmgP / 100;
   P.stats = {
     maxHp: Math.round(hp), maxMp: Math.round(mp),
@@ -72,6 +98,7 @@ function recalcStats() {
   P.hp = Math.min(P.hp, P.stats.maxHp);
   P.mp = Math.min(P.mp, P.stats.maxMp);
   syncVariantToasts(); // B-009: equip/unequip/socket/level-up all funnel here
+  syncSetToasts(); // B-023: the set bond speaks when a tier crosses
 }
 
 // ---------- XP / levels ----------
@@ -141,6 +168,32 @@ function syncVariantToasts() {
       } else if (seen) {
         UI.toast(seen.name + " attunement faded — the socket fell silent", "#8a8272");
       }
+    }
+  }
+}
+
+// B-023: set-bond toasts — the same diff pattern as the attunement toasts:
+// crossing a set's piece threshold (up or down) speaks up, naming the bonus
+// tier gained or lost. Iterates the UNION of current and seen sets, because
+// a set that drops to zero pieces loses its key from P.setCounts entirely.
+let setSeen = {};
+function syncSetToasts() {
+  if (!P.equip || (GAME.state !== "playing" && GAME.state !== "inv")) return;
+  const counts = P.setCounts || {};
+  const ids = new Set(Object.keys(counts).concat(Object.keys(setSeen)));
+  for (const sid of ids) {
+    const n = counts[sid] || 0;
+    const prev = setSeen[sid] || 0;
+    if (n === prev) continue;
+    setSeen[sid] = n;
+    const set = SETS[sid];
+    if (!set) continue;
+    if (n > prev) {
+      const bn = set.bonuses.find((b) => b.at === n);
+      if (bn) UI.toast(set.n + " (" + n + ") — " + bn.desc, RARITY_COLOR.set);
+    } else {
+      const bn = set.bonuses.find((b) => b.at === prev);
+      if (bn) UI.toast(set.n + " (" + prev + ") bond frays — " + bn.desc + " lost", "#8a8272");
     }
   }
 }
@@ -536,7 +589,8 @@ function dropLoot(m) {
   const itemChance = m.champion ? 1 : m.type === "brute" ? 0.22 : 0.09; // B-002: champions always drop an item
   if (chance(itemChance)) {
     let rarity = null;
-    if (m.champion) rarity = chance(0.35) ? "unique" : chance(0.55) ? "rare" : "magic"; // B-002: better odds
+    // B-002: better odds · B-023: champions also favor set pieces
+    if (m.champion) rarity = chance(0.32) ? "unique" : chance(0.2) ? "set" : chance(0.6) ? "rare" : "magic";
     groundItems.push({ x: m.x, y: m.y, kind: "item", item: rollItem(GAME.depth, rarity), bob: rand(0, 6), noPickup: 0 });
   }
   // B-007: identify scrolls — the fuel for the identify loop

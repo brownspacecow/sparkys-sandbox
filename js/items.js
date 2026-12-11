@@ -5,8 +5,9 @@
 
 const RARITY_COLOR = {
   common: "#cfc9ba", magic: "#6f8cff", rare: "#ffe14d", unique: "#c8823a",
+  set: "#8fd694", // B-023: jade — distinct from every other rarity on the dark UI
 };
-const RARITY_LABEL = { common: "", magic: "Magic", rare: "Rare", unique: "Unique" };
+const RARITY_LABEL = { common: "", magic: "Magic", rare: "Rare", unique: "Unique", set: "Set" };
 
 const BASES = {
   weapon: [
@@ -64,6 +65,53 @@ const UNIQUES = [
   { n: "The Ashen Vow", slot: "ring", stats: { dmgP: 15, fireMin: 2, fireMax: 5 }, flavor: "Burn them all. Swear it again." },
 ];
 
+// B-023: set pieces — named gear bound to a set. Fixed stats (no random
+// affixes — D2 sets are fixed), drop unidentified like other rare gear, and
+// wearing N pieces of one set unlocks the (N) bonus tiers, applied in
+// recalcStats. Stats are fixed, so a depth-2 drop is as strong as a depth-9
+// one — set pieces stay evergreen hunt targets (recorded judgment call).
+const SETS = {
+  ashen: {
+    n: "The Ashen Court",
+    pieces: [
+      { n: "Ashen Court Blade", slot: "weapon", base: "Knight's Blade", stats: { dmgMin: 7, dmgMax: 12, fireMin: 2, fireMax: 5 }, flavor: "It signed the King's decrees in cinder." },
+      { n: "Ashen Court Visage", slot: "helm", base: "Plate Visage", stats: { def: 6, hp: 10 }, flavor: "The court still holds its sessions." },
+      { n: "Ashen Court Plate", slot: "chest", base: "Ember Plate", stats: { def: 9, hp: 14, fireMin: 1, fireMax: 3 }, flavor: "Woven with the court's last decree: burn." },
+      { n: "Ashen Court Sigil", slot: "amulet", base: "Amber Talisman", stats: { crit: 6, fireMin: 2, fireMax: 4 }, flavor: "Gold that outlived the goldsmith." },
+    ],
+    bonuses: [
+      { at: 2, stats: { fireMin: 8, fireMax: 14 }, desc: "+8–14 Fire Damage" },
+      { at: 3, stats: { dmgP: 15 }, desc: "+15% Damage" },
+      { at: 4, stats: { dmgP: 18, crit: 8 }, desc: "+18% Damage, +8% Critical Strike" },
+    ],
+  },
+  choir: {
+    n: "The Silent Choir",
+    pieces: [
+      { n: "Choir Cowl", slot: "helm", base: "Scale Helm", stats: { def: 4, mp: 14 }, flavor: "It hums the notes the choir forgot." },
+      { n: "Choir Shroud", slot: "chest", base: "Ring Mail", stats: { def: 6, hp: 18, mp: 8 }, flavor: "Every stitch a held breath." },
+      { n: "Choir Greaves", slot: "boots", base: "Hard Leathers", stats: { def: 3, spd: 7, hp: 6 }, flavor: "They carry the weight of the songs." },
+    ],
+    bonuses: [
+      { at: 2, stats: { hp: 20, mp: 12 }, desc: "+20 Life, +12 Mana" },
+      { at: 3, stats: { hp: 35, def: 10, lifesteal: 15 }, desc: "+35 Life, +10 Defense, +15% Life Steal" },
+    ],
+  },
+  wanderer: {
+    n: "The Wanderer's Fate",
+    pieces: [
+      { n: "Wanderer's Fang", slot: "weapon", base: "Iron Shortsword", stats: { dmgMin: 5, dmgMax: 9, crit: 5 }, flavor: "It has never seen morning twice." },
+      { n: "Wanderer's Loop", slot: "ring", base: "Silver Ring", stats: { spd: 6, crit: 4 }, flavor: "A circle with no destination." },
+      { n: "Wanderer's Talisman", slot: "amulet", base: "Bone Amulet", stats: { spd: 5, mp: 8 }, flavor: "The road kept the change." },
+    ],
+    bonuses: [
+      { at: 2, stats: { spd: 10 }, desc: "+10% Movement Speed" },
+      { at: 3, stats: { crit: 10, dmgP: 10 }, desc: "+10% Critical Strike, +10% Damage" },
+    ],
+  },
+};
+const SET_IDS = Object.keys(SETS);
+
 // B-007b: runes — socketable stat-stones dropped by the dead. Seating a rune
 // in an item's open socket merges its stats into the item, permanently.
 const RUNES = {
@@ -85,6 +133,7 @@ function rollRarity(depth) {
     ["magic", 30],
     ["rare", 12 + shift * 0.55],
     ["unique", 3 + shift * 0.18],
+    ["set", 2 + shift * 0.12], // B-023: rarer than uniques per piece — a set is a hunt
   ];
   let total = 0;
   for (const w of wts) total += w[1];
@@ -139,6 +188,24 @@ function rollItem(depth, forceRarity) {
       applyAffixValue(item, a.stat, v);
       item.affixes.push({ a, v });
     }
+    return item;
+  }
+
+  if (rarity === "set") {
+    // B-023: set pieces — fixed stats, no random affixes. Uniform pick across
+    // sets and pieces (dupes happen — D2-faithful; no missing-piece bias).
+    const setId = pick(SET_IDS);
+    const set = SETS[setId];
+    const piece = pick(set.pieces);
+    item.set = setId;
+    item.slot = piece.slot; // the rolled slotPool pick is overwritten — a piece IS its slot
+    item.base = piece.base; // unid display shows the base type, not the set name
+    item.name = piece.n;
+    item.stats = Object.assign({}, piece.stats);
+    item.flavor = piece.flavor;
+    // sets are farmable gear (not one-of-a-kind uniques like the socket-less
+    // fixed items) — stones fit them too
+    item.sockets = rollSockets(depth);
     return item;
   }
 
@@ -271,7 +338,10 @@ function buyShopItem(id) {
 // hedges its bet, so identifying is what reveals true worth; rune-bound gear
 // is refused outright — runes are permanent and the shrine will not unmake
 // them by accident (the un-socket follow-up, if playtests want it, is gold).
-const SALVAGE_BASE = { common: 4, magic: 14, rare: 40, unique: 130 };
+const SALVAGE_BASE = { common: 4, magic: 14, rare: 40, set: 70, unique: 130 };
+// B-023: set pieces sit between rare and unique — harder to find than a rare,
+// a full set is worth more than one unique, but a single piece is a hunt, not
+// a jackpot. Unid set gear still pays as common (the shrine hedges its bet).
 
 function salvageValue(it) {
   const base = it.unid ? SALVAGE_BASE.common : (SALVAGE_BASE[it.rarity] || SALVAGE_BASE.common);
