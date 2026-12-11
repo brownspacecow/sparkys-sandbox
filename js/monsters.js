@@ -171,8 +171,9 @@ function hasLineOfSight(dun, x0, y0, x1, y1) {
 
 // B-016: a monster's attention — the skeleton it is fighting, else the player.
 // Focus is set when a skeleton strikes the monster or pulls it from idle, and
-// clears when the monster de-aggros or the skeleton shatters. Bosses keep
-// hunting the player (their AI owns targeting; `!m.boss` guards the setters).
+// clears when the monster de-aggros or the skeleton shatters. Bosses run their
+// own targeting layer (updateBossAI): since B-022 they take focus from strikes
+// too, but only turn on the choir while the player is out of their reach.
 function monsterTarget(m) {
   return (m.focusMinion && !m.focusMinion.dead) ? m.focusMinion : P;
 }
@@ -465,8 +466,11 @@ function damageMonster(m, dmg, opts) {
   if (m.state === "idle") { m.state = "chase"; m.alertT = 0.85; m.loseT = 0; } // hurt = always aggro, even blind
   // B-016: the choir draws a fight — a monster struck by a skeleton turns on
   // the skeleton. First-comer keeps focus (no flip-flop mid-brawl); a live
-  // focus is never yanked away; bosses keep hunting the player.
-  if (opts.byMinion && !m.boss && (!m.focusMinion || m.focusMinion.dead)) {
+  // focus is never yanked away. B-022: wardens take focus from strikes too —
+  // updateBossAI decides when to ACT on it (only while the player is out of
+  // the boss's melee reach), so a skeleton can no longer safely DPS a
+  // walking-past boss.
+  if (opts.byMinion && (!m.focusMinion || m.focusMinion.dead)) {
     m.focusMinion = opts.byMinion;
     m.loseT = 0;
   }

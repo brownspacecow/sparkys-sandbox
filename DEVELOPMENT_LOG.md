@@ -1933,3 +1933,113 @@ movement complaints were the top desktop friction points.
 done), then B-023 set pieces. Real-device mobile feedback will be the
 tuning signal for the joystick dead-zone (12 px), tap window (450 ms) and
 ghost alpha.
+
+---
+
+## Cycle 23 — 2026-12-11 — B-022: boss-vs-minion targeting — the warden answers the choir
+
+**Changed:**
+- **B-022 implemented** — the Bone Choir wart logged since cycle 12 is gone.
+  Two files: js/monsters.js + js/bosses.js.
+  - **Wardens take focus from strikes** — `damageMonster` lost its `!m.boss`
+    guard: a skeleton that strikes a boss now draws its focus, under the same
+    B-016 rules (first-comer keeps focus, a live focus is never yanked away).
+  - **Targeting layer in `updateBossAI`** — the warden ACTS on that focus only
+    while the player is out of its melee reach (`d > atkRange + 0.6`): chase
+    steering, blind pathing, the windup trigger and the windup resolution all
+    run on the current target. The swing re-checks who the warden is answering
+    at resolution time — the fight can shift mid-windup (the player steps in,
+    or the skeleton shatters) and the swing lands on whoever is there.
+    Player-targeted swings keep the B-003 skeleton splash; minion-targeted
+    swings do not (the regular-monster rule — no double-dip).
+  - **The grudge is finite** — a shattered skeleton clears the focus at once;
+    a 14-tile distance leash (always) and a 6 s blind clock (while the warden
+    is answering the choir) lapse it back to the player. The leash only ages
+    while the warden is actually out of player reach, so tanking never burns
+    it off.
+  - **No sight-pull** — a warden is never dragged off its stair by a skeleton
+    *looking* at it; only blades answer (the strike-wake already existed in
+    `damageMonster`).
+  - **Signature specials stay player-gated** — whisper nova, ember rain and
+    crown charge remain anti-player set pieces (they still hit skeletons
+    incidentally — nova orbs collide with the choir per B-016). The Crown
+    Charge direction is now computed from the explicit player vector (the
+    target-relative normal would have dashed the King at his skeleton).
+  - **Field consistency** — `spawnBoss` carries `focusMinion`/`loseT` like
+    every other monster.
+- Judgment calls (recorded):
+  - **The player-reach gate is the design hinge.** A warden that can reach you
+    is busy killing you — focus only redirects it when it CANNOT reach the
+    player. That preserves the boss-fight structure (the warden doesn't wander
+    off after one skeleton while the player tanks; its swing still splashes
+    the choir) while killing the free-DPS wart: kite at range and the choir
+    now eats counterattacks instead of farming the boss for free.
+  - **No sight-pull (deliberate asymmetry with B-016)** — regular monsters get
+    pulled by a skeleton in sight (~6.5 tiles) because packs *should* move as
+    packs; bosses are arena gates, and sight-dragging them would let a summoner
+    cheese the warden fight by walking a skeleton past the stair.
+  - **One focus at a time** (first-comer) — same rule as B-016; two attacking
+    skeletons don't stack grudges.
+  - **Leash bounds** (6 s blind / 14 tiles) are reasoned, not playtested —
+    logged in KNOWN_ISSUES as a tuning knob.
+
+**Why:** Backlog #1 by ROI (top-ranked since cycle 21) and the last open
+combat KNOWN_ISSUES from cycle 12. The summoner fantasy only works if the
+choir matters against EVERY threat — a boss that ignores the choir makes Bone
+Choir's signature entity a free-DPS exploit against the two biggest fights in
+the game. Small targeting change, high feel-per-effort.
+
+**Results (headless browser playtest, all green, 0 JS errors at every step):**
+- `node --check js/*.js` clean (15 files).
+- **Probe A — strike draws the warden**: skeleton on the Whisperer, player 45
+  tiles away: focus set on first strike, warden woke, closed to 0.02 tiles and
+  swung the skeleton down (500→432 hp over the window); ZERO player hits.
+  Instrumented 3 s window matched the model exactly: skeleton 0.9 s cadence,
+  all hits `byMinion`, boss first swing at ~2.0 s for 13 (band 10–16).
+- **Probe B — player in reach overrides**: player teleported to 0.92 tiles:
+  warden swung at the PLAYER (2 hurt calls in 4 s), stayed glued (0.08 tiles),
+  focus persisted DORMANT, and the player-targeted swing still splashed the
+  skeleton (−24) — B-003 splash intact.
+- **Probe B16 — B-016 regression**: a regular husk struck by a skeleton still
+  focuses it (`focusMinion === skeleton`, state chase).
+- **Probe C — no sight-pull**: dormant warden + passive skeleton 1.24 tiles in
+  plain sight, player 31.8 tiles away: warden stayed `idle` with null focus
+  (0.15 tiles of idle drift over 2.8 s) — the stair holds.
+- **Probe D — grudge ends on shatter**: focused skeleton shattered (real
+  `hurtMinion` death path): focus cleared at once, warden re-hunted the player
+  (closed 31.4 → 29.8 tiles in 0.6 s).
+- **Probe E — distance leash**: fresh focus, skeleton teleported +20 tiles:
+  focus cleared within one frame window (14-tile leash).
+- **Probe F — nova still fires (player-gated)**: player at 7.7 tiles with LoS:
+  1 release counted via a `bossReleaseCast` wrapper, orb ring spawned (8 of 14
+  orbs survived wall collisions in the 0.65 s flight), boss back to chase.
+- **Probe G — Crown Charge goes at the PLAYER under focus**: King focused on an
+  adjacent skeleton, player 6.3 tiles with LoS: dash fired, player distance
+  6.17 → 3.50, displacement dotted +16.48 toward the player (the pre-fix
+  target-relative vector would have dashed at the skeleton 0.54 tiles away),
+  focus still active after the dash.
+- **Probe H — ember rain player-gated**: 5 zones spawned, first zone on the
+  player, all coords finite.
+- **Probe K — boss death under focus**: killing a focused Whisperer ran the
+  normal death path (hoard dropped: unique + gold + potions; no crash).
+- **Live regressions**: fresh reload → real #btn-descend click started a Bone
+  Choir run (62/48, 11 monsters); Q-summon through the real key path (minion
+  risen, mp 48→36.7, cd ticking); synthetic click-to-move walked 3.47 tiles to
+  a completed path; Tab automap and I inventory toggled both ways; player
+  untouched (hp 62) throughout.
+- **Screenshot-reviewed (vision)**: clean frame — world, HUD, orbs, skill bar,
+  belt, minimap all render; skeleton + player sprites coherent; no artifacts
+  (the dark floor diamond is the known STAIRS_UP entry tile, cycle 17).
+- Test hygiene: test-browser `emberfall.*` storage wiped (incl. the Torment
+  unlock flag probe K earned), test server killed; working tree limited to
+  js/monsters.js + js/bosses.js + the four standing docs.
+- **Test-hygiene lesson (recorded)**: real wall-clock time passes BETWEEN
+  browser_exec calls and the game keeps running — an early "anomaly" (more
+  damage than the timeline model predicted) was inter-call elapsed time, not a
+  bug; the instrumented window settled it. Same family as the cycle-2/12
+  lessons: check GAME.state, and remember the world never pauses for the
+  harness.
+
+**Next priorities:** B-023 set pieces (new top of the ranking — the last
+named-but-unbuilt v0.3 loot item), then B-007b remainder (/gold stacks). B-020
+stays parked until GPU-composited hardware says the floor is the bottleneck.

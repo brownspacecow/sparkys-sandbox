@@ -60,6 +60,7 @@ function spawnBoss(dun, defId, depth) {
     hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
     burnT: 0, burnDps: 0,
     path: null, repathT: 0, alertT: 0,
+    focusMinion: null, loseT: 0, // B-022: minion focus + leash timer (field consistency)
     // boss-only timers
     novaT: def.novaCd ? def.novaCd * 0.7 : 0,
     rainT: def.rainCd ? def.rainCd * 0.8 : 0,
@@ -71,12 +72,20 @@ function spawnBoss(dun, defId, depth) {
 }
 
 // ---------- AI ----------
+// B-022 targeting: a skeleton that strikes the warden draws its focus
+// (damageMonster). The warden only ACTS on that focus while the player is out
+// of its melee reach — a warden that can reach you is busy killing you (its
+// swing still splashes nearby skeletons). No sight-pull: the choir cannot drag
+// a warden off its stair by looking at it; only blades answer. The grudge is
+// finite — lose sight of the skeleton for 6 s, or it outruns a 14-tile leash,
+// and the focus lapses back to the player. Signature specials (nova, ember
+// rain, crown charge) stay player-gated: they are anti-player set pieces;
+// focus changes who the warden walks up to and swings at.
 function updateBossAI(m, dt, dun, P) {
   const def = m.boss;
   const dx = P.x - m.x, dy = P.y - m.y;
-  const d = Math.hypot(dx, dy) || 0.001;
-  const nx = dx / d, ny = dy / d;
-  const los = hasLineOfSight(dun, m.x, m.y, P.x, P.y);
+  const d = Math.hypot(dx, dy) || 0.001; // distance to the PLAYER
+  const losP = hasLineOfSight(dun, m.x, m.y, P.x, P.y);
   const hpFrac = m.hp / m.maxHp;
 
   // enrage transition (once, at 50% hp)
@@ -95,9 +104,35 @@ function updateBossAI(m, dt, dun, P) {
     bossSummonWave(m, dun, def);
   }
 
-  // idle: drift in place until noticed
+  // B-022: focus upkeep — a shattered skeleton clears the focus at once; the
+  // leash only ages while the warden is actually answering the choir (player
+  // out of reach), so tanking never burns it off. The 14-tile distance leash
+  // applies always (a skeleton that outruns the warden ends the grudge); the
+  // 6 s blind clock applies when sight is broken.
+  if (m.focusMinion && m.focusMinion.dead) { m.focusMinion = null; m.loseT = 0; }
+  if (m.focusMinion && d > def.atkRange + 0.6) {
+    if (hasLineOfSight(dun, m.x, m.y, m.focusMinion.x, m.focusMinion.y)) {
+      m.loseT = 0;
+    } else {
+      m.loseT = (m.loseT || 0) + dt;
+    }
+    if (m.loseT > 6 || dist2(m.x, m.y, m.focusMinion.x, m.focusMinion.y) > 196) {
+      m.focusMinion = null; m.loseT = 0; m.path = null;
+    }
+  } else {
+    m.loseT = 0;
+  }
+  const fightMinion = !!m.focusMinion && d > def.atkRange + 0.6;
+  const tgt = fightMinion ? m.focusMinion : P;
+  const tdx = tgt.x - m.x, tdy = tgt.y - m.y;
+  const td = Math.hypot(tdx, tdy) || 0.001; // distance to the CURRENT target
+  const nx = tdx / td, ny = tdy / td;
+  const los = hasLineOfSight(dun, m.x, m.y, tgt.x, tgt.y); // sight to the target
+
+  // idle: drift in place until noticed (the wake check measures the PLAYER —
+  // unchanged; focus only arrives via strikes, which wake the warden anyway)
   if (m.state === "idle") {
-    if (d < 11 && (los || d < 3)) {
+    if (d < 11 && (losP || d < 3)) {
       m.state = "chase";
       m.alertT = 0.85;
       AudioEngine.sfx.bossRoar();
@@ -139,7 +174,11 @@ function updateBossAI(m, dt, dun, P) {
     return;
   }
 
-  // windup -> melee swing (hits player + nearby skeletons, like regulars)
+  // windup -> melee swing. B-022: resolved against whoever the warden is
+  // answering RIGHT NOW — the fight can shift mid-windup (the player steps in,
+  // or the focused skeleton shatters). A minion-targeted swing does not splash
+  // (the regular-monster rule); a player-targeted swing still splashes the
+  // nearest skeleton, as since B-003.
   if (m.state === "windup") {
     m.windupT -= dt;
     m.vx *= Math.exp(-8 * dt); m.vy *= Math.exp(-8 * dt);
@@ -147,15 +186,22 @@ function updateBossAI(m, dt, dun, P) {
     if (m.windupT <= 0) {
       m.state = "chase";
       m.attackCd = def.atkCd * (m.phase2 ? 0.75 : 1) * rand(0.85, 1.2);
-      if (d < def.atkRange + 0.5) hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
-      let bs = null, bd = 1e9;
-      const sr = def.atkRange + 0.5;
-      for (const s of minions) {
-        if (s.dead) continue;
-        const sd2 = dist2(m.x, m.y, s.x, s.y);
-        if (sd2 < sr * sr && sd2 < bd) { bd = sd2; bs = s; }
+      if (m.focusMinion && !m.focusMinion.dead && d > def.atkRange + 0.6) {
+        const fm = m.focusMinion;
+        if (dist(m.x, m.y, fm.x, fm.y) < def.atkRange + 0.5) {
+          hurtMinion(fm, randInt(m.dmg[0], m.dmg[1]));
+        }
+      } else {
+        if (d < def.atkRange + 0.5) hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
+        let bs = null, bd = 1e9;
+        const sr = def.atkRange + 0.5;
+        for (const s of minions) {
+          if (s.dead) continue;
+          const sd2 = dist2(m.x, m.y, s.x, s.y);
+          if (sd2 < sr * sr && sd2 < bd) { bd = sd2; bs = s; }
+        }
+        if (bs) hurtMinion(bs, randInt(m.dmg[0], m.dmg[1]));
       }
-      if (bs) hurtMinion(bs, randInt(m.dmg[0], m.dmg[1]));
       AudioEngine.sfx.swing();
       shakeCamera(0.12);
     }
@@ -176,26 +222,28 @@ function updateBossAI(m, dt, dun, P) {
     return;
   }
 
-  // --- chasing ---
+  // --- chasing (B-022: toward the current target — the focused skeleton
+  // when the warden is answering the choir, else the player) ---
   if (los) {
     m.path = null;
     m.vx = lerp(m.vx, nx * m.speed, 1 - Math.exp(-4 * dt));
     m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
     moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
   } else {
-    followMonsterPath(m, dt, dun, P); // shares the global repath budget
+    followMonsterPath(m, dt, dun, tgt); // shares the global repath budget
   }
 
-  // melee windup
-  if (d < def.atkRange && m.attackCd <= 0) {
+  // melee windup — against the current target's reach
+  if (td < def.atkRange && m.attackCd <= 0) {
     m.state = "windup"; m.windupT = def.windup;
     return;
   }
 
   // Whisperer: whisper nova — channel a telegraph, then fire a ring of whispers
+  // (player-gated: an anti-player set piece, B-022)
   if (def.novaCd) {
     m.novaT -= dt;
-    if (m.novaT <= 0 && los && d > 1.5 && d < 10) {
+    if (m.novaT <= 0 && losP && d > 1.5 && d < 10) {
       m.state = "cast";
       m.castT = 0.9;
       m.novaT = def.novaCd * (m.phase2 ? 0.65 : 1);
@@ -205,22 +253,24 @@ function updateBossAI(m, dt, dun, P) {
   }
 
   // King: ember rain — telegraphed ground zones around the player
+  // (player-gated, B-022: the rain answers the living, not the choir)
   if (def.rainCd) {
     m.rainT -= dt;
-    if (m.rainT <= 0 && los) {
+    if (m.rainT <= 0 && losP) {
       m.rainT = def.rainCd * (m.phase2 ? 0.6 : 1);
       bossEmberRain(m, P, def);
       return;
     }
   }
 
-  // King: crown charge — committed dash to close gap
+  // King: crown charge — committed dash to close gap (player-gated, B-022:
+  // the charge is at the PLAYER even while the warden answers the choir)
   if (def.dashCd) {
     m.dashReadyT -= dt;
-    if (m.dashReadyT <= 0 && los && d > 3 && d < 8.5) {
+    if (m.dashReadyT <= 0 && losP && d > 3 && d < 8.5) {
       m.dashT = 0.42;
-      m.dashVX = nx * m.speed * 3.1;
-      m.dashVY = ny * m.speed * 3.1;
+      m.dashVX = (dx / d) * m.speed * 3.1;
+      m.dashVY = (dy / d) * m.speed * 3.1;
       m.dashReadyT = def.dashCd;
       AudioEngine.sfx.swing();
       return;

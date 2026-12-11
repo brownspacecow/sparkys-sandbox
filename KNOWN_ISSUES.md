@@ -38,6 +38,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   the slice stayed on the damage/reward axes). If playtests say the slow/
   zap feel unchanged on Torment+ reads wrong, they are single-constant
   fixes in the champion aura code (js/monsters.js).
+- [low] Boss-vs-minion focus (cycle 23, B-022) is probe-verified but
+  unplaytested — the warden's answer to the choir (strike-drawn focus, the
+  player-reach gate at `atkRange + 0.6`, the 6 s / 14-tile leash) is
+  mechanically exact, but the *feel* needs live play: does the warden punish
+  choir-kiting enough, does first-comer focus read right with two skeletons
+  attacking? Single constants in `updateBossAI` (js/bosses.js) if tuning is
+  needed.
 - [low] The overlay overflow fix (`justify-content: safe center` +
   `overflow-y: auto` on `.overlay`, index.html) is a global CSS rule
   touching every overlay — verified on the menu at 741/1000 px; the other
@@ -115,11 +122,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   drone, voice distinctness, ambient-event volume) needs human ears on the
   live site. If the bed reads too loud/quiet, the single knob is the 0.085
   gain ceiling in `setCombatIntensity` (js/audio.js).
-- [low] Bosses don't target minions (cycle-12 scope note): the boss AI only
-  hunts the player, so a skeleton can safely DPS a boss that is walking past
-  (the boss's melee splash only connects when it swings at the player).
-  Regular monsters focus skeletons properly since B-016; boss-vs-minion
-  targeting is a candidate follow-up.
 - [low] Champion auras (ember/frost/storm) and the King's crown burn only
   tick on the player — skeletons are aura-immune. Deliberate for now (the
   choir has its own hp economy and melee exposure); revisit if the Bone
@@ -170,6 +172,17 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] Bosses didn't target minions (cycle-12 scope note) — fixed cycle 23
+  (B-022): wardens take focus from skeleton strikes and chase/windup/hit the
+  focused skeleton while the player is out of their melee reach
+  (`atkRange + 0.6`); player-targeted swings keep the B-003 splash,
+  minion-targeted swings don't. No sight-pull (only blades drag a warden off
+  its stair); the grudge lapses on shatter, 6 s blind, or a 14-tile leash;
+  nova / ember rain / crown charge stay player-gated and Crown Charge now
+  dashes along the explicit player vector. Verified: strike-draw brawl,
+  in-reach override, no-sight-pull, shatter release, distance leash, special
+  gating, charge direction under focus, boss death under focus, B-016
+  regular-monster regression — 0 JS errors.
 - [low] The Wandering Shrine visited depth 1 only (cycle-15 scope call) —
   fixed cycle 21 (B-021): the shrine now wanders, visiting depth 1 AND
   depth 4 (same deterministic placement rules; the returning shrine
