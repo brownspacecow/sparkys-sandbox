@@ -5,12 +5,11 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-019 | Bone Choir skill variants — the B-009 system is class-agnostic; the choir's four skills (rend/summon/armor/explosion) need variants + effect code | Completes the roster promise of B-009; the attunement system, badges and toasts all work for free — only data + effect hooks remain. The last major piece of v0.2 | todo |
-| 2 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
-| 3 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
-| 4 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame — and the cycle-15 run ledger is now the natural store for run history | todo |
-| 5 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
-| 6 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 1 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
+| 2 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan and cycle-16 chain blasts add particle bursts — the cache pass pays off more now | todo |
+| 3 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame — and the cycle-15 run ledger is now the natural store for run history | todo |
+| 4 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
+| 5 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -123,3 +122,15 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   unaffordable/full), first-approach toast, gold-diamond minimap + automap
   markers with legend entry. Gear/runes stay drop-only. Unblocks salvage as
   a future slice. See DEVELOPMENT_LOG cycle 15.
+- **B-019 (cycle 16): Bone Choir skill variants — v0.2 complete** — eight
+  rune-attuned forms on the cycle-14 system (data + effect hooks only;
+  badges/toasts/tooltips/telemetry rode in free): Rend → Skull Crack
+  (▲ Lv3, phys ×1.6, kb 4.8) / Rending Flurry (✦ Lv6, cd 0.38→0.24);
+  Summon → Grave Bulwark (● Lv3, ×2.1 life, slower) / Keen Dead (✚ Lv6,
+  20% crit ×1.8); Bone Armor → Ossuary Plate (■ Lv3, absorb ×1.6) / Ember
+  Shroud (◆ Lv6, plated attackers catch fire — burns even on fully-absorbed
+  hits, `monsters.includes` guarded); Corpse Explosion → Shatter Blast
+  (▲ Lv5, dmg ×1.5) / Grave Chain (✦ Lv7, the blast leaps through corpses at
+  75%/hop, 8-hop cap). Runes pair into builds: ▲✦ offense, ●✚ tanky crit
+  choir, ■◆ guarded choir. `corpseBlastAt` refactor + `P.armorVariant`
+  tracking. Completes the v0.2 milestone. See DEVELOPMENT_LOG cycle 16.

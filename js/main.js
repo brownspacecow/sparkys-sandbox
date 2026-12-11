@@ -78,7 +78,7 @@ function newRun(classId) {
   P.target = null; P.path = [];
   P.attackCd = P.boltCd = P.novaCd = 0;
   P.summonCd = P.armorCd = P.explCd = 0; // B-003
-  P.armorT = 0; P.armorAbsorb = 0;
+  P.armorT = 0; P.armorAbsorb = 0; P.armorVariant = null; // B-019
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
   GAME.shrineSeen = false; GAME.lastRunRec = null; // B-011/B-018

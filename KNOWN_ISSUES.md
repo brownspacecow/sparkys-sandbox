@@ -5,10 +5,14 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] Skill variants are Emberblade-only (cycle-14 scope: "one class
-  first") — the Bone Choir's four skills carry no `variants` data yet. The
-  attunement system is class-agnostic and verified a no-op for the choir;
-  B-019 is the data+effects follow-up.
+- [low] Bone Choir variants (cycle 16) are probe-verified but unplaytested —
+  the eight forms' numbers are exact (gates, ×1.6/×2.1/×1.8/×1.5, 0.24 cd,
+  7.8 burn dps, chain geometry) but their *feel* needs live play: is Keen
+  Dead's 20% crit readable, does Ember Shroud's retaliation fire often
+  enough to matter, does Grave Chain's corpse-cluster overlap (verified:
+  dense clusters eat multiple blasts) over- or under-deliver? The ledger
+  tracks variant loadouts per run — tune the single constants in
+  classes.js/summons.js if playtests flag it.
 - [low] Attunement needs a *socketed weapon* — starter weapons have 0
   sockets, so a fresh Lv3 player with an ember rune in the pouch sees
   nothing until they find/identify a socketed weapon and seat the rune.
@@ -76,6 +80,14 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] Skill variants were Emberblade-only — the Bone Choir's four skills
+  carried no variants data — fixed cycle 16 (B-019): eight choir variants
+  (Skull Crack / Rending Flurry / Grave Bulwark / Keen Dead / Ossuary Plate /
+  Ember Shroud / Shatter Blast / Grave Chain) on the class-agnostic attunement
+  system; badges, toasts, tooltips and telemetry rode in untouched. Verified:
+  16 gate checks, every effect measured live (damage bands, knockback, cd,
+  minion hp/speed/crits, absorb, retaliation burn, ×1.5 blast, 3-corpse
+  chain), Emberblade regressions green, 0 JS errors.
 - [med] `hurtPlayer`'s knockback could poison the player with NaN — a damage
   source without finite coordinates made `P.x` NaN (676 render errors while
   the death screen sat up; found cycle 15 via a coordinate-less fake-attacker

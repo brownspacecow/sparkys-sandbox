@@ -1257,3 +1257,98 @@ B-007b remainder (/gold stacks), B-014 performance pass. Salvage is now
 unblocked by the sink (a future slice; the shrine's gold readout is its
 natural home). Balance tuning rides on the ledger: `EmberfallTelemetry.report()`
 after a few real runs will show where deaths actually cluster.
+
+---
+
+## Cycle 16 — 2026-12-11 — B-019: Bone Choir skill variants — v0.2 complete
+**Changed:**
+- **B-019 implemented** — the choir attunes. Eight rune-attuned variants
+  (two per skill) ride the cycle-14 attunement system untouched: classes.js
+  data + effect hooks in world.js (rend) and summons.js (the other three).
+  Badges, attune/fade toasts, tooltips and the telemetry variant loadout all
+  came free from the shared system — verified live for the choir.
+  - **Bone Rend** → **Skull Crack** (▲ Teeth, Lv 3): the staff lands like a
+    siege hammer — physical ×1.6, knockback 3.2 → 4.8.
+    → **Rending Flurry** (✦ Gale, Lv 6): swing cooldown 0.38 → 0.24.
+  - **Summon Skeleton** → **Grave Bulwark** (● Bone, Lv 3): skeletons rise
+    with ×2.1 life and slower feet (2.7 → 2.3) — tanks that soak.
+    → **Keen Dead** (✚ Eye, Lv 6): skeletons learn vital spots — 20% crit at
+    the player's ×1.8 multiplier; crits ride the existing crit sfx/blood via
+    `opts.crit`.
+  - **Bone Armor** → **Ossuary Plate** (■ Warding, Lv 3): absorption ×1.6.
+    → **Ember Shroud** (◆ Embers, Lv 6): same plate, but monsters that hit
+    the player catch fire (instant tap + burn DoT 3+0.8/lvl for 2 s) while
+    plated.
+  - **Corpse Explosion** → **Shatter Blast** (▲ Teeth, Lv 5): damage ×1.5.
+    → **Grave Chain** (✦ Gale, Lv 7): the blast leaps through nearby
+    corpses — each hop detonates the next corpse within 3.5 tiles at 75%
+    damage. Bounded: one corpse consumed per hop, 8 hops max.
+- **Refactors**: the blast body moved into `corpseBlastAt(x, y, dmg, loud)`
+  (shared by the cast and chain hops; hops use the lighter `hit` sfx);
+  `P.armorVariant` tracks the active plate form (set on cast, cleared on
+  expiry + run reset); `spawnMinion` takes the active variant and stamps
+  hp/speed/critChance onto the skeleton at rise time.
+- Judgment calls (recorded):
+  - **Runes pair into class builds** — ▲+✦ offense (Skull Crack + Shatter
+    Blast), ●+✚ the tanky crit choir (Bulwark + Keen Dead), ■+◆ the guarded
+    choir (Ossuary + Shroud). A two-socket weapon now *is* a build choice
+    for the choir, not just stat fuel.
+  - **Ember Shroud burns on fully-absorbed hits too** — the plate did its
+    job and the shroud still scorches the toucher (thematically: bone on
+    fire burns whoever handles you). Guarded the retaliation with
+    `monsters.includes(src)` — only a live roster monster can catch fire
+    (the cycle-6/11 lesson: never trust a damage source's shape).
+  - **Minion stats stamp at rise** — swapping weapons doesn't retro-change
+    skeletons already walking ("the dead remember"); new rises use the new
+    attunement.
+  - **Chain overlap is real** — blast radius 2.7 > corpse spacing used in
+    tests, so dense corpse clusters eat multiple blasts per corpse (verified
+    exact: 51/73/44 = overlapping 29/22 sums). Kept: lethal but finite
+    (corpse cap 24 + 8-hop cap).
+  - **Bulwark trades speed for life** (2.7 → 2.3) — tanks should read as
+    bulwarks, not just beefier runners.
+
+**Why:** Backlog #1 by ROI and the last major piece of v0.2 — the cycle-14
+attunement system was built class-agnostic precisely for this; the choir's
+four skills were the remaining no-variants roster. Completing it makes rune
+socketing a build decision for *both* classes.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (13 files).
+- **Gates (16 checks)**: every variant's level gate + rune match verified —
+  rend/summon/armor/explosion × (early/late rune), both-runes-first-match
+  (skullCrack over flurry), unid weapon attunes nothing, empty weapon null.
+- **Skull Crack**: 12 strikes all inside the ×1.6 window [8,16] at Lv3
+  (base 12 inside [5,10]); knockback magnitude 4.80 vs base 3.20.
+- **Flurry**: attackCd 0.24 after a strike vs 0.38 base.
+- **Grave Bulwark**: hp 97 = round(46×2.1) vs 46 base, speed 2.3 vs 2.7.
+- **Keen Dead**: 9/40 attacks crit (22.5%, expected 20%), max crit 18 =
+  round(10×1.8), base choir 0/40 — crit/non-crit damage bands don't overlap
+  at Lv6, so the count is unambiguous.
+- **Ossuary Plate**: absorb 78 = round(49×1.6) vs 49 base.
+- **Ember Shroud**: hit → attacker burnT 2 / burnDps 7.8 / instant 3;
+  fully-absorbed hit still burns (absorb 49→38); fake coordinate-only src
+  neither crashes nor burns; no plate → no burn; variant clears when the
+  plate expires.
+- **Corpse Explosion**: base 24 (Lv5/d1), Shatter 36 = ×1.5; Grave Chain
+  consumed 3/3 corpses across hops with exact overlap-geometry damage
+  (51/73/44), knockback 3.5, lone corpse stops cleanly (cd 3, no loop).
+- **Feedback (DOM)**: ▲/●/■/▲ badges on the four buttons with rune colors +
+  full titles; one ▲ weapon attuned TWO skills at once (Skull Crack +
+  Shatter Blast toasts fired together); attune toasts render cleanly.
+- **Emberblade regressions**: all six cycle-14 gates intact; Sear live —
+  unconditional ignite (burnT 2 / burnDps 7 at Lv3) on the refactored
+  strike path; bone class reads only rend variants (strike → null).
+- **Live sanity**: runTime ticking, 11 monsters + 1 minion, player alive
+  under real monster pressure, error array empty at every checkpoint.
+- **Screenshot-reviewed** (vision): badges sit cleanly in button corners,
+  skeleton + armor ring render, HUD/minimap normal, no artifacts.
+- Test server killed after the run; working tree limited to the 4 changed
+  code files (classes/world/summons/main) + the 4 standing docs.
+
+**Next priorities:** B-014 performance pass (8-dir A* from cycle 12 +
+chain-blast particle bursts make the offscreen floor cache pay off), then
+B-012 meta (daily seed / hall of fame — the ledger is the natural store),
+then B-007b remainder (/gold stacks). The ledger now carries variant
+loadouts for both classes — after a few real runs, `EmberfallTelemetry.report()`
+says which attunements actually win.

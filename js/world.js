@@ -22,6 +22,7 @@ const P = {
   shopWalk: false, // B-018: walking to the shrine to trade
   summonCd: 0, armorCd: 0, explCd: 0,       // B-003: Bone Choir skill cooldowns
   armorT: 0, armorAbsorb: 0,                // B-003: Bone Armor buff
+  armorVariant: null,                       // B-019: which attuned plate is up (emberShroud burns attackers)
 };
 
 let projectiles = [];
@@ -156,10 +157,13 @@ function playerDamageRoll() {
 function tryStrike(dun) {
   if (P.attackCd > 0 || !P.alive) return false;
   const isBone = GAME.classId === "bone"; // B-003: Bone Choir flanks with blunt bone damage
-  const v = activeVariant("strike"); // B-009: rune-attuned forms
+  // B-009/B-019: rune-attuned forms — each class reads its own skill's variants
+  const v = activeVariant(isBone ? "rend" : "strike");
   const sear = v && v.id === "sear";
   const cleave = v && v.id === "cleave";
-  P.attackCd = isBone ? 0.38 : 0.42;
+  const crack = v && v.id === "skullCrack"; // B-019: heavy overhead blow
+  const flurry = v && v.id === "flurry";     // B-019: faster swings
+  P.attackCd = isBone ? (flurry ? 0.24 : 0.38) : 0.42;
   P.swingT = 0.22;
   P.swingDir *= -1;
   AudioEngine.sfx.swing();
@@ -177,20 +181,23 @@ function tryStrike(dun) {
     if (!cleave && dot < arcCos) continue; // B-009 Cleave: the sweep is a full circle
     const roll = playerDamageRoll();
     const fire = sear ? Math.round(roll.fire * 1.5) : roll.fire; // B-009 Sear
+    let phys = roll.total - roll.fire;
+    if (crack) phys = Math.round(phys * 1.6); // B-019 Skull Crack: the staff lands like a siege hammer
+    const dealt = phys + fire;
     GAME.hitStop = Math.max(GAME.hitStop, roll.crit ? 0.045 : 0.02);
-    damageMonster(m, roll.total - roll.fire + fire, isBone
+    damageMonster(m, dealt, isBone
       ? { crit: roll.crit } // no burn DoT — the choir does blunt damage
       // B-009 Sear ignites unconditionally — it is the fire-identity form and
       // its burns must read true even on a pure-phys blade (fire=0 roll)
       : { crit: roll.crit, fire: sear || fire > 0, burnDps: (2 + P.level * 0.5) * (sear ? 2 : 1) });
-    addText(m.x, m.y - m.r - 0.35, String(roll.total - roll.fire + fire),
+    addText(m.x, m.y - m.r - 0.35, String(dealt),
       roll.crit ? "#ffe14d" : fire > 0 ? "#ff9a4d" : isBone ? "#d8d2b8" : "#e8e2d0", roll.crit);
     if (P.stats.lifesteal > 0) {
-      const heal = Math.max(1, Math.round((roll.total - roll.fire + fire) * P.stats.lifesteal / 100));
+      const heal = Math.max(1, Math.round(dealt * P.stats.lifesteal / 100));
       P.hp = Math.min(P.stats.maxHp, P.hp + heal);
     }
     const kd = Math.hypot(dx, dy) || 1;
-    const kb = cleave ? 5.6 : 3.2; // B-009 Cleave: heavy knockback
+    const kb = cleave ? 5.6 : crack ? 4.8 : 3.2; // B-009 Cleave / B-019 Skull Crack: heavy knockback
     m.vx += (dx / kd) * kb; m.vy += (dy / kd) * kb;
     shakeCamera(roll.crit ? 0.32 : 0.16);
     hitAny = true;
@@ -308,6 +315,13 @@ function hurtPlayer(dmg, src) {
   }
   const thru = reduced - absorbed;
   P.invulnT = 0.5;
+  // B-019 Ember Shroud: the plate burns whatever touches it — the retaliation
+  // lands on every connected hit, even one the armor absorbs completely. The
+  // guard keeps it honest: only a live monster in the roster can catch fire
+  // (the cycle-6/11 lesson — never trust a damage source's shape).
+  if (P.armorT > 0 && P.armorVariant === "emberShroud" && src && !src.dead && monsters.includes(src)) {
+    damageMonster(src, Math.max(1, Math.round(P.level * 0.5)), { fire: true, burnDps: 3 + P.level * 0.8 });
+  }
   GAME.combatHeat = 1; // B-010: being hit keeps the tension bed roaring
   if (src) P.lastHurtBy = src; // B-011: remember the blow's author for the ledger
   if (thru > 0) {
@@ -682,7 +696,7 @@ function updatePlayer(dt, dun) {
   P.armorCd = Math.max(0, P.armorCd - dt);
   P.explCd = Math.max(0, P.explCd - dt);
   P.armorT = Math.max(0, P.armorT - dt);
-  if (P.armorT <= 0) P.armorAbsorb = 0;
+  if (P.armorT <= 0) { P.armorAbsorb = 0; P.armorVariant = null; } // B-019: the shroud fades with the plate
   P.potionCd = Math.max(0, P.potionCd - dt);
   P.invulnT = Math.max(0, P.invulnT - dt);
   P.hitFlash = Math.max(0, P.hitFlash - dt);

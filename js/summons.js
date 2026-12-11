@@ -38,19 +38,26 @@ function castSummon(aimX, aimY) {
       if (!isSolid(GAME.dun, tx, ty)) { sx = tx; sy = ty; break; }
     }
   }
-  spawnMinion(sx, sy);
+  spawnMinion(sx, sy, activeVariant("summon")); // B-019: rune-attuned forms
   AudioEngine.sfx.summon();
   burstParticles(sx, sy, "#d8d2b8", 18, 2.4);
   addText(sx, sy - 0.8, "rise", "#d8d2b8", false);
 }
 
-function spawnMinion(x, y) {
-  const hp = 16 + P.level * 5;
+function spawnMinion(x, y, v) {
+  // B-019 Grave Bulwark: the Bone rune raises tanks — double life, slower feet.
+  // B-019 Keen Dead: the Eye rune raises snipers — the dead learn to hit vital
+  // spots (20% crit at ×1.8, the same multiplier the player crits for).
+  const bulwark = v && v.id === "graveBulwark";
+  const keen = v && v.id === "keenDead";
+  const hp = Math.round((16 + P.level * 5) * (bulwark ? 2.1 : 1));
   minions.push({
     x, y, vx: 0, vy: 0, r: 0.32,
     hp, maxHp: hp,
     dmgMin: 2 + Math.floor(P.level * 0.7), dmgMax: 4 + P.level,
-    speed: 2.7, attackCd: 0.4, hitFlash: 0, dead: false,
+    speed: bulwark ? 2.3 : 2.7,
+    critChance: keen ? 0.2 : 0, // B-019
+    attackCd: 0.4, hitFlash: 0, dead: false,
     wobble: mrand(0, 10), target: null, path: null, repathT: 0,
     faceX: 1, faceY: 0,
   });
@@ -141,9 +148,14 @@ function updateMinions(dt, dun) {
         moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
         if (s.attackCd <= 0) {
           s.attackCd = 0.9;
-          const dmg = randInt(s.dmgMin, s.dmgMax);
-          damageMonster(m, dmg, { byMinion: s }); // B-016: the fight lands on the skeleton — blunt bone damage, no burn
-          addText(m.x, m.y - m.r - 0.35, String(dmg), "#d8d2b8", false);
+          let dmg = randInt(s.dmgMin, s.dmgMax);
+          let crit = false;
+          if (s.critChance && chance(s.critChance)) { // B-019 Keen Dead
+            dmg = Math.round(dmg * 1.8);
+            crit = true;
+          }
+          damageMonster(m, dmg, { byMinion: s, crit }); // B-016: the fight lands on the skeleton — blunt bone damage, no burn
+          addText(m.x, m.y - m.r - 0.35, String(dmg), crit ? "#ffe14d" : "#d8d2b8", crit);
           sparkBurst(m.x, m.y, "#d8d2b8");
           const kd = d || 1;
           m.vx += (dx / kd) * 1.6; m.vy += (dy / kd) * 1.6; // small knockback
@@ -169,14 +181,22 @@ function castBoneArmor() {
   if (!P.alive) return;
   if (P.level < 2) { UI.toast("Bone Armor unlocks at level 2"); return; }
   if (P.armorCd > 0) return;
+  // B-019: rune-attuned plates — Ossuary Plate thickens the absorption,
+  // Ember Shroud keeps the same plate but burns whoever touches it.
+  const v = activeVariant("armor");
+  const ossuary = v && v.id === "ossuary";
+  const shroud = v && v.id === "emberShroud";
   if (P.mp < ARMOR_MANA) { UI.toast("Not enough mana"); return; }
   P.mp -= ARMOR_MANA;
   P.armorCd = 12;
   P.armorT = ARMOR_DURATION;
-  P.armorAbsorb = 25 + P.level * 4;
+  P.armorAbsorb = Math.round((25 + P.level * 4) * (ossuary ? 1.6 : 1));
+  P.armorVariant = shroud ? "emberShroud" : null; // B-019: read by hurtPlayer
   AudioEngine.sfx.boneArmor();
   burstParticles(P.x, P.y, "#d8d2b8", 22, 2.0);
-  UI.toast("Bone Armor — absorbs " + P.armorAbsorb + " damage");
+  UI.toast(shroud
+    ? "Ember Shroud — absorbs " + P.armorAbsorb + " · attackers catch fire"
+    : "Bone Armor — absorbs " + P.armorAbsorb + " damage");
 }
 
 // ---------- corpse explosion ----------
@@ -188,6 +208,32 @@ function boneRing(x, y, n) {
       life: mrand(0.4, 0.85), maxLife: 0.85,
       color: Math.random() < 0.6 ? "#d8d2b8" : "#9a917c", size: mrand(2, 3.6),
     });
+  }
+}
+
+// One detonation at (x,y). `loud` = the cast itself (full sfx/shake/hit-stop);
+// chain hops reuse the same blast at lighter volume. B-019.
+function corpseBlastAt(x, y, dmg, loud) {
+  if (loud) {
+    AudioEngine.sfx.corpseExplosion();
+    shakeCamera(0.5);
+    GAME.hitStop = Math.max(GAME.hitStop, 0.045);
+  } else {
+    AudioEngine.sfx.hit();
+  }
+  boneRing(x, y, 26);
+  burstParticles(x, y, "#d8d2b8", 26, 3.6);
+  burstParticles(x, y, "#8a1622", 12, 2.6);
+  const R = 2.7;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    if (dist2(m.x, m.y, x, y) < R * R) {
+      damageMonster(m, dmg, {});
+      addText(m.x, m.y - m.r - 0.35, String(dmg), "#e8e2d0", false);
+      const kd = Math.hypot(m.x - x, m.y - y) || 1;
+      m.vx += ((m.x - x) / kd) * 3.5;
+      m.vy += ((m.y - y) / kd) * 3.5;
+    }
   }
 }
 
@@ -204,26 +250,30 @@ function castCorpseExplosion() {
   }
   if (bi < 0) { UI.toast("No corpse in range"); return; }
   if (P.mp < EXPLOSION_MANA) { UI.toast("Not enough mana"); return; }
+  const v = activeVariant("explosion"); // B-019: rune-attuned forms
+  const shatter = v && v.id === "shatterBlast";
   const c = corpses[bi];
   corpses.splice(bi, 1);
   P.mp -= EXPLOSION_MANA;
   P.explCd = 3;
-  AudioEngine.sfx.corpseExplosion();
-  shakeCamera(0.5);
-  GAME.hitStop = Math.max(GAME.hitStop, 0.045);
-  boneRing(c.x, c.y, 26);
-  burstParticles(c.x, c.y, "#d8d2b8", 26, 3.6);
-  burstParticles(c.x, c.y, "#8a1622", 12, 2.6);
-  const R = 2.7;
-  const dmg = Math.round(10 + P.level * 2.5 + GAME.depth * 1.5);
-  for (const m of monsters) {
-    if (m.dead) continue;
-    if (dist2(m.x, m.y, c.x, c.y) < R * R) {
-      damageMonster(m, dmg, {});
-      addText(m.x, m.y - m.r - 0.35, String(dmg), "#e8e2d0", false);
-      const kd = Math.hypot(m.x - c.x, m.y - c.y) || 1;
-      m.vx += ((m.x - c.x) / kd) * 3.5;
-      m.vy += ((m.y - c.y) / kd) * 3.5;
+  const dmg = Math.round((10 + P.level * 2.5 + GAME.depth * 1.5) * (shatter ? 1.5 : 1));
+  corpseBlastAt(c.x, c.y, dmg, true);
+  if (v && v.id === "graveChain") {
+    // B-019 Grave Chain: the blast leaps through nearby corpses — each hop
+    // detonates the next corpse at 75% damage. Bounded: one corpse consumed
+    // per hop, 8 hops max (the corpse cap keeps the whole thing finite).
+    let cx = c.x, cy = c.y;
+    for (let hop = 0; hop < 8; hop++) {
+      let bi2 = -1, bd2 = 12.25; // 3.5 tiles from the previous blast
+      for (let i = 0; i < corpses.length; i++) {
+        const d2 = dist2(corpses[i].x, corpses[i].y, cx, cy);
+        if (d2 < bd2) { bd2 = d2; bi2 = i; }
+      }
+      if (bi2 < 0) break;
+      const cc = corpses[bi2];
+      corpses.splice(bi2, 1);
+      corpseBlastAt(cc.x, cc.y, Math.round(dmg * 0.75), false);
+      cx = cc.x; cy = cc.y;
     }
   }
 }
