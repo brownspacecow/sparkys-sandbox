@@ -393,7 +393,7 @@ function onBossDeath(m) {
 function bossLoot(m) {
   const def = m.boss;
   // B-012b: the crueler the tier, the heavier the hoard
-  groundGold.push({ x: m.x + 0.4, y: m.y, amount: Math.round((def.gold + GAME.depth * 25) * tierOf(GAME.tier).gold), bob: rand(0, 6) });
+  dropGoldStack(m.x + 0.4, m.y, Math.round((def.gold + GAME.depth * 25) * tierOf(GAME.tier).gold));
   groundItems.push({
     x: m.x - 0.4, y: m.y + 0.2, kind: "item",
     item: rollItem(GAME.depth + 2, "unique"), bob: rand(0, 6), noPickup: 0.4,

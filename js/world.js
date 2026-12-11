@@ -574,11 +574,24 @@ function updateCorpses(dt) {
 }
 
 // ---------- loot drops ----------
+// B-007b: gold drops as stacks — a purse landing near an existing pile merges
+// into it (one pile, one amount), so a pack's worth of gold reads as a single
+// hoard instead of a scatter of identical little piles.
+const GOLD_MERGE_R2 = 0.81; // 0.9 tiles
+function dropGoldStack(x, y, amount) {
+  for (const g of groundGold) {
+    if (dist2(g.x, g.y, x, y) < GOLD_MERGE_R2) { g.amount += amount; return g; }
+  }
+  const g = { x, y, amount, bob: rand(0, 6) };
+  groundGold.push(g);
+  return g;
+}
+
 function dropLoot(m) {
   if (chance(m.champion ? 1 : 0.55)) {
     // B-012b: the crueler the tier, the heavier the purse
     const amount = Math.round(randInt(3, 9) * (1 + GAME.depth * 0.35) * (m.champion ? 3 : 1) * tierOf(GAME.tier).gold);
-    groundGold.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), amount, bob: rand(0, 6) });
+    dropGoldStack(m.x + rand(-0.3, 0.3), m.y + rand(-0.3, 0.3), amount);
   }
   if (chance(m.champion ? 0.5 : 0.14)) {
     groundItems.push({
@@ -611,7 +624,9 @@ function updateGround(dt) {
     g.bob += dt * 3;
     if (dist2(g.x, g.y, P.x, P.y) < 0.55) {
       P.gold += g.amount;
-      addText(P.x, P.y - 0.95, "+" + g.amount + " gold", "#e8c34d", false);
+      addText(P.x, P.y - 0.95, "+" + g.amount.toLocaleString() + " gold", "#e8c34d", false);
+      // B-007b: the bigger the purse, the heavier the spray of coins
+      burstParticles(g.x, g.y, "#e8c34d", 3 + Math.min(9, Math.floor(g.amount / 50)), 2.2);
       AudioEngine.sfx.gold();
       groundGold.splice(i, 1);
       UI.updateTop();

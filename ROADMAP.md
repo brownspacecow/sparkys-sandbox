@@ -35,14 +35,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       cycle 13: runes landed — B-007b p1; cycle 14: rune-attuned skill
       variants landed for the Emberblade — B-009; cycle 16: Bone Choir
       variants landed — B-019. Milestone complete.)*
-- [ ] **v0.3 — Loot depth**: uniques pool expansion, item identification
+- [x] **v0.3 — Loot depth**: uniques pool expansion, item identification
       (scrolls), sockets + runes, salvage, set pieces, ground-item control
       (D2-style click pickup, /gold stacks). *(cycle 9: identification +
       click pickup landed — B-007a; cycle 13: sockets + runes landed —
       B-007b p1; cycle 15: the gold sink landed — B-018 Wandering Shrine
       shop; cycle 21: salvage landed — B-021, and the shrine now wanders to
       depth 4; cycle 24: set pieces landed — B-023, three sets / ten pieces
-      on a new jade rarity. Only the gold-stacks remainder (B-007b) remains.)*
+      on a new jade rarity; cycle 25: /gold stacks landed — B-007b, merging
+      coin piles that read by weight. **Milestone complete.**)
 - [x] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
       Ember Keep → King's Court) with palette/tileset variation, boss at depth
       5, win-condition boss at depth 10. *(cycle 7: both bosses — The

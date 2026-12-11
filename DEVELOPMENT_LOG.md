@@ -2162,3 +2162,98 @@ one rarity where finding a *piece* is the goal, not the stats.
 then set-pity/missing-piece bias if playtests flag dupe frustration, then
 whatever the ledger says. B-020 stays parked until GPU-composited hardware
 says the floor is the bottleneck.
+
+---
+
+## Cycle 25 — 2026-12-11 — B-007b remainder: /gold stacks — v0.3 complete
+**Changed:**
+- **B-007b implemented** — the last open loot item, closing the v0.3
+  milestone. Gold now drops as **stacks that merge and read by weight**.
+  Files: js/world.js (drop + pickup), js/render.js (pile rendering),
+  js/bosses.js (hoard routing). No new files.
+  - **Stack merging** (`dropGoldStack` in world.js): a gold purse landing
+    within 0.9 tiles of an existing pile merges into it (amounts sum,
+    first-comer keeps the pile, position preserved) instead of spawning a
+    twin. A pack's worth of gold now reads as ONE hoard, not a scatter of
+    identical little piles. Both the normal `dropLoot` path and the boss
+    `bossLoot` hoard route through the helper.
+  - **Piles read by weight** (render.js): a four-tier `GOLD_TIERS` table
+    (amount <20 / <80 / <250 / ≥250) scales coin count (4/9/15/24), coin
+    radius, spread and **mound height** (3/7/12/18 px). Each pile is a
+    deterministic **mound** — an LCG layout (seeded by amount + position,
+    so piles never shimmer between frames) fills a sqrt-biased disc and
+    stacks the centre coins higher than the rim. Tiers ≥2 grow a bright
+    crowning coin at the apex; the fortune tier (≥250) adds a soft pulsing
+    golden halo so a hoard reads across the room. Labels use
+    `toLocaleString` ("1,234 gold") and sit above the mound.
+  - **Pickup answers in kind** (world.js `updateGround`): a spray of gold
+    coin particles scales with the purse — 3 coins for change up to a
+    capped 12 for a fortune — on top of the existing float text + chime.
+    The float text also gained the same thousands-separator formatting.
+- Judgment calls (recorded):
+  - **Merge radius 0.9 tiles, first-comer wins** — matches the existing
+    drop jitter (±0.3 tiles) so same-spot kills stack but distant piles
+    stay separate. D2 keeps separate piles; merging is a recorded QoL
+    deviation (one walk-over collects the whole hoard, fewer sprites).
+  - **Mound, not flat scatter** — the first pass rendered flat coin
+    clusters and the screenshot review flagged the tier progression as
+    unreadable (all piles looked like equal glowing blobs). The fix was
+    vertical: a mound whose height grows with the tier reads as "more
+    gold" at a glance even at gameplay scale.
+  - **Fortune tier at ≥250** — chosen so both boss hoards land in it
+    (Whisperer 285g, King 650g at Normal) while depth-10 champion drops
+    (~122g) stay a heap and depth-1 change (4–12g) stays a few coins.
+  - **No tier-scaled merge or halo cost** — the halo is one radial
+    gradient per fortune pile (rare), the mound layout is pure math per
+    visible pile; no new draw lists, no per-frame allocation beyond the
+    existing per-stack work.
+
+**Why:** Backlog #1 by ROI and the last named-but-unbuilt loot item
+(ROADMAP v0.3). Gold already dropped as scaled amounts, but every pile
+looked identical and a pack's gold was visual litter; making piles merge
+and read by weight closes the identify→equip→salvage→hoard loop's final
+flavor (Pillar 2: loot is the loop) and completes the v0.3 milestone.
+
+**Results (node + headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (15 files).
+- **Node probes (36/36 PASS)** against the real code (vm-loaded
+  core/render/world): tier boundaries exact (19/20, 79/80, 249/250,
+  999999→fortune); tier table ascends; mound layout deterministic per
+  seed, differs across seeds, bounded by spread/height, rises above the
+  ground plane, honours the coin count; merge logic — fresh drop creates,
+  near drop merges (sum), boundary dist²=0.81 stays separate, 0.7921
+  merges, far stays separate, first-comer target kept, second stack
+  untouched; `dropLoot` integration — 3 near kills → 2 stacks with total
+  preserved and depth-1 amounts in band; pickup — full amount collected,
+  ground cleared, "+300 gold" text, amount-scaled spray (3 small / 12
+  capped).
+- **Browser playtest (real #btn-descend run):**
+  - **Live merge**: four staged drops within 0.9 tiles collapsed to ONE
+    610-gold fortune pile — vision-confirmed as "the biggest pile in the
+    scene, a dense mound topped by a bright crowning coin, surrounded by
+    a soft golden halo", label reading "610 gold".
+  - **Tier progression**: 10/50/150/400 staged on open tiles; zoomed
+    vision review confirms a size/coin-count ordering with the fortune
+    pile distinctly largest (halo + apex crown), the heap crowned, and
+    change as small clusters — no corruption. (The first flat-scatter
+    design measured too subtle and was rebuilt as mounds in-cycle.)
+  - **Pickup**: a 1,234-gold stack on the player's feet collected in one
+    frame — HUD readout updated to "1,234 gold", 12-coin spray, ground
+    cleared, float text present.
+  - **Natural drops**: killing 6 real monsters through `damageMonster`
+    dropped 5 merged gold stacks (amounts 5–9, depth-1 band) — the drop
+    path works end-to-end, not just the helper.
+  - **Regressions**: click-to-move walked and arrived; Tab automap
+    toggled both ways; I inventory toggled both ways; the Wandering
+    Shrine rendered + labelled beside the player (B-018/B-021 untouched);
+    final scene vision-QA clean (no artifacts, HUD/minimap/orbs intact).
+- Test hygiene: test-browser `emberfall.*` storage wiped (3 keys), test
+  server killed, probe file removed from scratch; working tree limited to
+  js/{world,render,bosses}.js + the four standing docs.
+
+**Next priorities:** the v0.3 loot milestone is complete. Remaining
+backlog is B-023b (set pity — only if playtests flag dupe frustration)
+and B-020 (floor-cache re-eval — parked on GPU hardware). The next high-
+ROI work is v0.5 (extra classes / persistent unlocks) or v1.0 polish
+(onboarding, low-end audio/perf, touch tuning) — or whatever the cycle-15
+ledger flags once real runs accumulate.

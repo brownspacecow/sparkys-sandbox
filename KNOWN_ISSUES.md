@@ -5,6 +5,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Gold-stack tuning is screenshot-verified but unplaytested (cycle 25,
+  B-007b) — the merge radius (0.9 tiles), the four tier thresholds
+  (<20/<80/<250/≥250) and the mound dimensions (coin count/height per tier)
+  are exact and vision-reviewed, but the *feel* needs live play: does a
+  fortune halo read across a room, do merged piles collect satisfyingly,
+  does the tier ramp feel earned? Knobs: `GOLD_MERGE_R2` (js/world.js),
+  the `GOLD_TIERS` table (js/render.js).
 - [low] Set tuning is probe-verified but unplaytested (cycle 24, B-023) —
   the ten pieces' fixed stats, the stacking bonus tiers and the drop rates
   (rarity weight 2+shift×0.12, champion 13.6%, boss hoard 35%) are exact,

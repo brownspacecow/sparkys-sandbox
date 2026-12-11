@@ -1095,23 +1095,75 @@ function lootLabel(c, x, y, text, color) {
   c.restore();
 }
 
+// B-007b: a purse reads by its weight — the pile is a MOUND of coins whose
+// width, height, coin count and glow all scale with the amount, so a boss
+// hoard heaps up into a fortune and a husk's change is just a few coins.
+// Layout is a deterministic function of the stack (amount + position), so
+// piles never shimmer between frames. dx/dy are baked into px here.
+const GOLD_TIERS = [
+  { max: 20,   coins: 4,  r: 2.6, spread: 5.5,  height: 3,  glow: 7 },   // a few coins
+  { max: 80,   coins: 9,  r: 3.0, spread: 8.5,  height: 7,  glow: 9 },   // a small pile
+  { max: 250,  coins: 15, r: 3.4, spread: 12,   height: 12, glow: 11 },  // a heap
+  { max: Infinity, coins: 24, r: 3.8, spread: 15, height: 18, glow: 13 }, // a fortune
+];
+function goldPileTier(amount) {
+  for (let i = 0; i < GOLD_TIERS.length; i++) if (amount < GOLD_TIERS[i].max) return i;
+  return GOLD_TIERS.length - 1;
+}
+// A mound: coins fill a disc (sqrt-biased so it reads solid), and the centre
+// coins stack higher than the rim — a dome that grows with `height`.
+function goldPileLayout(seed, n, spread, height) {
+  const out = [];
+  let h = (seed >>> 0) || 1;
+  const next = () => (h = (Math.imul(h, 1664525) + 1013904223) >>> 0);
+  for (let i = 0; i < n; i++) {
+    const a = ((next() & 8191) / 8192) * TAU;
+    const rf = Math.sqrt((next() & 2047) / 2048);          // fill the disc
+    const dx = Math.cos(a) * rf * spread;
+    const dyFlat = Math.sin(a) * rf * spread * 0.5;        // iso ground plane
+    const mound = (1 - rf) * height * (0.45 + 0.55 * ((next() & 2047) / 2048));
+    out.push({ dx, dy: dyFlat - mound });                  // screen up = -y
+  }
+  return out;
+}
+
 function drawGroundItems(c, list, ox, oy) {
   for (const g of groundGold) {
     const sx = isoX(g.x, g.y), sy = isoY(g.x, g.y) - 4 + Math.sin(g.bob) * 1.5;
+    const tier = goldPileTier(g.amount);
+    const T = GOLD_TIERS[tier];
+    const seed = (Math.imul(g.amount | 0, 2654435761) ^ (Math.round(g.x * 37) * 97) ^ (Math.round(g.y * 37) * 131)) >>> 0;
+    const coins = goldPileLayout(seed, T.coins, T.spread, T.height);
     list.push({
       k: g.x + g.y + 0.1,
       f: () => {
         c.save();
+        if (tier === 3) {
+          // fortune halo — a soft pulsing glow so a hoard reads across the room
+          const hr = T.spread * 1.5 + Math.sin(g.bob * 0.7) * 2.5;
+          const grad = c.createRadialGradient(sx, sy - T.height * 0.4, 2, sx, sy - T.height * 0.4, hr);
+          grad.addColorStop(0, "rgba(232,195,77,0.34)");
+          grad.addColorStop(1, "rgba(232,195,77,0)");
+          c.fillStyle = grad;
+          c.beginPath(); c.arc(sx, sy - T.height * 0.4, hr, 0, TAU); c.fill();
+        }
         c.shadowColor = "rgba(232,195,77,0.7)";
-        c.shadowBlur = 8;
+        c.shadowBlur = T.glow;
         c.fillStyle = "#e8c34d";
-        c.beginPath();
-        c.arc(sx - 3, sy, 3, 0, TAU);
-        c.arc(sx + 3, sy + 1, 3, 0, TAU);
-        c.arc(sx, sy - 3, 2.6, 0, TAU);
-        c.fill();
+        for (const o of coins) {
+          c.beginPath();
+          c.arc(sx + o.dx, sy + o.dy, T.r, 0, TAU);
+          c.fill();
+        }
+        if (tier >= 2) {
+          // a crowning coin catches the light at the apex of the bigger piles
+          c.fillStyle = "#ffe9a3";
+          c.beginPath();
+          c.arc(sx, sy - T.height - T.r * 0.5, T.r * 0.8, 0, TAU);
+          c.fill();
+        }
         c.restore();
-        if (dist2(g.x, g.y, P.x, P.y) < 9) lootLabel(c, sx, sy - 12, g.amount + " gold", "#e8c34d");
+        if (dist2(g.x, g.y, P.x, P.y) < 9) lootLabel(c, sx, sy - 14 - T.height, g.amount.toLocaleString() + " gold", "#e8c34d");
       },
     });
   }
