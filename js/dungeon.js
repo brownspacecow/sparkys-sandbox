@@ -120,11 +120,19 @@ function updateExplored(dun, px, py, radius) {
   const r2 = radius * radius;
   const x0 = Math.max(0, Math.floor(px - radius)), x1 = Math.min(dun.w - 1, Math.ceil(px + radius));
   const y0 = Math.max(0, Math.floor(py - radius)), y1 = Math.min(dun.h - 1, Math.ceil(py + radius));
+  let marked = 0;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const dx = x + 0.5 - px, dy = y + 0.5 - py;
-      if (dx * dx + dy * dy < r2) dun.explored[y * dun.w + x] = 1;
+      if (dx * dx + dy * dy < r2) {
+        const i = y * dun.w + x;
+        if (!dun.explored[i]) { dun.explored[i] = 1; marked++; }
+      }
     }
+  // B-014: fog-of-war change tracking — the version counts newly marked
+  // tiles (hook for the cycle-17 floor-cache experiment and any future
+  // tile-change-aware system; cheap: one compare per frame at worst)
+  if (marked) dun.exploredVersion = (dun.exploredVersion || 0) + marked;
 }
 
 // circle-vs-grid collision: try to move, slide along walls

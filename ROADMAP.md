@@ -52,7 +52,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       automap landed — B-008, corner minimap + Tab overlay; classes/tiers/
       daily seed/hall of fame remain.)*
 - [ ] **v1.0 — Polish**: full audio suite, balance via death telemetry,
-      onboarding, low-end performance pass, touch controls.
+      onboarding, low-end performance pass, touch controls. *(cycle 17:
+      the low-end performance pass landed — DPR clamp + adaptive governor +
+      half-res lighting mask; the planned floor cache was built, verified
+      pixel-perfect, and reverted on measured data — parked as B-020. Audio
+      suite v2 landed cycle 11; touch controls remain B-013.)*
 
 ## Cycle protocol (infinite improvement loop)
 

@@ -5,6 +5,20 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The frame-time governor's thresholds (26 ms avg over 120 frames,
+  6 s cooldown, 1× floor) are reasoned, not playtested on real weak
+  hardware — the step-down direction is always safe (fewer pixels), but a
+  too-eager threshold could soften the image on a machine that is merely
+  busy. Single constants in `Render.qualityTick` (js/render.js) if tuning
+  is needed.
+- [low] The low-end heuristic (`hardwareConcurrency <= 4 || deviceMemory
+  <= 4`) can misclassify some devices; the clamp only ever reduces
+  resolution, so a false positive costs sharpness, never correctness.
+- [low] The lighting mask renders at half resolution and upscales
+  (cycle 17): pixel parity vs full-res is max 2/255 and vision review found
+  no pronounced banding, but on a real display the darkest falloff might
+  show a hint of it — the single knob is the `/ 2` in `Render.resize`
+  (js/render.js).
 - [low] Bone Choir variants (cycle 16) are probe-verified but unplaytested —
   the eight forms' numbers are exact (gates, ×1.6/×2.1/×1.8/×1.5, 0.24 cd,
   7.8 burn dps, chain geometry) but their *feel* needs live play: is Keen

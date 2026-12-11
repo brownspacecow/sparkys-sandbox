@@ -12,6 +12,10 @@ const Render = {
   vignette: null,
   pal: null,
   zone: 0,
+  // B-014: performance pass state
+  maxDPR: 2,        // adaptive ceiling — the frame-time governor steps it down
+  lowEnd: false,    // weak-device flag (cores/memory heuristic) — clamps to 1×
+  qAcc: 0, qN: 0, qCooldown: 0, // frame-time governor accumulators
   init(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
@@ -19,7 +23,14 @@ const Render = {
     window.addEventListener("resize", () => this.resize());
   },
   resize() {
-    this.DPR = Math.min(window.devicePixelRatio || 1, 2);
+    // B-014: low-end clamp — machines with few cores / little memory render at
+    // 1× pixels; the frame-time governor may step maxDPR down from there.
+    const hc = navigator.hardwareConcurrency || 8;
+    const dm = navigator.deviceMemory || 8;
+    this.lowEnd = hc <= 4 || dm <= 4;
+    let dpr = window.devicePixelRatio || 1;
+    if (this.lowEnd) dpr = Math.min(dpr, 1);
+    this.DPR = Math.max(0.5, Math.min(dpr, this.maxDPR));
     this.W = window.innerWidth;
     this.H = window.innerHeight;
     this.canvas.width = this.W * this.DPR;
@@ -27,8 +38,13 @@ const Render = {
     this.canvas.style.width = this.W + "px";
     this.canvas.style.height = this.H + "px";
     if (!this.mask) this.mask = document.createElement("canvas");
-    this.mask.width = this.W * this.DPR;
-    this.mask.height = this.H * this.DPR;
+    // B-014: the lighting mask is a soft darkness overlay — render it at half
+    // resolution and upscale on composite. Visually identical (smooth
+    // gradients, no hard edges), ~4× less fill per frame: the mask pass was
+    // the renderer's biggest cost (measured ~6 ms/frame in the CPU-rasterized
+    // test browser at 1440×740).
+    this.mask.width = Math.max(2, Math.ceil(this.W * this.DPR / 2));
+    this.mask.height = Math.max(2, Math.ceil(this.H * this.DPR / 2));
     this.maskCtx = this.mask.getContext("2d");
     const g = this.ctx.createRadialGradient(
       this.W / 2, this.H / 2, Math.min(this.W, this.H) * 0.34,
@@ -40,6 +56,23 @@ const Render = {
   shake(amp) {
     this.shakeAmp = Math.min(1, this.shakeAmp + amp);
     this.shakeT = 0.4;
+  },
+  // B-014: frame-time governor — sustained slowness steps the render scale
+  // down (never up; oscillation is worse than a soft image). 120-frame
+  // window (~2 s), 6 s cooldown between steps, floor at 1×.
+  qualityTick(dt) {
+    if (this.qCooldown > 0) { this.qCooldown -= dt; return; }
+    this.qAcc += dt; this.qN++;
+    if (this.qN < 120) return;
+    const avg = this.qAcc / this.qN;
+    this.qAcc = 0; this.qN = 0;
+    if (avg > 0.026 && this.DPR > 1) { // ~38 fps sustained
+      this.maxDPR = Math.max(1, this.maxDPR - 0.25);
+      this.qCooldown = 6;
+      console.info("[EMBERFALL] frame rate low (avg " + (avg * 1000).toFixed(1) +
+        " ms/frame) — render scale stepped down to " + this.maxDPR + "×");
+      this.resize();
+    }
   },
 };
 function shakeCamera(amp) { Render.shake(amp); }
@@ -93,8 +126,134 @@ function wallVisible(dun, x, y) {
 }
 
 // ---------- floor ----------
-function drawFloor(c, dun, baseOx, baseOy) {
+// B-014: the static per-tile floor paint — shared by the direct path and the
+// offscreen cache so the two can never drift. `noSeam` skips the Keep's
+// ember seam (it pulses with Render.time; the cache path draws it in a
+// small per-frame dynamic pass instead).
+function floorTileStatic(c, dun, x, y, sx, sy, noSeam) {
   const pal = Render.pal;
+  const t = dun.tiles[y * dun.w + x];
+  const hv = tileHash(x, y);
+  c.fillStyle = pal.floor[hv < 0.33 ? 0 : hv < 0.66 ? 1 : 2];
+  diamond(c, sx, sy);
+  c.fill();
+  c.strokeStyle = "rgba(0,0,0,0.22)";
+  c.lineWidth = 1;
+  c.stroke();
+  // B-015: per-tile wear / staining — flagstones sink, damp leaves moss
+  const h2 = tileHash(x * 7 + 3, y * 5 + 11);
+  if (h2 > 0.82) { // worn, sunken flagstone with inset seam
+    c.fillStyle = "rgba(0,0,0,0.10)";
+    diamond(c, sx, sy);
+    c.fill();
+    c.strokeStyle = "rgba(0,0,0,0.30)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(sx, sy - TH2 * 0.62);
+    c.lineTo(sx + TW2 * 0.62, sy);
+    c.lineTo(sx, sy + TH2 * 0.62);
+    c.lineTo(sx - TW2 * 0.62, sy);
+    c.closePath();
+    c.stroke();
+  } else if (h2 > 0.72) { // damp / moss stain
+    c.fillStyle = "rgba(96,112,62,0.07)";
+    c.beginPath();
+    c.ellipse(sx + (h2 - 0.77) * 60, sy + 2, TW2 * 0.55, TH2 * 0.55, 0, 0, TAU);
+    c.fill();
+  }
+  if (hv > 0.93) { // crack detail
+    c.strokeStyle = "rgba(0,0,0,0.4)";
+    c.beginPath();
+    c.moveTo(sx - 12 + hv * 24, sy - 5);
+    c.lineTo(sx + 4 - hv * 10, sy + 7);
+    c.stroke();
+  } else if (hv > 0.88) { // B-015: jagged hairline crack variant
+    c.strokeStyle = "rgba(0,0,0,0.3)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(sx - 10, sy - 3 + hv * 8);
+    c.lineTo(sx - 2, sy + 2);
+    c.lineTo(sx + 9, sy - 1);
+    c.stroke();
+  }
+  if (hv < 0.04) { // rare bone/rubble speck
+    c.fillStyle = "rgba(190,180,150,0.10)";
+    c.fillRect(sx - 4 + hv * 80, sy - 2, 3, 1.5);
+  }
+  // B-006: zone-specific floor character (deterministic overlays)
+  const hz = tileHash(x * 29 + 7, y * 31 + 13);
+  if (Render.zone === 1) {
+    if (hz < 0.10) { // ash drift — pale wind-laid smudge
+      c.fillStyle = "rgba(158,152,140,0.055)";
+      c.beginPath();
+      c.ellipse(sx + (hz - 0.05) * 50, sy + 1, TW2 * 0.6, TH2 * 0.55, 0, 0, TAU);
+      c.fill();
+    } else if (hz < 0.14) { // soot scorch — old fire left its mark
+      c.fillStyle = "rgba(10,8,6,0.16)";
+      c.beginPath();
+      c.ellipse(sx, sy, TW2 * 0.5, TH2 * 0.5, 0, 0, TAU);
+      c.fill();
+    }
+  } else if (Render.zone === 2) {
+    if (hz < 0.07) {
+      // glowing ember seam — the keep still burns below (pulsing; drawn
+      // inline here, and shared by any future cached-floor experiment)
+      if (!noSeam) floorTileSeam(c, sx, sy, hz);
+    } else if (hz < 0.13) { // scorch mark
+      c.fillStyle = "rgba(12,8,5,0.18)";
+      c.beginPath();
+      c.ellipse(sx, sy + 1, TW2 * 0.55, TH2 * 0.5, 0, 0, TAU);
+      c.fill();
+    }
+  } else if (Render.zone === 3) {
+    if (hz < 0.06) { // gold-inlaid diamond — royal floorwork
+      c.strokeStyle = "rgba(232,195,77,0.11)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(sx, sy - TH2 * 0.6);
+      c.lineTo(sx + TW2 * 0.6, sy);
+      c.lineTo(sx, sy + TH2 * 0.6);
+      c.lineTo(sx - TW2 * 0.6, sy);
+      c.closePath();
+      c.stroke();
+    } else if (hz < 0.09) { // crimson banner remnant
+      c.fillStyle = "rgba(122,30,36,0.12)";
+      c.fillRect(sx - 5, sy - 2 + hz * 30, 10, 3.2);
+    }
+  }
+  // B-015: static floor props — skull / rubble / bones on ~5% of tiles
+  // (B-006: prop set swaps per biome)
+  const h3 = tileHash(x * 13 + 5, y * 17 + 2);
+  if (h3 < 0.05 && t !== T.STAIRS_DOWN && t !== T.STAIRS_UP) {
+    drawFloorProp(c, sx, sy, h3 * 20, Render.zone);
+  }
+}
+
+// B-014: the pulsing ember seam of the Keep — animated, so it lives outside
+// the floor cache and is drawn per frame over the visible tiles.
+function floorTileSeam(c, sx, sy, hz) {
+  const pu = 0.5 + 0.5 * Math.sin(Render.time * 2.2 + hz * 90);
+  c.save();
+  c.globalCompositeOperation = "lighter";
+  c.strokeStyle = "rgba(255,120,40," + (0.10 + pu * 0.10).toFixed(3) + ")";
+  c.lineWidth = 1.2;
+  c.beginPath();
+  c.moveTo(sx - TW2 * 0.5, sy);
+  c.lineTo(sx - TW2 * 0.1, sy + TH2 * 0.18);
+  c.lineTo(sx + TW2 * 0.25, sy - TH2 * 0.12);
+  c.lineTo(sx + TW2 * 0.5, sy + TH2 * 0.05);
+  c.stroke();
+  c.restore();
+}
+
+// B-014: direct path — the floor renderer. The per-tile paint lives in
+// floorTileStatic (shared with the animated seam pass below). NOTE: an
+// offscreen floor cache was built and verified pixel-perfect this cycle, but
+// measured SLOWER than direct drawing in the CPU-rasterized test browser
+// (fixed blit cost > variable tile cost at these viewport sizes); it was
+// reverted on the data — see DEVELOPMENT_LOG cycle 17. Re-evaluate only on
+// GPU-composited hardware where the blit is a free textured quad.
+function drawFloor(c, dun, baseOx, baseOy) {
   const e = dun.explored;
   for (let y = 0; y < dun.h; y++) {
     for (let x = 0; x < dun.w; x++) {
@@ -105,109 +264,7 @@ function drawFloor(c, dun, baseOx, baseOy) {
       const sx = isoX(x + 0.5, y + 0.5), sy = isoY(x + 0.5, y + 0.5);
       if (sx + baseOx < -80 || sx + baseOx > Render.W + 80 ||
           sy + baseOy < -120 || sy + baseOy > Render.H + 120) continue;
-      const hv = tileHash(x, y);
-      c.fillStyle = pal.floor[hv < 0.33 ? 0 : hv < 0.66 ? 1 : 2];
-      diamond(c, sx, sy);
-      c.fill();
-      c.strokeStyle = "rgba(0,0,0,0.22)";
-      c.lineWidth = 1;
-      c.stroke();
-      // B-015: per-tile wear / staining — flagstones sink, damp leaves moss
-      const h2 = tileHash(x * 7 + 3, y * 5 + 11);
-      if (h2 > 0.82) { // worn, sunken flagstone with inset seam
-        c.fillStyle = "rgba(0,0,0,0.10)";
-        diamond(c, sx, sy);
-        c.fill();
-        c.strokeStyle = "rgba(0,0,0,0.30)";
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(sx, sy - TH2 * 0.62);
-        c.lineTo(sx + TW2 * 0.62, sy);
-        c.lineTo(sx, sy + TH2 * 0.62);
-        c.lineTo(sx - TW2 * 0.62, sy);
-        c.closePath();
-        c.stroke();
-      } else if (h2 > 0.72) { // damp / moss stain
-        c.fillStyle = "rgba(96,112,62,0.07)";
-        c.beginPath();
-        c.ellipse(sx + (h2 - 0.77) * 60, sy + 2, TW2 * 0.55, TH2 * 0.55, 0, 0, TAU);
-        c.fill();
-      }
-      if (hv > 0.93) { // crack detail
-        c.strokeStyle = "rgba(0,0,0,0.4)";
-        c.beginPath();
-        c.moveTo(sx - 12 + hv * 24, sy - 5);
-        c.lineTo(sx + 4 - hv * 10, sy + 7);
-        c.stroke();
-      } else if (hv > 0.88) { // B-015: jagged hairline crack variant
-        c.strokeStyle = "rgba(0,0,0,0.3)";
-        c.lineWidth = 1;
-        c.beginPath();
-        c.moveTo(sx - 10, sy - 3 + hv * 8);
-        c.lineTo(sx - 2, sy + 2);
-        c.lineTo(sx + 9, sy - 1);
-        c.stroke();
-      }
-      if (hv < 0.04) { // rare bone/rubble speck
-        c.fillStyle = "rgba(190,180,150,0.10)";
-        c.fillRect(sx - 4 + hv * 80, sy - 2, 3, 1.5);
-      }
-      // B-006: zone-specific floor character (deterministic overlays)
-      const hz = tileHash(x * 29 + 7, y * 31 + 13);
-      if (Render.zone === 1) {
-        if (hz < 0.10) { // ash drift — pale wind-laid smudge
-          c.fillStyle = "rgba(158,152,140,0.055)";
-          c.beginPath();
-          c.ellipse(sx + (hz - 0.05) * 50, sy + 1, TW2 * 0.6, TH2 * 0.55, 0, 0, TAU);
-          c.fill();
-        } else if (hz < 0.14) { // soot scorch — old fire left its mark
-          c.fillStyle = "rgba(10,8,6,0.16)";
-          c.beginPath();
-          c.ellipse(sx, sy, TW2 * 0.5, TH2 * 0.5, 0, 0, TAU);
-          c.fill();
-        }
-      } else if (Render.zone === 2) {
-        if (hz < 0.07) { // glowing ember seam — the keep still burns below
-          const pu = 0.5 + 0.5 * Math.sin(Render.time * 2.2 + hz * 90);
-          c.save();
-          c.globalCompositeOperation = "lighter";
-          c.strokeStyle = "rgba(255,120,40," + (0.10 + pu * 0.10).toFixed(3) + ")";
-          c.lineWidth = 1.2;
-          c.beginPath();
-          c.moveTo(sx - TW2 * 0.5, sy);
-          c.lineTo(sx - TW2 * 0.1, sy + TH2 * 0.18);
-          c.lineTo(sx + TW2 * 0.25, sy - TH2 * 0.12);
-          c.lineTo(sx + TW2 * 0.5, sy + TH2 * 0.05);
-          c.stroke();
-          c.restore();
-        } else if (hz < 0.13) { // scorch mark
-          c.fillStyle = "rgba(12,8,5,0.18)";
-          c.beginPath();
-          c.ellipse(sx, sy + 1, TW2 * 0.55, TH2 * 0.5, 0, 0, TAU);
-          c.fill();
-        }
-      } else if (Render.zone === 3) {
-        if (hz < 0.06) { // gold-inlaid diamond — royal floorwork
-          c.strokeStyle = "rgba(232,195,77,0.11)";
-          c.lineWidth = 1;
-          c.beginPath();
-          c.moveTo(sx, sy - TH2 * 0.6);
-          c.lineTo(sx + TW2 * 0.6, sy);
-          c.lineTo(sx, sy + TH2 * 0.6);
-          c.lineTo(sx - TW2 * 0.6, sy);
-          c.closePath();
-          c.stroke();
-        } else if (hz < 0.09) { // crimson banner remnant
-          c.fillStyle = "rgba(122,30,36,0.12)";
-          c.fillRect(sx - 5, sy - 2 + hz * 30, 10, 3.2);
-        }
-      }
-      // B-015: static floor props — skull / rubble / bones on ~5% of tiles
-      // (B-006: prop set swaps per biome)
-      const h3 = tileHash(x * 13 + 5, y * 17 + 2);
-      if (h3 < 0.05 && t !== T.STAIRS_DOWN && t !== T.STAIRS_UP) {
-        drawFloorProp(c, sx, sy, h3 * 20, Render.zone);
-      }
+      floorTileStatic(c, dun, x, y, sx, sy, false);
       if (t === T.STAIRS_DOWN) drawStairsDown(c, sx, sy);
       else if (t === T.STAIRS_UP) drawStairsUp(c, sx, sy);
     }
@@ -1441,7 +1498,10 @@ function lightHole(m, x, y, R) {
 
 function drawLighting(c, dun, ox, oy) {
   const m = Render.maskCtx;
-  m.setTransform(Render.DPR, 0, 0, Render.DPR, 0, 0);
+  // B-014: the mask runs at half resolution (see Render.resize) — the
+  // transform keeps every draw call in CSS-pixel coordinates as before
+  const ms = Render.DPR / 2;
+  m.setTransform(ms, 0, 0, ms, 0, 0);
   m.clearRect(0, 0, Render.W, Render.H);
   m.fillStyle = "rgba(3,2,8,0.84)";
   m.fillRect(0, 0, Render.W, Render.H);
@@ -1499,6 +1559,7 @@ function drawLighting(c, dun, ox, oy) {
 function renderGame(dun, dt) {
   const c = Render.ctx;
   Render.time += dt;
+  Render.qualityTick(dt); // B-014: frame-time governor (may resize the canvas)
   const k = 1 - Math.exp(-7 * dt);
   Render.camX = lerp(Render.camX, isoX(P.x, P.y), k);
   Render.camY = lerp(Render.camY, isoY(P.x, P.y) - 24, k);

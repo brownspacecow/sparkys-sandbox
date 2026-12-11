@@ -1352,3 +1352,122 @@ B-012 meta (daily seed / hall of fame — the ledger is the natural store),
 then B-007b remainder (/gold stacks). The ledger now carries variant
 loadouts for both classes — after a few real runs, `EmberfallTelemetry.report()`
 says which attunements actually win.
+
+## Cycle 17 — 2026-12-11 — B-014 performance pass: the data called the shots
+**Changed:**
+- **B-014 delivered (re-scoped by measurement)** — three pieces shipped,
+  two experiments built, verified, measured, and reverted on the data:
+  - **Low-end DPR clamp** (`Render.resize`): machines reporting
+    `hardwareConcurrency <= 4 || deviceMemory <= 4` render at 1× pixels
+    regardless of display density. Verified: a fake 2-core/2×-display env
+    clamps DPR 2 → 1.
+  - **Adaptive frame-time governor** (`Render.qualityTick`, ticked from
+    `renderGame`): a 120-frame rolling window; if average frame time stays
+    above 26 ms (~38 fps), `maxDPR` steps down 0.25 (floor 1×) with a 6 s
+    cooldown, then `resize()`. Never steps back up (oscillation is worse
+    than a soft image). Verified: 2× DPR env steps 2 → 1.75 → 1.5 on
+    sustained slow frames, cooldown holds, fast frames never step up,
+    console.info logs each step.
+  - **Half-resolution lighting mask** (`Render.resize` + `drawLighting`):
+    the darkness mask is a soft overlay with no hard edges — it now renders
+    at `DPR/2` scale and upscales on composite (the transform keeps every
+    draw call in CSS-pixel coordinates). ~4× less mask fill per frame.
+    Verified: pixel parity vs the full-res mask = 3.5% of pixels differ,
+    **max delta 2/255, mean 1.00** — visually identical (vision review:
+    smooth falloff, no pronounced banding).
+  - **Floor renderer refactor**: the per-tile floor paint moved into
+    `floorTileStatic(c, dun, x, y, sx, sy, noSeam)` with the pulsing Keep
+    seam extracted to `floorTileSeam`; `drawFloor` is now a slim loop over
+    the shared painter. `updateExplored` counts newly-marked tiles and bumps
+    `dun.exploredVersion` (fog-of-war change tracking — the hook any future
+    cache would hang off). Verified pixel-identical to the pre-refactor
+    `drawFloor` (see Results).
+- **Experiment A — offscreen floor cache (built, verified, REVERTED on
+  data)**: a world-space offscreen canvas (2688×1344 at depth 1, 3456×1728
+  at depth 7), painted incrementally off `exploredVersion`, blitted as one
+  visible-sub-rect `drawImage` per frame; animated parts (Keep seams, stair
+  glows) in a small dynamic pass; opaque `#07060a` backdrop so AA edges
+  accumulate exactly as on the live canvas; stairs baked at their row-major
+  position (drawing them after the blit bled their edge onto neighbouring
+  tiles — caught by the pixel diff, fixed, re-verified). Result:
+  **pixel-perfect — 0 differing pixels vs the direct path and vs the
+  pre-refactor code** at depth 1, depth 7 (13 live seams), stairs-down, and
+  a fully-explored map. But the flush-forced benchmarks said: floor path
+  **cached 1.06 ms vs direct 0.72 ms** per frame at full exploration
+  (1440×740 viewport, CPU-rasterized test browser) — the blit's fixed
+  ~1.6 Mpx copy costs more than the variable tile painting it replaces
+  (~600 visible tiles = 4.5% of a 16 ms frame). Reverted; the design +
+  numbers live here for a GPU-hardware re-evaluation (backlog B-020).
+- **Experiment B — pre-rendered light sprites (built, measured, REVERTED)**:
+  torch halos / mask holes / warm glows / shrine shimmer as cached radial
+  sprites instead of per-frame `createRadialGradient`. Measured **slower**
+  in the test browser (drawLighting 7.43 ms sprite vs 6.19 ms gradient —
+  the CPU rasterizer has a fast gradient path and a generic scaled-
+  drawImage path). Reverted to gradients.
+- Judgment calls (recorded):
+  - **Ship the measured, not the plausible.** Both experiments were
+    pixel-perfect and theoretically sound; the benchmarks disagreed with
+    the theory in the only environment available (headless Chromium =
+    SwiftShader CPU rasterization). GPU-composited browsers would likely
+    flip the floor-cache result (blit = free textured quad; the win there
+    is CPU command overhead: ~5k canvas calls/frame → ~10), but that is
+    unverifiable here — so it ships as a documented future re-evaluation
+    (B-020), not as speculative code.
+  - **Half-res mask kept despite the modest measured win** (6.19 → 6.08 ms
+    end-to-end here — the mask pass isn't purely fill-bound; the scaled
+    composite eats part of the savings). The mechanism is sound (4× less
+    fill-rate on GPU-composited low-end devices — exactly the backlog
+    target), parity is excellent (max 2/255), risk is nil.
+  - **Governor thresholds** (26 ms avg / 120 frames / 6 s cooldown / 1×
+    floor) are reasoned, not playtested on real weak hardware — recorded
+    as a KNOWN_ISSUE. The step-down direction is always safe (fewer
+    pixels).
+  - **Low-end heuristic** (`cores <= 4 || memory <= 4`) can misclassify
+    some devices; the clamp only ever reduces resolution, so a false
+    positive costs sharpness, never correctness.
+
+**Why:** Backlog #2 by ROI and the cycle-16 log's stated next priority —
+the 8-dir A* (cycle 12) and chain-blast particle bursts (cycle 16) widened
+the per-frame work, and v1.0's polish pillar wants 60 fps on weak machines.
+The honest outcome: the floor turned out NOT to be the hot spot the theory
+assumed (4.5% of frame time); the lighting pass is (~40%). The cycle
+delivers the guaranteed wins (DPR clamp, governor, mask fill-rate) and
+retires two plausible-but-unproven ideas with measurements instead of
+mythology.
+
+**Results (headless browser, 1440×740 viewport, all green, 0 JS errors):**
+- `node --check` clean across all 14 js files.
+- **Pixel-parity harness** (RAF frozen, dust stubbed, camera/time/shake
+  pinned, integer viewport via CDP device-metrics): three-way frame diff —
+  new-direct vs cached vs the verbatim pre-cycle `drawFloor` extracted from
+  git HEAD: **0 differing pixels** (depth 1; re-verified at depth 7 with
+  13 live seams, at the stairs-down tile, and on a fully-explored map).
+  Subpixel camera offsets resample the cached floor (mean ~2/255) — one of
+  the reasons the cache didn't earn its keep anyway.
+- **Incremental fog painting**: `exploredVersion` tracking verified live —
+  painted count == explored count after walks (163/163, 137/137), depth
+  transitions rebuild the cache correctly (54×54 → 3456×1728).
+- **Governor/clamp**: all five assertions green (step-down ×2, cooldown
+  hold, no step-up, low-end clamp, restore).
+- **Half-res mask**: parity max 2/255 (3.5% of pixels, mean 1.00);
+  lighting pass 6.19 → 6.08 ms in this environment.
+- **Live playtest**: run started via the real Descend button; click-to-walk
+  orders executed (pathfinding + movement + fog growth 137 → 183 verified);
+  depth transition to 7 (29 monsters, zone-2 palette) and back; error array
+  empty at every checkpoint; DPR stayed 1/maxDPR 2 (governor correctly
+  silent at ~16 ms frames).
+- **Screenshot-reviewed** (vision): both biomes render cleanly — smooth
+  torch falloff, no banding from the half-res mask, correct depth sorting,
+  HUD/minimap intact. The flagged "black diamond under the player" is the
+  pre-existing STAIRS_UP entry tile (pixel-proven identical to the old
+  renderer); the "detached wall block" is pre-existing wall-visibility at
+  the explored frontier.
+- Test server killed; working tree limited to js/dungeon.js + js/render.js
+  + the four standing docs.
+
+**Next priorities:** B-012 meta (daily seed / run history / hall of fame —
+the cycle-15 ledger is the natural store), then B-017 door frames, then
+B-007b remainder (/gold stacks). B-020 (floor-cache re-evaluation on
+GPU-composited hardware) stays parked until real hardware or user reports
+say the floor is the bottleneck — the lighting pass (~40% of frame time)
+is where any further perf work should look first.

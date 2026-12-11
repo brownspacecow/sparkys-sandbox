@@ -5,11 +5,11 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
-| 2 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan and cycle-16 chain blasts add particle bursts — the cache pass pays off more now | todo |
-| 3 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame — and the cycle-15 run ledger is now the natural store for run history | todo |
-| 4 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
-| 5 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 1 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame — and the cycle-15 run ledger is the natural store for run history. Top ROI after B-014 shipped | todo |
+| 2 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
+| 3 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
+| 4 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 5 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
 
@@ -134,3 +134,17 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   75%/hop, 8-hop cap). Runes pair into builds: ▲✦ offense, ●✚ tanky crit
   choir, ■◆ guarded choir. `corpseBlastAt` refactor + `P.armorVariant`
   tracking. Completes the v0.2 milestone. See DEVELOPMENT_LOG cycle 16.
+- **B-014 (cycle 17): performance pass — shipped on the data, not the
+  theory** — (1) low-end DPR clamp: devices reporting ≤4 cores or ≤4 GB
+  memory render at 1× pixels; (2) adaptive frame-time governor: sustained
+  >26 ms frames step maxDPR down 0.25 (floor 1×, 6 s cooldown, never up),
+  `Render.qualityTick` logged per step; (3) half-resolution lighting mask
+  (soft overlay, upscaled on composite; parity max 2/255, ~4× less mask
+  fill); (4) floor renderer refactor — `floorTileStatic`/`floorTileSeam`
+  shared painters + `dun.exploredVersion` fog-change tracking, verified
+  pixel-identical to the pre-cycle renderer (0-diff three-way frame diff).
+  The planned offscreen floor cache was built + pixel-verified (0-diff at
+  depths 1/7, stairs, full map) but measured SLOWER than direct drawing in
+  the CPU-rasterized test browser and was reverted — parked as B-020 for
+  GPU-hardware re-evaluation. Light-sprite experiment also measured slower
+  and reverted. See DEVELOPMENT_LOG cycle 17.
