@@ -1,8 +1,9 @@
 "use strict";
 /* ============================================================
    EMBERFALL — classes: base stats, growth, skill metadata (B-003)
-   Two original classes; skill bars, unlock toasts and the menu
-   controls card are all generated from this table.
+   Three original classes (B-025 adds the Duskshot); skill bars,
+   unlock toasts and the menu controls card are all generated
+   from this table.
    ============================================================ */
 
 const CLASSES = {
@@ -70,6 +71,51 @@ const CLASSES = {
         variants: [
           { id: "shatterBlast", rune: "tooth", unlock: 5, name: "Shatter Blast", desc: "+50% damage" },
           { id: "graveChain", rune: "gale", unlock: 7, name: "Grave Chain", desc: "the blast leaps through nearby corpses" },
+        ] },
+    ],
+  },
+  // B-025: the third archetype — precision/ranged. The Duskshot is the
+  // roster's first ranged class: her basic attack IS a projectile
+  // (updatePlayer fires fireShot instead of tryStrike while a target is
+  // within bow range), and every skill rides existing mechanics only —
+  // projectiles with pierce/knockback/drain (the B-009 patterns), fan
+  // geometry (Scattershot), a dash on the existing invuln window. No new
+  // status systems, no new entity types. The attunement system is
+  // class-agnostic, so the variants below light up the same badges,
+  // toasts, tooltips and telemetry as the other two classes' — the runes
+  // pair into builds: ✚▲ the piercing marksman (Keenshot/Rending Shot),
+  // ✦▲ the arrow storm (Galestorm/Siege Volley), ✦■ the slippery step
+  // (Longstep/Breaking Step), ▲● the draining finisher (Skewer/Soulbrand).
+  ranger: {
+    id: "ranger",
+    name: "Duskshot",
+    glyph: "➹",
+    tagline: "Sight before strike. Silence after.",
+    blurb: "A hunter of the dusk depths: she kills at arrow length, reads the room, and is never where the blow lands.",
+    // Frail but precise: the highest crit and the fastest feet on the
+    // roster, no fire scaling and no choir — everything rides the quiver
+    // and the wind. Growth is between the Emberblade and the Choir.
+    base: { hp: 56, mp: 36, dmg: [2, 5], crit: 9, spd: 4.5, hpLvl: 8, mpLvl: 6, dmgMinLvl: 1, dmgMaxLvl: 2 },
+    skills: [
+      { id: "shot", glyph: "➹", key: "LMB", name: "Duskshot", unlock: 1, cd: 0.5, desc: "ranged arrow · no mana",
+        variants: [
+          { id: "keenshot", rune: "eye", unlock: 3, name: "Keenshot", desc: "+15% crit on the shot" },
+          { id: "rendshot", rune: "tooth", unlock: 6, name: "Rending Shot", desc: "pierces 2 foes · +20% damage" },
+        ] },
+      { id: "volley", glyph: "⁂", key: "Q / RMB", name: "Gale Volley", unlock: 2, cd: 2.2, desc: "fan of five arrows · 10 mana",
+        variants: [
+          { id: "galestorm", rune: "gale", unlock: 5, name: "Galestorm", desc: "seven arrows, wider fan" },
+          { id: "siege", rune: "tooth", unlock: 7, name: "Siege Volley", desc: "three heavy arrows · knockback" },
+        ] },
+      { id: "windstep", glyph: "≋", key: "W", name: "Windstep", unlock: 3, cd: 4, desc: "dash on the wind · brief invulnerability · 6 mana",
+        variants: [
+          { id: "longstep", rune: "gale", unlock: 4, name: "Longstep", desc: "the dash reaches 50% further" },
+          { id: "breaking", rune: "ward", unlock: 6, name: "Breaking Step", desc: "the dash shoves nearby foes back" },
+        ] },
+      { id: "impale", glyph: "↟", key: "E", name: "Impaling Arrow", unlock: 4, cd: 6, desc: "heavy shot · heavy damage · 14 mana",
+        variants: [
+          { id: "skewer", rune: "tooth", unlock: 5, name: "Skewer", desc: "+22% damage · heavier knockback" },
+          { id: "soulbrand", rune: "bone", unlock: 7, name: "Soulbrand", desc: "heals 30% of the damage dealt" },
         ] },
     ],
   },

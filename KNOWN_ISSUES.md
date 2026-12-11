@@ -5,6 +5,22 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Duskshot (cycle 28, B-025) is probe-verified but unplaytested — every
+  number is exact (gates, ×1.2/×1.8/×2.2 bands, pierce 2, dash 2.4/3.6 +
+  0.25 s invuln, knockback 3.4/5.2/6.5, drain 30%, Keenshot 25% vs 9% base
+  crit over 120 shots), but the *feel* needs live play: is the ranged basic
+  (ARROW_RANGE 8, auto-fire on a targeted monster) comfortable, does the
+  five-arrow volley read as a clear, does the 0.25 s invuln dash feel like a
+  dodge or an exploit, is the frailty (56 hp) fair at depth? Single knobs:
+  `ARROW_RANGE` + the cast-function constants in js/world.js, the variant
+  table in js/classes.js; the ledger tracks the class + variant loadouts, so
+  real tuning data accumulates from the first Duskshot run.
+- [low] The HUD level label can go stale after a level-up kill — `killMonster`
+  calls `UI.updateTop()` BEFORE `gainXp` (js/monsters.js), so a kill that
+  levels the player shows the old "Lv N" until the next kill/gold pickup/depth
+  change (pre-existing since cycle 6; cosmetic, self-healing; the banner and
+  unlock toasts still fire on time). One-line lever: move the `updateTop()`
+  call after `gainXp`. Tracked as backlog B-027.
 - [low] The B-026 combat/depth hints are probe-verified but unplaytested
   (cycle 27) — the four new hints (champion wake / warden-floor arrival /
   tier run-start / first Tab open) fire at the right moments, dedupe

@@ -228,6 +228,23 @@ const AudioEngine = (() => {
       tone({ type: "square", f0: 880, f1: 480, dur: 0.05, vol: 0.055 });
       noise({ dur: 0.05, vol: 0.09, f0: 2100, f1: 750, type: "bandpass", q: 3 });
     },
+    // B-025: Duskshot
+    bowShot() { // string snap + the arrow's whisper
+      tone({ type: "triangle", f0: 340, f1: 150, dur: 0.06, vol: 0.11 });
+      noise({ dur: 0.1, vol: 0.05, f0: 2400, f1: 700, type: "bandpass", q: 2 });
+    },
+    volley() { // a fan of strings, staggered
+      [0, 50, 100].forEach((ms, i) => setTimeout(() => {
+        tone({ type: "triangle", f0: 300 + i * 45, f1: 135, dur: 0.055, vol: 0.08 });
+      }, ms));
+    },
+    windstep() { // a breath of wind through the dark
+      noise({ dur: 0.28, vol: 0.13, f0: 380, f1: 1900, type: "bandpass", q: 0.7 });
+    },
+    impale() { // a heavy draw and release
+      tone({ type: "sawtooth", f0: 190, f1: 62, dur: 0.13, vol: 0.13 });
+      noise({ dur: 0.12, vol: 0.09, f0: 1900, f1: 420 });
+    },
     // B-005: bosses
     bossRoar() { // deep dual-saw growl + sub rumble
       tone({ type: "sawtooth", f0: 65, f1: 38, dur: 1.1, vol: 0.3 });

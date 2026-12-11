@@ -5,11 +5,31 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-025 | **Third original class** (v0.5 roster seed) — the roster is two classes; a third archetype (precision/ranged or a wardens-style bruiser) completes the v0.5 "2–3 more original classes" goal | Completes a milestone, but large effort (stats + kit + rendering + variants + balance) — its own cycle. The CLASSES/skill-bar/variant systems are proven across two classes, so it is additive, not exploratory. Seed from ROADMAP v0.5 | todo |
+| 1 | B-027 | **HUD level-label freshness** — move the `UI.updateTop()` call in `killMonster` AFTER `gainXp` (js/monsters.js) | The five-minute fix cycle 28 logged: a level-up kill currently shows the stale "Lv N" until the next kill/gold/depth refresh. One-line reorder, zero risk, real polish (Pillar 1: the HUD should tell the truth the moment it changes). | todo |
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-025 (cycle 28): the third original class — Duskshot, precision/ranged.**
+  The roster's first ranged archetype: a frail, high-crit huntress whose
+  basic attack IS a projectile (ARROW_RANGE 8 — she holds bow length and
+  auto-fires the targeted monster, closing in on farther ones), with Gale
+  Volley (five-arrow fan), Windstep (2.4-tile invuln dash) and Impaling
+  Arrow (heavy knockback shot) — and eight rune-attuned variants (Keenshot /
+  Rending Shot / Galestorm / Siege Volley / Longstep / Breaking Step /
+  Skewer / Soulbrand) on the class-agnostic attunement system. Every effect
+  rides existing mechanics (pierce, crit re-roll, knockback, drain, fan
+  geometry, the invuln window) — no new status systems. Bow + arrow
+  rendering, Notched Shortbow starter, four new sfx, third menu card.
+  Verified: 60/60 node integrity probes, every variant's math exact through
+  deterministic roll stubs, Keenshot's re-roll live (25% vs 8.3% crit over
+  120 shots), pierce/knockback/drain/lifesteal all measured live, dash
+  geometry exact + wall-safe, badges/toasts/telemetry free, vision-reviewed
+  (bow, arrows, glyphs — no tofu), Emberblade/Bone Choir/Tab/I/shrine/
+  click-to-move regressions green, 0 JS errors. Completes the v0.5 roster
+  goal per the backlog's recorded reading (see ROADMAP). See
+  DEVELOPMENT_LOG cycle 28.
 
 - **B-026 (cycle 27): combat & depth teaching hints.** The cycle-26
   `hint()` mechanism extended to the non-loot half of the game — four

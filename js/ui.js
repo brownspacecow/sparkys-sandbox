@@ -199,12 +199,15 @@ const UI = {
   // 0,1 cooldown state for a skill button
   skillCdOf(sk) {
     switch (sk.id) {
-      case "strike": case "rend": return [P.attackCd, sk.cd];
+      case "strike": case "rend": case "shot": return [P.attackCd, sk.cd]; // B-025: the shot rides the swing cooldown
       case "bolt": return [P.boltCd, sk.cd];
       case "summon": return [P.summonCd, sk.cd];
       case "nova": return [P.novaCd, sk.cd];
       case "armor": return [P.armorCd, sk.cd];
       case "explosion": return [P.explCd, sk.cd];
+      case "volley": return [P.volleyCd, sk.cd]; // B-025
+      case "windstep": return [P.stepCd, sk.cd];
+      case "impale": return [P.impaleCd, sk.cd];
       default: return [0, 1];
     }
   },

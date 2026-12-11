@@ -284,10 +284,12 @@ function slotLabelOf(it) {
 }
 
 function starterGear(classId) {
-  // B-003: each class opens with its own worn weapon
+  // B-003: each class opens with its own worn weapon; B-025: the Duskshot's bow
   const wpn = classId === "bone"
     ? { base: "Cracked Bone Staff", stats: { dmgMin: 1, dmgMax: 4 } }
-    : { base: "Worn Sword", stats: { dmgMin: 2, dmgMax: 5 } };
+    : classId === "ranger"
+      ? { base: "Notched Shortbow", stats: { dmgMin: 2, dmgMax: 4 } }
+      : { base: "Worn Sword", stats: { dmgMin: 2, dmgMax: 5 } };
   return {
     weapon: { id: ++ITEM_UID, slot: "weapon", rarity: "common", ilvl: 1, base: wpn.base, name: wpn.base, stats: wpn.stats, affixes: [], flavor: "", sockets: 0, runes: [] },
     helm: null, chest: null, boots: null, ringA: null, ringB: null, amulet: null,

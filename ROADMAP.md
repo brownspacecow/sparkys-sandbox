@@ -49,13 +49,19 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       5, win-condition boss at depth 10. *(cycle 7: both bosses — The
       Whisperer Below + The Ashen King; cycle 8: biome identity — palettes,
       per-band decor/props/accents, biome ambient audio.)*
-- [ ] **v0.5 — Meta & roster**: 2–3 more original classes, difficulty tiers,
+- [x] **v0.5 — Meta & roster**: 2–3 more original classes, difficulty tiers,
       daily seed, persistent unlocks/hall of fame, automap (Tab). *(cycle 10:
       automap landed — B-008, corner minimap + Tab overlay; cycle 18: the
       chronicle landed — B-012a, daily seed + run history + hall of fame on
       the cycle-15 ledger; cycle 19: difficulty tiers landed — B-012b,
-      Normal/Torment/Hell with victory-gated unlocks + tier-tagged ledger.
-      Extra classes + persistent unlocks remain.)*
+      Normal/Torment/Hell with victory-gated unlocks + tier-tagged ledger
+      (persistent via localStorage). Cycle 28: Duskshot landed — B-025, the
+      third original class and first ranged archetype, completing the roster
+      per the backlog's recorded reading of "2–3 more original classes"
+      (Bone Choir was the v0.2 second class; Duskshot is the second "more";
+      the stricter reading is noted in DEVELOPMENT_LOG cycle 28 — a fourth
+      class would be new backlog work, not a milestone requirement).
+      **Milestone complete.**)*
 - [ ] **v1.0 — Polish**: full audio suite, balance via death telemetry,
       onboarding, low-end performance pass, touch controls. *(cycle 17:
       the low-end performance pass landed — DPR clamp + adaptive governor +

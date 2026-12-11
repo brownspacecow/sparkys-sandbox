@@ -22,6 +22,7 @@ const P = {
   lastHurtBy: null, burnBy: null, // B-011: who struck/burned us last — death telemetry
   shopWalk: false, // B-018: walking to the shrine to trade
   summonCd: 0, armorCd: 0, explCd: 0,       // B-003: Bone Choir skill cooldowns
+  volleyCd: 0, stepCd: 0, impaleCd: 0,      // B-025: Duskshot skill cooldowns
   armorT: 0, armorAbsorb: 0,                // B-003: Bone Armor buff
   armorVariant: null,                       // B-019: which attuned plate is up (emberShroud burns attackers)
 };
@@ -345,6 +346,134 @@ function castNova() {
   }
 }
 
+// ---------- B-025: Duskshot — the ranged kit ----------
+// The third class fights at arrow length. Her basic attack is a projectile:
+// updatePlayer fires fireShot() instead of tryStrike() while a target is
+// within bow range. Every effect rides existing mechanics — projectiles
+// with pierce/crit re-roll (the B-009 Threadneedle pattern), knockback
+// (tryStrike), fan geometry (Scattershot), a dash on the existing invuln
+// window — so there are no new status systems to tune or balance.
+const ARROW_RANGE = 8; // tiles — the bow's comfortable killing distance
+
+function fireShot(aimX, aimY) {
+  if (!P.alive || P.attackCd > 0) return false;
+  P.attackCd = 0.5;
+  const a = Math.atan2(aimY - P.y, aimX - P.x);
+  P.faceX = Math.cos(a); P.faceY = Math.sin(a);
+  P.swingT = 0.22; P.swingDir *= -1; // the bow-draw animation
+  AudioEngine.sfx.bowShot();
+  const v = activeVariant("shot");
+  const roll = playerDamageRoll();
+  const proj = {
+    x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,
+    vx: Math.cos(a) * 13, vy: Math.sin(a) * 13,
+    r: 0.2, life: 0.95, dmg: roll.total + 1,
+    from: "player", fire: false, arrow: true, basic: true, crit: roll.crit,
+  };
+  if (v && v.id === "keenshot" && !roll.crit && chance(0.15)) {
+    // B-025 Keenshot: the Eye's precision re-rolls a crit on top of the
+    // base chance (the same contract as B-009 Threadneedle's +10%)
+    proj.dmg = Math.round(proj.dmg * 1.8);
+    proj.crit = true;
+  }
+  if (v && v.id === "rendshot") {
+    // B-025 Rending Shot: the arrow bites through two foes
+    proj.dmg = Math.round(proj.dmg * 1.2);
+    proj.pierce = 2;
+    proj.hitSet = new Set();
+  }
+  projectiles.push(proj);
+  return true;
+}
+
+function castVolley(aimX, aimY) {
+  if (!P.alive) return;
+  if (P.level < 2) { UI.toast("Gale Volley unlocks at level 2"); return; }
+  if (P.volleyCd > 0) return;
+  if (P.mp < 10) { UI.toast("Not enough mana"); return; }
+  P.mp -= 10;
+  P.volleyCd = 2.2;
+  const a = Math.atan2(aimY - P.y, aimX - P.x);
+  P.faceX = Math.cos(a); P.faceY = Math.sin(a);
+  const v = activeVariant("volley");
+  AudioEngine.sfx.volley();
+  let n = 5, spread = 0.44, pct = 0.55, kb = 0;
+  if (v && v.id === "galestorm") { n = 7; spread = 0.66; } // B-025 Galestorm
+  if (v && v.id === "siege") { n = 3; spread = 0.3; pct = 0.85; kb = 3.4; } // B-025 Siege Volley
+  for (let i = 0; i < n; i++) {
+    const off = n > 1 ? -spread + (2 * spread * i) / (n - 1) : 0;
+    const aa = a + off;
+    const roll = playerDamageRoll();
+    projectiles.push({
+      x: P.x + Math.cos(aa) * 0.45, y: P.y + Math.sin(aa) * 0.45,
+      vx: Math.cos(aa) * 12.5, vy: Math.sin(aa) * 12.5,
+      r: 0.2, life: 0.85,
+      dmg: Math.max(1, Math.round((roll.total + 2) * pct)),
+      from: "player", fire: false, arrow: true, kb, crit: roll.crit,
+    });
+  }
+}
+
+function castWindstep() {
+  if (!P.alive) return;
+  if (P.level < 3) { UI.toast("Windstep unlocks at level 3"); return; }
+  if (P.stepCd > 0) return;
+  if (P.mp < 6) { UI.toast("Not enough mana"); return; }
+  P.mp -= 6;
+  P.stepCd = 4;
+  const v = activeVariant("windstep");
+  const reach = v && v.id === "longstep" ? 3.6 : 2.4; // B-025 Longstep: +50%
+  // dash where you are already going, else where you are looking
+  let dx = P.vx, dy = P.vy;
+  if (Math.hypot(dx, dy) < 0.3) { dx = P.faceX; dy = P.faceY; }
+  const dm = Math.hypot(dx, dy) || 1;
+  dx /= dm; dy /= dm;
+  AudioEngine.sfx.windstep();
+  const steps = 8;
+  for (let i = 0; i < steps; i++) {
+    moveWithCollision(P, (dx * reach) / steps, (dy * reach) / steps, P.r, GAME.dun);
+  }
+  burstParticles(P.x, P.y, "#8fd8ff", 14, 2.6); // the gale-blue trail
+  P.invulnT = Math.max(P.invulnT, 0.25); // the dodge window — brief, on a 4 s cd
+  if (v && v.id === "breaking") {
+    // B-025 Breaking Step: the dash doubles as a panic button
+    for (const m of monsters) {
+      if (m.dead) continue;
+      const d2 = dist2(m.x, m.y, P.x, P.y);
+      if (d2 < 4.84) { // 2.2 tiles
+        const kd = Math.sqrt(d2) || 1;
+        m.vx += ((m.x - P.x) / kd) * 4.2;
+        m.vy += ((m.y - P.y) / kd) * 4.2;
+      }
+    }
+  }
+}
+
+function castImpale(aimX, aimY) {
+  if (!P.alive) return;
+  if (P.level < 4) { UI.toast("Impaling Arrow unlocks at level 4"); return; }
+  if (P.impaleCd > 0) return;
+  if (P.mp < 14) { UI.toast("Not enough mana"); return; }
+  P.mp -= 14;
+  P.impaleCd = 6;
+  const a = Math.atan2(aimY - P.y, aimX - P.x);
+  P.faceX = Math.cos(a); P.faceY = Math.sin(a);
+  P.swingT = 0.22; P.swingDir *= -1;
+  AudioEngine.sfx.impale();
+  const v = activeVariant("impale");
+  const roll = playerDamageRoll();
+  let mult = 1.8, kb = 5.2, drain = 0;
+  if (v && v.id === "skewer") { mult = 2.2; kb = 6.5; } // B-025 Skewer
+  if (v && v.id === "soulbrand") drain = 0.3; // B-025 Soulbrand: the arrow pays for itself
+  projectiles.push({
+    x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,
+    vx: Math.cos(a) * 14, vy: Math.sin(a) * 14,
+    r: 0.26, life: 1.0,
+    dmg: Math.max(1, Math.round((roll.total + 3) * mult)),
+    from: "player", fire: false, arrow: true, kb, drain, crit: roll.crit,
+  });
+}
+
 function drinkPotion(which) {
   if (!P.alive || P.potionCd > 0) return;
   if (which === "hp") {
@@ -477,8 +606,24 @@ function updateProjectiles(dt, dun) {
         if (b.hitSet && b.hitSet.has(m)) continue; // B-009: pierce bolts don't re-hit
         const rr = b.r + m.r;
         if (dist2(b.x, b.y, m.x, m.y) < rr * rr) {
-          damageMonster(m, b.dmg, { fire: b.fire, burnDps: 2 + P.level * 0.4 });
-          addText(m.x, m.y - m.r - 0.35, String(b.dmg), "#ff9a4d", false);
+          damageMonster(m, b.dmg, { fire: b.fire, burnDps: 2 + P.level * 0.4, crit: b.crit });
+          // B-025: arrows read silver (gold on crit); fire bolts keep their ember orange
+          addText(m.x, m.y - m.r - 0.35, String(b.dmg),
+            b.crit ? "#ffe14d" : b.arrow ? "#cfe0f0" : "#ff9a4d", !!b.crit);
+          if (b.kb) { // B-025: heavy arrows shove — away from the bow
+            const kd = Math.hypot(m.x - P.x, m.y - P.y) || 1;
+            m.vx += ((m.x - P.x) / kd) * b.kb;
+            m.vy += ((m.y - P.y) / kd) * b.kb;
+          }
+          if (b.drain) { // B-025 Soulbrand: 30% of the damage dealt comes back as life
+            P.hp = Math.min(P.stats.maxHp, P.hp + Math.max(1, Math.round(b.dmg * b.drain)));
+          }
+          if (b.basic && P.stats.lifesteal > 0) {
+            // B-025: the basic shot steals life like a melee swing does
+            // (marked basic so Cinder Bolt's balance is untouched)
+            const heal = Math.max(1, Math.round(b.dmg * P.stats.lifesteal / 100));
+            P.hp = Math.min(P.stats.maxHp, P.hp + heal);
+          }
           if (b.pierce > 0) {
             // B-009 Threadneedle: one bite per frame, the bolt flies on
             b.hitSet.add(m);
@@ -801,6 +946,9 @@ function updatePlayer(dt, dun) {
   P.summonCd = Math.max(0, P.summonCd - dt); // B-003
   P.armorCd = Math.max(0, P.armorCd - dt);
   P.explCd = Math.max(0, P.explCd - dt);
+  P.volleyCd = Math.max(0, P.volleyCd - dt); // B-025
+  P.stepCd = Math.max(0, P.stepCd - dt);
+  P.impaleCd = Math.max(0, P.impaleCd - dt);
   P.armorT = Math.max(0, P.armorT - dt);
   if (P.armorT <= 0) { P.armorAbsorb = 0; P.armorVariant = null; } // B-019: the shroud fades with the plate
   P.potionCd = Math.max(0, P.potionCd - dt);
@@ -851,7 +999,9 @@ function updatePlayer(dt, dun) {
   } else if (P.target && !P.target.dead) {
     const tm = P.target;
     const d = dist(P.x, P.y, tm.x, tm.y);
-    const reach = 1.5 + tm.r;
+    // B-025: the Duskshot holds bow length instead of closing to melee —
+    // she stops at arrow range and fires; farther targets still get closed
+    const reach = GAME.classId === "ranger" ? ARROW_RANGE : 1.5 + tm.r;
     if (d > reach) {
       P.repathT -= dt;
       if (!P.path.length || P.repathT <= 0) {
@@ -862,7 +1012,10 @@ function updatePlayer(dt, dun) {
     } else {
       P.path = [];
       P.vx = P.vy = 0;
-      if (P.attackCd <= 0) tryStrike(dun);
+      if (P.attackCd <= 0) {
+        if (GAME.classId === "ranger") fireShot(tm.x, tm.y); // B-025
+        else tryStrike(dun);
+      }
     }
   } else if (P.path.length) {
     P.moving = followPath(dt, dun);

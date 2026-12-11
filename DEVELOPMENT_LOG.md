@@ -2428,3 +2428,168 @@ Judgment calls (recorded):
 **Next priorities:** B-025 third original class (now the only ranked todo —
 completes the v0.5 roster goal; large, its own cycle), then B-023b (watch) /
 B-020 (parked, needs GPU-verified hardware).
+
+---
+
+## Cycle 28 — 2026-12-11 — B-025: the third original class — Duskshot, precision/ranged
+
+**Changed:**
+- **B-025 implemented** — the roster's third class and its first ranged
+  archetype, completing the v0.5 goal per the backlog's recorded reading.
+  Files: js/classes.js (data), js/world.js (kit + projectile extensions),
+  js/main.js (dispatch + tap-cast helpers + class validation), js/ui.js
+  (cooldown mapping), js/render.js (bow + arrow rendering), js/items.js
+  (starter weapon), js/audio.js (4 sfx), index.html (third class card).
+  - **The class — Duskshot (➹)**: "Sight before strike. Silence after."
+    Frail but precise — the highest crit (9%) and fastest feet (4.5) on the
+    roster, no fire scaling, no choir; 56 hp / 36 mp, growth between the
+    Emberblade and the Choir. Opens with a Notched Shortbow (+2–4).
+  - **The ranged basic attack** — the roster's first: `fireShot()` replaces
+    `tryStrike()` for the ranger in `updatePlayer`. A targeted monster is
+    engaged at **ARROW_RANGE (8 tiles)** — she holds bow length and fires
+    (verified: 0 movement at 6 tiles, A* close-in at 12.8); farther targets
+    are closed on. Arrows are silver-tinted projectiles (`arrow: true`,
+    `fire: false`) that render as shafts, not fire orbs.
+  - **The kit** (4 skills, unlocks 1/2/3/4):
+    - **Duskshot** (LMB, cd 0.5, no mana): the basic arrow.
+    - **Gale Volley** (Q/RMB, Lv2, cd 2.2, 10 mana): a fan of five arrows
+      at 55% each (±25°).
+    - **Windstep** (W, Lv3, cd 4, 6 mana): a 2.4-tile dash on the existing
+      invuln window (0.25 s) — dash direction is current motion, else
+      facing; wall-safe via `moveWithCollision`; gale-blue particle trail.
+    - **Impaling Arrow** (E, Lv4, cd 6, 14 mana): a heavy ×1.8 shot with
+      knockback 5.2.
+  - **Eight rune-attuned variants** on the class-agnostic attunement system
+    (badges/toasts/tooltips/telemetry rode in free): Keenshot (✚ Lv3, +15%
+    crit re-roll — the Threadneedle contract) / Rending Shot (▲ Lv6,
+    pierce 2, +20% dmg) · Galestorm (✦ Lv5, seven arrows, wider fan) /
+    Siege Volley (▲ Lv7, three heavy arrows at 85%, knockback) · Longstep
+    (✦ Lv4, dash +50% reach) / Breaking Step (■ Lv6, the dash shoves foes
+    within 2.2 tiles, impulse 4.2) · Skewer (▲ Lv5, ×2.2, kb 6.5) /
+    Soulbrand (● Lv7, heals 30% of the damage dealt). The runes pair into
+    builds: ✚▲ the piercing marksman, ✦▲ the arrow storm, ✦■ the slippery
+    step, ▲● the draining finisher.
+  - **Projectile hit extensions** (world.js): arrows carry optional `kb`
+    (shove away from the bow), `drain` (Soulbrand's 30% heal), `basic`
+    (lifesteal applies to the basic shot only — Cinder Bolt's balance is
+    deliberately untouched) and `crit` (crit sfx + gold damage text now
+    ride ALL player projectiles, a small feel win for the Emberblade too).
+  - **Rendering**: the Duskshot carries a bow (limb arc bulging toward the
+    aim, strung between the tips, nocked arrow for the first half of the
+    swing); her arrows join the existing arrow rendering (shaft + head);
+    fire bolts keep their glow. Third class card in the menu (the flex row
+    wraps — verified no overflow).
+- Judgment calls (recorded):
+  - **Precision/ranged over a bruiser** — the backlog offered both
+    archetypes; the roster had two melee-leaning classes (a melee bruiser
+    and a melee staff + summoner), so the ranged gap was the real one.
+  - **Every effect uses existing mechanics only** — projectiles with
+    pierce/crit re-roll/knockback (the B-009 patterns), fan geometry
+    (Scattershot), a dash on the existing `invulnT` window. No new status
+    systems (no monster slow — the cycle-14 stance held), no new entities.
+  - **Auto-fire on target, not auto-fire on proximity** — the ranger only
+    looses when a target is set (a click order); ground clicks stay pure
+    move orders. D2-like: attacking is a decision, not a reflex.
+  - **Windstep's invuln is 0.25 s on a 4 s cd** — a dodge, not immunity;
+    it stacks via `max()` with the post-hit 0.5 s window (no exploit:
+    both are short and the dash has a committed direction).
+  - **Soulbrand heals on hit, kill or no kill** — the damage was dealt;
+    the heal rides the projectile's `drain` field at hit time.
+  - **The `basic` lifesteal marker** — only the basic shot steals life
+    (like a melee swing); giving Cinder Bolt lifesteal too would have
+    re-tuned the Emberblade under cover of a new class.
+  - **v0.5 milestone checked** — the backlog's B-025 entry explicitly
+    ranked this class as completing the v0.5 "2–3 more original classes"
+    goal (Bone Choir was the v0.2 "second class"; Duskshot is the second
+    "more"), and the milestone's other halves all landed (tiers cycle 19,
+    daily seed + hall of fame cycle 18, automap cycle 10; the tier unlocks
+    persist via localStorage). The alternative strict reading (2–3 more
+    beyond the current two) is noted here for the record — a fourth class
+    would be new backlog work, not a milestone requirement.
+  - **The stale-level-label wart was logged, not fixed** — `killMonster`
+    calls `UI.updateTop()` BEFORE `gainXp`, so a level-up kill shows the
+    old "Lv N" until the next refresh (pre-existing since cycle 6; self-
+    healing, cosmetic). Out of this cycle's scope; KNOWN_ISSUES names the
+    one-line lever.
+
+**Why:** Backlog #1 by ROI and the only ranked todo — the last named piece
+of the v0.5 milestone. The CLASSES/skill-bar/attunement/telemetry systems
+were proven across two classes, so the work was additive: data + four cast
+functions + dispatch + a bow. A ranged archetype also changes how the whole
+roster reads (kiting becomes a real playstyle for the first time).
+
+**Results (node + headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (15 files). Node integrity probe **60/60**:
+  3 classes, ranger's 4 skills (ids/keys/unlocks/cds/2 variants each), all
+  variant runes valid + unlocks ascending, all 20 variant ids globally
+  unique, unlock ladder 1/2/3/4, stat identity (highest crit, fastest feet,
+  frailer than the choir), Notched Shortbow starter (+2–4, socket-less),
+  other starters untouched, `classOf` fallback intact.
+- **Run boots**: 56/56 hp, 36/36 mp, dmg 4–9, crit 9, spd 4.5, bow named,
+  skill bar 4 buttons with the right locks (volley/windstep/impale at
+  Lv2/3/4), ARROW_RANGE 8.
+- **Level gates**: all three gated skills refuse at Lv1 with their exact
+  toasts ("…unlocks at level 2/3/4"), zero projectiles, zero mana.
+- **Basic shot, real pipeline**: target set → auto-fire (arrow/basic/!fire
+  fields exact) → dummy 300→277 over 1.4 s; **hold-at-range**: 0 movement
+  at 6 tiles while firing (19 dmg); **close-in**: 12.8-tile target →
+  A* path (67 waypoints) and the player walks.
+- **Deterministic variant math** (stubbed roll, total=6): base shot 7 ·
+  Keenshot gate null@Lv2/keenshot@Lv3 · Rending Shot 8 + pierce 2 + Set
+  hitSet · Volley 5 arrows @4 · Galestorm 7 · Siege 3 @7 kb 3.4 · Impale
+  16 kb 5.2 · Skewer 20 kb 6.5 · Soulbrand 16 drain 0.3 — every value
+  exact against the design table.
+- **Keenshot, statistical**: 120 shots — base 10 crits (8.3%, design 9%),
+  attuned 30 crits (25%, design ≈22.6%): the re-roll is live and sized.
+- **Pierce live**: Rending Shot through two collinear dummies — both lost
+  exactly the arrow's 17, arrow consumed after its second bite.
+- **Knockback live**: Impaling Arrow shoved a dummy 4.00 → 5.11 tiles.
+- **Drain live**: Soulbrand hit for 43 → player healed +13 (30% exact),
+  dummy 999→956.
+- **Lifesteal live**: basic arrow (dmg 7, stubbed) + 25% lifesteal →
+  +2 hp on hit (round(1.75)); dummy lost 7.
+- **Windstep**: base dash 2.40 tiles exact, Longstep 3.60 exact, invuln
+  0.25, mana 6, cd 4, wall-safe (a dash into a wall moves 0 — collision
+  held); **Breaking Step**: impulse exactly 4.2, direction fully away from
+  the post-dash position (dot 4.2/4.2).
+- **Badges (DOM)**: ✚ in the Eye's purple on the shot button with the
+  attunement title; badge removed when the rune comes out.
+- **Visuals (vision-reviewed)**: in-play — the hooded figure carries a
+  BOW (curved arc, not the sword line), a genuine arrow projectile (shaft
+  + head, not a fire orb) mid-flight, four skill buttons with all glyphs
+  legible (➹ ⁂ ≋ ↟ — **no tofu** in the headless browser), HUD/minimap/
+  orbs clean, no NaN artifacts. Menu — three cards in one row, DUSKSHOT
+  selected (ember border), arrow glyph clean, controls card lists the
+  four-skill kit, no overflow.
+- **Regressions**: Emberblade — bolt fires as a fire projectile (not an
+  arrow), mana spent; melee strike 27.2 dmg + burn on a dummy. Bone Choir —
+  summon rises (1 minion), Bone Armor plates at Lv2 (absorb 33; the Lv1
+  refusal is the gate working). Ranger — shrine present on depth 1, Tab
+  opens/closes, I opens/closes, click-to-move walked 4.30 tiles and
+  arrived 0.19 from the dest center. `GAME.state` playing throughout the
+  final checks; error array empty at every checkpoint.
+- Test-hygiene lessons (recorded, not game bugs): (1) `chance` is a top-
+  level `const` (a global lexical binding, not a window property) — it
+  cannot be stubbed by assignment; `playerDamageRoll` CAN (function
+  declarations are window properties), which is how the deterministic
+  matrix ran; statistical tests cover what can't be stubbed. (2) A probe
+  left a monster beside the player between calls and it killed the 56-hp
+  ranger (damage always aggros — the cycle-2/12 lesson again): the suite
+  was rebuilt on exiled real monsters + purpose-built dummies (speed 0,
+  full schema) and a 9999-hp probe player. (3) The first click-to-move
+  probe's endpoint was 1 tile off because the click landed near the
+  shrine (the B-018 hit-test outranks move orders by design) — the clean
+  re-run, away from the shrine, arrived within 0.19.
+- Test hygiene: test-browser `emberfall.*` storage wiped (5 keys), test
+  server killed, probe file removed from scratch; working tree limited to
+  index.html + js/{classes,world,main,ui,render,items,audio}.js + the four
+  standing docs.
+
+**Next priorities:** the backlog re-ranked — B-027 (the five-minute HUD
+level-label freshness fix logged this cycle) leads as the cheapest live
+improvement, then B-023b (set pity, watch) / B-020 (floor cache, parked on
+GPU hardware). Duskshot's own tuning (ARROW_RANGE, volley %, the invuln
+window) rides the ledger once real runs accumulate — the telemetry already
+tracks its class + variant loadouts. v1.0's remaining items (balance via
+death telemetry, audio sign-off, touch tuning) all wait on real-player
+data or human ears.

@@ -963,6 +963,38 @@ function drawWeapon(c, sx, py) {
     c.stroke();
     c.restore();
   }
+  // B-025: the Duskshot carries a bow — limbs bulging toward the aim, the
+  // string strung between the tips; the nocked arrow leaves with the first
+  // half of the swing (the projectile itself takes over after that)
+  if (GAME.classId === "ranger") {
+    const gx = sx + Math.cos(a) * 8, gy = py + Math.sin(a) * 8 - 2;
+    const R = 10;
+    c.save();
+    c.lineCap = "round";
+    c.strokeStyle = "#8a6d4a";
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(gx, gy, R, a - 1.25, a + 1.25);
+    c.stroke();
+    const t1x = gx + Math.cos(a - 1.25) * R, t1y = gy + Math.sin(a - 1.25) * R;
+    const t2x = gx + Math.cos(a + 1.25) * R, t2y = gy + Math.sin(a + 1.25) * R;
+    c.strokeStyle = "rgba(216,210,184,0.75)";
+    c.lineWidth = 1;
+    c.beginPath();
+    c.moveTo(t1x, t1y);
+    c.lineTo(t2x, t2y);
+    c.stroke();
+    if (P.swingT > 0.11) {
+      c.strokeStyle = "#c9c2b0";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(gx - Math.cos(a) * 4, gy - Math.sin(a) * 4);
+      c.lineTo(gx + Math.cos(a) * (R + 3), gy + Math.sin(a) * (R + 3));
+      c.stroke();
+    }
+    c.restore();
+    return;
+  }
   const len = P.swingT > 0 ? 30 : 14;
   c.save();
   c.strokeStyle = "#c9c2b0";
@@ -1042,7 +1074,8 @@ function drawBoneShard(c, sh) {
 function drawProjectiles(c) {
   for (const b of projectiles) {
     const sx = isoX(b.x, b.y), sy = isoY(b.x, b.y) - 10;
-    if (b.from === "player") {
+    if (b.from === "player" && !b.arrow) {
+      // B-025: fire bolts glow; the Duskshot's arrows join the arrow branch below
       c.save();
       c.globalCompositeOperation = "lighter";
       const g = c.createRadialGradient(sx, sy, 0, sx, sy, 10);

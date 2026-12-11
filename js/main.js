@@ -10,7 +10,7 @@ const GAME = {
   // B-012b: difficulty tier — persisted, validated against the unlock flags
   // on load (a stale flag can never resurrect a locked tier)
   tier: (() => { const t = localStorage.getItem("emberfall.tier"); return t && tierUnlocked(t) ? t : "normal"; })(),
-  classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
+  classId: (() => { const c = localStorage.getItem("emberfall.class"); return c && CLASSES[c] ? c : "ember"; })(), // B-003/B-025: any class in the table
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
   combatHeat: 0, // B-010: recent-bloodshed heat (0..1), decays ~3 s — feeds the combat audio bed
@@ -90,6 +90,7 @@ function newRun(classId, mode) {
   P.target = null; P.path = [];
   P.attackCd = P.boltCd = P.novaCd = 0;
   P.summonCd = P.armorCd = P.explCd = 0; // B-003
+  P.volleyCd = P.stepCd = P.impaleCd = 0; // B-025
   P.armorT = 0; P.armorAbsorb = 0; P.armorVariant = null; // B-019
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
@@ -281,6 +282,34 @@ function mobileStrike() {
   }
   if (best) { P.target = best; P.path = []; P.pickupItem = null; }
 }
+// B-025: nearest visible monster within maxD2 (the castBoltAuto contract,
+// shared by the Duskshot's tap-cast helpers)
+function nearestVisible(maxD2) {
+  let best = null, bd = maxD2;
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const d = dist2(m.x, m.y, P.x, P.y);
+    if (d < bd && hasLineOfSight(GAME.dun, P.x, P.y, m.x, m.y)) { bd = d; best = m; }
+  }
+  return best;
+}
+function castVolleyAuto() {
+  const best = nearestVisible(100); // 10 tiles
+  if (best) castVolley(best.x, best.y);
+  else castVolley(P.x + P.faceX * 6, P.y + P.faceY * 6);
+}
+function castImpaleAuto() {
+  const best = nearestVisible(100);
+  if (best) castImpale(best.x, best.y);
+  else castImpale(P.x + P.faceX * 6, P.y + P.faceY * 6);
+}
+function mobileShot() {
+  // B-025: tap sets the target (sustained fire while in bow range) and
+  // looses one arrow now if the string is free
+  const best = nearestVisible(100);
+  if (best) { P.target = best; P.path = []; P.pickupItem = null; }
+  fireShot(best ? best.x : P.x + P.faceX * 6, best ? best.y : P.y + P.faceY * 6);
+}
 function mobileCastSkill(id) {
   if (GAME.state !== "playing") return;
   if (GAME.classId === "bone") {
@@ -288,6 +317,11 @@ function mobileCastSkill(id) {
     else if (id === "summon") castSummonAuto();
     else if (id === "armor") castBoneArmor();
     else if (id === "explosion") castCorpseExplosion();
+  } else if (GAME.classId === "ranger") { // B-025
+    if (id === "shot") mobileShot();
+    else if (id === "volley") castVolleyAuto();
+    else if (id === "windstep") castWindstep();
+    else if (id === "impale") castImpaleAuto();
   } else {
     if (id === "strike") mobileStrike();
     else if (id === "bolt") castBoltAuto();
@@ -379,20 +413,27 @@ function handleInput() {
   if (Input.rightClick) {
     const w = clickWorld(Input.rightClick.px, Input.rightClick.py);
     if (GAME.classId === "bone") castSummon(w.x, w.y); // B-003
+    else if (GAME.classId === "ranger") castVolley(w.x, w.y); // B-025
     else castBolt(w.x, w.y);
     Input.rightClick = null;
   }
   if (k.KeyQ) {
     k.KeyQ = false;
     if (GAME.classId === "bone") castSummon(Input.world.x, Input.world.y);
+    else if (GAME.classId === "ranger") castVolley(Input.world.x, Input.world.y); // B-025
     else castBolt(Input.world.x, Input.world.y);
   }
   if (k.KeyW) {
     k.KeyW = false;
     if (GAME.classId === "bone") castBoneArmor(); // B-003
+    else if (GAME.classId === "ranger") castWindstep(); // B-025
     else castNova();
   }
-  if (k.KeyE) { k.KeyE = false; if (GAME.classId === "bone") castCorpseExplosion(); } // B-003
+  if (k.KeyE) {
+    k.KeyE = false;
+    if (GAME.classId === "bone") castCorpseExplosion(); // B-003
+    else if (GAME.classId === "ranger") castImpale(Input.world.x, Input.world.y); // B-025
+  }
   if (k.Digit1) { k.Digit1 = false; drinkPotion("hp"); }
   if (k.Digit2) { k.Digit2 = false; drinkPotion("mp"); }
 }
