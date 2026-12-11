@@ -72,6 +72,17 @@ function drawMapMarkers(c, dun, ox, oy, s) {
     c.fillStyle = "rgba(170,160,140,0.55)";
     c.fillRect(ox + (en.x + 0.5) * s - r, oy + (en.y + 0.5) * s - r, r * 2, r * 2);
   }
+  // B-018: the Wandering Shrine — a warm gold diamond, once seen
+  const sh = dun.shrine;
+  if (sh && dun.explored[Math.floor(sh.y) * dun.w + Math.floor(sh.x)]) {
+    const mx = ox + sh.x * s, my = oy + sh.y * s;
+    const r = Math.max(2.4, s * 0.44);
+    c.fillStyle = "#ffd9a0";
+    c.beginPath();
+    c.moveTo(mx, my - r); c.lineTo(mx + r, my);
+    c.lineTo(mx, my + r); c.lineTo(mx - r, my);
+    c.closePath(); c.fill();
+  }
   for (const m of monsters) {
     if (!m.boss || m.dead || m.state === "idle") continue;
     const mx = ox + m.x * s, my = oy + m.y * s;
@@ -142,6 +153,7 @@ function drawMapFull(c, dt) {
     { dot: true, color: "#ffd9a0", label: "you" },
     { dot: false, color: "#e8c34d", label: "stairs down" },
   ];
+  if (dun.shrine) entries.push({ dot: false, color: "#ffd9a0", label: "shrine" }); // B-018
   if (BOSS_DEPTH[dun.depth]) entries.push({ dot: true, color: "#ff4d6b", label: "warden" });
   c.font = "12.5px Georgia, serif";
   c.textAlign = "left";
@@ -186,5 +198,5 @@ function drawMapFull(c, dt) {
 function drawMaps(c, dt) {
   if (!GAME.dun) return;
   if (GAME.state === "playing" && GAME.mapOpen) { drawMapFull(c, dt); return; }
-  if (GAME.state === "playing" || GAME.state === "inv") drawMapCorner(c);
+  if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "shop") drawMapCorner(c); // B-018: the shop keeps the corner map, like the inventory
 }

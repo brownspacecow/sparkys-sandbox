@@ -58,6 +58,8 @@ function spawnMonsters(dun, depth) {
     const idx = dun.floorTiles[randInt(0, dun.floorTiles.length - 1)];
     const x = (idx % dun.w) + 0.5, y = Math.floor(idx / dun.w) + 0.5;
     if (dist2(x, y, entry.x, entry.y) < 81) continue; // keep 9 tiles from entry
+    // B-018: nothing spawns on top of the wandering shrine
+    if (dun.shrine && dist2(x, y, dun.shrine.x, dun.shrine.y) < 2.25) continue;
     if (monsters.some((m) => dist2(m.x, m.y, x, y) < 1.2)) continue;
     const type = pick(pool);
     const t = MTYPES[type];
@@ -186,6 +188,7 @@ function updateMonsters(dt, dun, P) {
           if (pd2 < af.radius * af.radius) {
             P.burnT = Math.max(P.burnT, 1.4);
             P.burnDps = Math.max(P.burnDps, 2 + GAME.depth * 0.6);
+            P.burnBy = m; // B-011: the ledger knows whose fire is eating you
             if (Math.random() < dt * 5 && particles.length < 650) {
               particles.push({ x: P.x + mrand(-0.25, 0.25), y: P.y + mrand(-0.25, 0.25), vx: 0, vy: -0.8, life: 0.4, maxLife: 0.4, color: "#ff8a3d", size: 2 });
             }
@@ -310,6 +313,7 @@ function updateMonsters(dt, dun, P) {
           projectiles.push({
             x: m.x, y: m.y, vx: Math.cos(a) * 8.5, vy: Math.sin(a) * 8.5,
             r: 0.18, life: 2.2, dmg: randInt(m.dmg[0], m.dmg[1]), from: "monster",
+            owner: m, // B-011: arrows remember their archer for death telemetry
           });
           AudioEngine.sfx.arrowShot();
         } else {

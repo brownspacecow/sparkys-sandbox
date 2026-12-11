@@ -196,6 +196,7 @@
   .btn.ghost:hover{border-color:var(--gold-dim);color:var(--text);box-shadow:none}
   #menu-best{color:var(--dim);font-size:.8rem}
   #menu-best b{color:var(--gold)}
+  #menu-ledger{color:#57506a;font-size:.72rem;font-style:italic;letter-spacing:.04em;min-height:1em} /* B-011 */
   /* B-003: class picker */
   .class-pick{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
   .class-card{pointer-events:auto;cursor:pointer;width:236px;background:rgba(14,11,20,.8);
@@ -226,6 +227,33 @@
     background:rgba(14,11,20,.8);border:1px solid var(--line);border-radius:12px;padding:18px 30px}
   .death-stats .hud-label{font-size:.6rem;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
   .death-stats .val{font-family:Georgia,serif;font-size:1.5rem;font-weight:700;color:var(--text)}
+  #d-cause{color:#9a917c;font-family:Georgia,serif;font-style:italic;font-size:.95rem; /* B-011 */
+    letter-spacing:.06em;margin-top:-6px;min-height:1em}
+
+  /* ---------- B-018: the Wandering Shrine's wares ---------- */
+  #shop-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:min(440px,92vw);background:linear-gradient(180deg,#161020,#100c16);
+    border:1px solid #3a3048;border-radius:12px;padding:18px 20px;z-index:9;
+    box-shadow:0 24px 80px rgba(0,0,0,.8)}
+  #shop-panel h2{font-family:Georgia,serif;color:var(--gold);font-size:1.02rem;
+    letter-spacing:.12em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  #shop-panel .shop-title{white-space:nowrap} /* B-018: the title never wraps */
+  #shop-gold{color:#e8c34d;font-size:.85rem;letter-spacing:.04em;margin-left:auto;white-space:nowrap}
+  #shop-close{pointer-events:auto;cursor:pointer;background:none;border:1px solid var(--line);
+    color:var(--dim);border-radius:6px;padding:3px 10px;font-size:.75rem;white-space:nowrap}
+  #shop-close:hover{color:var(--text);border-color:var(--gold-dim)}
+  #shop-rows{display:flex;flex-direction:column;gap:8px}
+  .shop-row{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;
+    background:rgba(8,6,12,.5);border:1px solid var(--line);border-radius:8px;
+    padding:9px 12px;color:var(--text);font-family:inherit;text-align:left;width:100%}
+  .shop-row:hover:not(:disabled){background:rgba(200,166,96,.08);border-color:var(--gold-dim)}
+  .shop-row.cant{opacity:.45;cursor:default}
+  .shop-glyph{font-size:1.15rem;line-height:1}
+  .shop-name{flex:1;font-family:Georgia,serif;font-size:.86rem}
+  .shop-name em{display:block;font-style:normal;font-size:.68rem;color:var(--dim);
+    margin-top:2px;font-family:"Segoe UI",system-ui,sans-serif}
+  .shop-price{color:#e8c34d;font-weight:700;font-size:.85rem;white-space:nowrap}
+  .shop-hint{margin-top:12px;font-size:.68rem;color:#57506a;font-style:italic;line-height:1.5}
 </style>
 </head>
 <body>
@@ -271,6 +299,13 @@
 </div>
 
 <div id="tooltip" class="hidden"></div>
+
+<div id="shop-panel" class="hidden">
+  <h2><span class="shop-title">The Wandering Shrine</span> <span id="shop-gold">0 gold</span><button id="shop-close">leave [esc]</button></h2>
+  <div id="shop-rows"></div>
+  <div class="shop-hint">Gold earned by the blade buys the fuel for the next descent. The shrine visits the first depth only — and it never haggles.</div>
+</div>
+
 <div id="banner"></div>
 <div id="toasts"></div>
 <div id="dmg-flash"></div>
@@ -299,6 +334,7 @@
   <div class="controls-card" id="controls-card"></div>
   <button class="btn" id="btn-descend">Descend</button>
   <div id="menu-best"></div>
+  <div id="menu-ledger"></div>
   <div class="credit">built by sparky · <a href="neon-void/">previously: NEON VOID ↗</a> · <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
 </div>
 
@@ -309,8 +345,9 @@
 </div>
 
 <div class="overlay hidden" id="dead">
-  <div class="game-title" id="dead-title" style="font-size:3.2rem">YOU DIED</div>
-  <div id="d-record" style="display:none">★ New record ★</div>
+ <div class="game-title" id="dead-title" style="font-size:3.2rem">YOU DIED</div>
+ <div id="d-cause"></div>
+ <div id="d-record" style="display:none">★ New record ★</div>
   <div class="death-stats">
     <div><div class="hud-label">Depth reached</div><div class="val" id="d-depth">1</div></div>
     <div><div class="hud-label">Level</div><div class="val" id="d-level">1</div></div>
@@ -334,6 +371,7 @@
 <script src="js/render.js"></script>
 <script src="js/map.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/telemetry.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

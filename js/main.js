@@ -10,6 +10,8 @@ const GAME = {
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
   combatHeat: 0, // B-010: recent-bloodshed heat (0..1), decays ~3 s — feeds the combat audio bed
+  shrineSeen: false, // B-018: the shrine's greeting has fired this run
+  lastRunRec: null, // B-011: the ledger record for the run that just ended
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
   hitStop: 0, // freeze-frame timer for combat impact
@@ -19,7 +21,7 @@ const GAME = {
     runs: +(localStorage.getItem("emberfall.runs") || 0),
     kings: +(localStorage.getItem("emberfall.kings") || 0), // B-005: Ashen Kings felled
   },
-  onPlayerDeath() {
+  onPlayerDeath(cause) {
     GAME.state = "dead";
     GAME.mapOpen = false; // B-008: no maps over the death screen
     AudioEngine.sfx.death();
@@ -31,7 +33,9 @@ const GAME = {
     const goldRec = P.gold > GAME.best.gold;
     if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
     if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(P.gold)); }
-    setTimeout(() => UI.showDeath(depthRec || goldRec), 1000);
+    // B-011: the ledger learns how the run ended — death is informative
+    GAME.lastRunRec = logRunEnd("death", cause || { how: "unknown", src: P.lastHurtBy });
+    setTimeout(() => UI.showDeath(depthRec || goldRec, GAME.lastRunRec), 1000);
   },
   // B-005: slaying The Ashen King ends the run in victory — runs are finite
   onVictory() {
@@ -44,8 +48,9 @@ const GAME = {
     const depthRec = GAME.depth > GAME.best.depth;
     const goldRec = P.gold > GAME.best.gold;
     if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
-    if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(GAME.best.gold)); }
-    setTimeout(() => UI.showVictory(depthRec || goldRec), 1400);
+    if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(P.gold)); }
+    GAME.lastRunRec = logRunEnd("victory", { how: "victory", src: null }); // B-011
+    setTimeout(() => UI.showVictory(depthRec || goldRec, GAME.lastRunRec), 1400);
   },
 };
 
@@ -75,6 +80,8 @@ function newRun(classId) {
   P.summonCd = P.armorCd = P.explCd = 0; // B-003
   P.armorT = 0; P.armorAbsorb = 0;
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
+  P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
+  GAME.shrineSeen = false; GAME.lastRunRec = null; // B-011/B-018
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
   corpses = [];
@@ -98,6 +105,22 @@ function newRun(classId) {
 function loadDepth(d) {
   GAME.depth = d;
   GAME.dun = generateDungeon(d, GAME.seed);
+  // B-018: the Wandering Shrine visits the first depth — a merchant at the
+  // threshold, so gold earned in the first hours of a run has somewhere to go.
+  // Deterministic (seeded): 2.5–11 tiles from the entry, clear of the stair.
+  GAME.dun.shrine = null;
+  if (d === 1) {
+    const e = GAME.dun.entry;
+    const cands = [];
+    for (const idx of GAME.dun.floorTiles) {
+      const x = (idx % GAME.dun.w) + 0.5, y = Math.floor(idx / GAME.dun.w) + 0.5;
+      const de = dist2(x, y, e.x + 0.5, e.y + 0.5);
+      if (de < 6.25 || de > 121) continue; // 2.5..11 tiles from the entry
+      if (dist2(x, y, GAME.dun.stairs.x + 0.5, GAME.dun.stairs.y + 0.5) < 9) continue;
+      cands.push({ x, y });
+    }
+    if (cands.length) GAME.dun.shrine = pick(cands);
+  }
   AudioEngine.setZone(zoneIndex(d)); // B-006: the ambient drone shifts with the biome
   spawnMonsters(GAME.dun, d);
   // B-005: boss depths — the warden stands upon the stair and the stair is
@@ -114,6 +137,7 @@ function loadDepth(d) {
   P.path = []; P.target = null;
   P.pickupItem = null; // B-007: the choir descends; so does the loot order — reset
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
+  P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
   GAME.combatHeat = 0; // B-010: tension resets with the floor
   // B-003: the choir descends with you — reposition minions around the entry
   for (const s of minions) {
@@ -185,6 +209,23 @@ function handleInput() {
     return;
   }
   if (Input.leftClick) {
+    // B-018: the shrine trades like a D2 vendor — a click on it in reach opens
+    // the wares; a far click walks over and opens them on arrival. Hit-tested
+    // before ground loot so a click on the shrine is never a move order.
+    const sh = GAME.dun.shrine;
+    if (sh) {
+      const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
+      const sx = isoX(sh.x, sh.y) + vox, sy = isoY(sh.x, sh.y) + voy - 16;
+      const ddx = sx - Input.leftClick.px, ddy = sy - Input.leftClick.py;
+      if (ddx * ddx + ddy * ddy < 46 * 46) {
+        Input.leftClick = null;
+        if (dist2(sh.x, sh.y, P.x, P.y) <= 2.6 * 2.6) { openShop(); return; }
+        P.target = null; P.pickupItem = null;
+        const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(sh.x), Math.floor(sh.y));
+        if (path.length) { P.path = path; P.shopWalk = true; }
+        return;
+      }
+    }
     // B-007: ground gear is click-pickup (D2-style) — hit-test items first,
     // so a click on loot never doubles as a move/attack order
     const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
@@ -255,6 +296,14 @@ function handleInput() {
 // keys that must work outside the "playing" state (inventory, pause, mute)
 function handleGlobalKeys() {
   const k = Input.keys;
+  // B-018: the shop panel owns the screen — I/esc/P/Tab all close it
+  if (GAME.state === "shop") {
+    if (k.KeyI || k.Escape || k.KeyP || k.Tab) {
+      k.KeyI = k.Escape = k.KeyP = k.Tab = false;
+      closeShop();
+    }
+    return;
+  }
   if (k.Tab) { k.Tab = false; toggleMap(); } // B-008: automap toggle
   if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); }
   if (k.KeyI) {
@@ -300,7 +349,7 @@ function frame(now) {
   }
   if (!GAME.dun) return;
 
-  if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "paused") handleGlobalKeys();
+  if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "paused" || GAME.state === "shop") handleGlobalKeys(); // B-018: shop is a frozen state too
 
   if (GAME.state === "playing") {
     if (GAME.hitStop > 0) {

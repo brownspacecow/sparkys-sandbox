@@ -114,6 +114,7 @@ function updateBossAI(m, dt, dun, P) {
     if (d < 2.3) {
       P.burnT = Math.max(P.burnT, 1.2);
       P.burnDps = Math.max(P.burnDps, 3 + GAME.depth * 0.4);
+      P.burnBy = m; // B-011: the Crown of Cinders signs its own kills
     }
     if (Math.random() < dt * 8 && particles.length < 650) {
       const a = mrand(0, TAU);
@@ -285,7 +286,7 @@ function bossEmberRain(m, P, def) {
         x = P.x + Math.cos(a) * rr; y = P.y + Math.sin(a) * rr;
       } while (isSolid(GAME.dun, x, y) && ++tries < 8);
     }
-    bossZones.push({ x, y, r: def.rainR, t: 1.05, maxT: 1.05, dmg: def.rainDmg });
+    bossZones.push({ x, y, r: def.rainR, t: 1.05, maxT: 1.05, dmg: def.rainDmg, src: m }); // B-011: rain remembers the King
   }
   AudioEngine.sfx.emberRain();
 }
@@ -304,7 +305,7 @@ function updateBossZones(dt) {
     if (P.alive) {
       const rr = z.r + P.r;
       if (dist2(z.x, z.y, P.x, P.y) < rr * rr) {
-        hurtPlayer(randInt(z.dmg - 4, z.dmg + 4), null);
+        hurtPlayer(randInt(z.dmg - 4, z.dmg + 4), z.src); // B-011: ember rain is attributed
       }
     }
     bossZones.splice(i, 1);

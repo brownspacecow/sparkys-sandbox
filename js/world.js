@@ -18,6 +18,8 @@ const P = {
   faceX: 1, faceY: 0,
   hitFlash: 0, invulnT: 0, alive: true, moving: false,
   burnT: 0, burnDps: 0, slowT: 0, // B-002: champion aura effects on the player
+  lastHurtBy: null, burnBy: null, // B-011: who struck/burned us last — death telemetry
+  shopWalk: false, // B-018: walking to the shrine to trade
   summonCd: 0, armorCd: 0, explCd: 0,       // B-003: Bone Choir skill cooldowns
   armorT: 0, armorAbsorb: 0,                // B-003: Bone Armor buff
 };
@@ -307,11 +309,14 @@ function hurtPlayer(dmg, src) {
   const thru = reduced - absorbed;
   P.invulnT = 0.5;
   GAME.combatHeat = 1; // B-010: being hit keeps the tension bed roaring
+  if (src) P.lastHurtBy = src; // B-011: remember the blow's author for the ledger
   if (thru > 0) {
     P.hp -= thru;
     P.hitFlash = 0.3;
     GAME.hitStop = Math.max(GAME.hitStop, 0.09);
-    if (src && GAME.dun) { // knockback away from the attacker
+    if (src && GAME.dun && isFinite(src.x) && isFinite(src.y)) { // knockback away from the attacker
+      // (B-011 hardening: a source without finite coordinates must never poison P —
+      //  the cycle-6 NaN-separation lesson, applied to the hurt path)
       const kdx = P.x - src.x, kdy = P.y - src.y;
       const kd = Math.hypot(kdx, kdy) || 1;
       moveWithCollision(P, (kdx / kd) * 0.34, (kdy / kd) * 0.34, P.r, GAME.dun);
@@ -324,7 +329,7 @@ function hurtPlayer(dmg, src) {
     if (P.hp <= 0) {
       P.hp = 0;
       P.alive = false;
-      GAME.onPlayerDeath();
+      GAME.onPlayerDeath({ how: "hit", src: src || P.lastHurtBy }); // B-011: the ledger learns who ended the run
     }
   }
 }
@@ -411,7 +416,7 @@ function updateProjectiles(dt, dun) {
       let hit = false;
       if (P.alive) {
         const rr = b.r + P.r;
-        if (dist2(b.x, b.y, P.x, P.y) < rr * rr) { hurtPlayer(b.dmg); hit = true; }
+        if (dist2(b.x, b.y, P.x, P.y) < rr * rr) { hurtPlayer(b.dmg, b.owner); hit = true; } // B-011: arrows carry their archer
       }
       if (!hit) {
         for (const s of minions) {
@@ -664,6 +669,12 @@ function followPath(dt, dun) {
 
 function updatePlayer(dt, dun) {
   if (!P.alive) return;
+  // B-018: the shrine announces itself once per run when first approached
+  const sh = dun.shrine;
+  if (sh && !GAME.shrineSeen && dist2(sh.x, sh.y, P.x, P.y) < 64) {
+    GAME.shrineSeen = true;
+    UI.toast("A Wandering Shrine glimmers — click it to trade", "#e8c34d");
+  }
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.boltCd = Math.max(0, P.boltCd - dt);
   P.novaCd = Math.max(0, P.novaCd - dt);
@@ -687,7 +698,7 @@ function updatePlayer(dt, dun) {
     if (P.hp <= 0) {
       P.hp = 0;
       P.alive = false;
-      GAME.onPlayerDeath();
+      GAME.onPlayerDeath({ how: "burn", src: P.burnBy }); // B-011: burns remember their author
       return;
     }
   }
@@ -724,7 +735,14 @@ function updatePlayer(dt, dun) {
     }
   } else if (P.path.length) {
     P.moving = followPath(dt, dun);
-    if (!P.path.length) { P.vx = P.vy = 0; }
+    if (!P.path.length) {
+      P.vx = P.vy = 0;
+      // B-018: arriving at the shrine opens its wares
+      if (P.shopWalk) {
+        P.shopWalk = false;
+        if (sh && dist2(sh.x, sh.y, P.x, P.y) <= 2.6 * 2.6) openShop();
+      }
+    }
   } else {
     P.vx *= Math.exp(-10 * dt); P.vy *= Math.exp(-10 * dt);
   }

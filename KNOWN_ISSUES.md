@@ -32,7 +32,8 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   policy) — handled: AudioEngine.init() runs on the Descend click.
 - [low] Storm-aura zaps route through hurtPlayer's 0.5 s invuln window, so
   overlapping zaps from multiple storm champions partially absorb each other.
-  Deliberate (prevents zap-lock); revisit in balance telemetry (B-011).
+  Deliberate (prevents zap-lock); the cycle-15 ledger can now weigh it —
+  revisit if death causes show storm champions over-represented.
 - [low] Champion affixes are random per spawn — no player-facing "bestiary"
   preview of what a champion's affixes mean yet. Rings/labels teach it
   implicitly; a codex could ride a later UI cycle.
@@ -42,8 +43,8 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   considered if playtests flag it.
 - [low] The Whisperer's nova needs 1.5–10 tiles + line of sight; glued to the
   boss in melee it prioritizes swings and never casts. Deliberate (spacing is
-  the counterplay), but worth watching in balance telemetry (B-011) — a boss
-  that never uses its signature attack at close range may feel one-note.
+  the counterplay), but worth watching with the cycle-15 ledger — a boss that
+  never uses its signature attack at close range may feel one-note.
 - [low] Champion name/affix labels can overlap a boss's name/title labels when
   a champion spawns adjacent to the boss (seen in cycle-7 testing at depth 10).
   Pre-existing stacking behavior; D2 has the same clutter. Cosmetic.
@@ -62,9 +63,25 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   tick on the player — skeletons are aura-immune. Deliberate for now (the
   choir has its own hp economy and melee exposure); revisit if the Bone
   Choir reads too safe against champions in playtests.
+- [low] The Wandering Shrine visits depth 1 only (cycle-15 scope call): gold
+  earned deeper still has no sink until a follow-up. Deliberate ("a merchant
+  at the threshold"); if the ledger shows late-run gold piling up, a deeper
+  shrine or a returning one is the lever.
+- [low] Shrine prices (25/20/40) are tuned on paper against depth-1 income
+  (~4–8 gold/kill) — unplaytested. The ledger tracks per-run gold, so real
+  tuning data accumulates from the first playtest.
+- [low] The run ledger is a rolling 60-record window — deliberate (it is a
+  tuning instrument, not a save file); long-term run history belongs to the
+  B-012 hall-of-fame work.
 
 ## Resolved
 
+- [med] `hurtPlayer`'s knockback could poison the player with NaN — a damage
+  source without finite coordinates made `P.x` NaN (676 render errors while
+  the death screen sat up; found cycle 15 via a coordinate-less fake-attacker
+  probe). Real monsters always carry coordinates, but the hurt path now has
+  the cycle-6 NaN lesson as a guard: `isFinite(src.x/y)` before the knockback
+  move. Verified: a coordinate-less killer leaves P finite, 0 errors.
 - [low] Monsters ignored skeletons entirely — skeletons were risk-free safe
   DPS while kiting, and rattler arrows passed through them — fixed cycle 12
   (B-016): monsters focus the skeleton that strikes them (or that they spot

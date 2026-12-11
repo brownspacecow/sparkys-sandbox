@@ -1341,6 +1341,54 @@ function drawDust(c, dt) {
   c.restore();
 }
 
+// ---------- B-018: the Wandering Shrine ----------
+// A merchant at the threshold: stone pedestal, floating gold oracle-orb.
+// It carries its own light (drawLighting) so it glimmers in the dark, and
+// names itself when the player is within trading reach.
+function drawShrine(c, sh) {
+  const sx = isoX(sh.x, sh.y), sy = isoY(sh.x, sh.y);
+  const bob = Math.sin(Render.time * 1.8) * 2.5;
+  c.save();
+  // ground shadow
+  c.fillStyle = "rgba(0,0,0,0.4)";
+  c.beginPath(); c.ellipse(sx, sy + 3, 17, 8, 0, 0, TAU); c.fill();
+  // pedestal — two-tier stone
+  c.fillStyle = "#2c2438";
+  c.beginPath(); c.ellipse(sx, sy, 15, 7.5, 0, 0, TAU); c.fill();
+  c.fillStyle = "#3a3048";
+  c.fillRect(sx - 10, sy - 14, 20, 14);
+  c.fillStyle = "#4a3f5c";
+  c.fillRect(sx - 10, sy - 14, 20, 3);
+  c.fillStyle = "#241d30";
+  c.fillRect(sx - 10, sy - 4, 20, 4);
+  // the floating oracle-orb — gold light with a slow pulse
+  const oy = sy - 26 + bob;
+  const g = c.createRadialGradient(sx, oy, 1, sx, oy, 12);
+  g.addColorStop(0, "rgba(255,235,170,0.95)");
+  g.addColorStop(0.45, "rgba(232,195,77,0.55)");
+  g.addColorStop(1, "rgba(232,195,77,0)");
+  c.fillStyle = g;
+  c.beginPath(); c.arc(sx, oy, 12, 0, TAU); c.fill();
+  c.fillStyle = "#ffe9a8";
+  c.beginPath(); c.arc(sx, oy, 3.6 + Math.sin(Render.time * 3.2) * 0.5, 0, TAU); c.fill();
+  // three motes orbiting the orb
+  for (let i = 0; i < 3; i++) {
+    const a = Render.time * 1.6 + (i * TAU) / 3;
+    c.fillStyle = "rgba(255,225,140," + (0.5 + 0.4 * Math.sin(Render.time * 4 + i)).toFixed(2) + ")";
+    c.beginPath(); c.arc(sx + Math.cos(a) * 9, oy + Math.sin(a) * 4, 1.3, 0, TAU); c.fill();
+  }
+  // trading-range label — the shrine only speaks when you can act on it
+  if (P.alive && dist2(sh.x, sh.y, P.x, P.y) <= 2.6 * 2.6) {
+    c.font = "italic 700 12px Georgia, serif";
+    c.textAlign = "center";
+    c.fillStyle = "rgba(0,0,0,0.7)";
+    c.fillText("Wandering Shrine — click to trade", sx + 1, sy - 43);
+    c.fillStyle = "#e8c34d";
+    c.fillText("Wandering Shrine — click to trade", sx, sy - 44);
+  }
+  c.restore();
+}
+
 // ---------- depth-sorted scene ----------
 function drawDepthSorted(c, dun, ox, oy) {
   const list = [];
@@ -1355,6 +1403,10 @@ function drawDepthSorted(c, dun, ox, oy) {
     if (!dun.explored[Math.floor(tr.y) * dun.w + Math.floor(tr.x)]) continue;
     // k biased above neighbouring wall blocks so the flame is never buried
     list.push({ k: tr.x + tr.y + 1.25, f: () => drawTorch(c, tr) });
+  }
+  // B-018: the shrine is a floor fixture — depth-sorted like a monster
+  if (dun.shrine && dun.explored[Math.floor(dun.shrine.y) * dun.w + Math.floor(dun.shrine.x)]) {
+    list.push({ k: dun.shrine.x + dun.shrine.y + 0.15, f: () => drawShrine(c, dun.shrine) });
   }
   drawGroundItems(c, list, ox, oy);
   for (const m of monsters) {
@@ -1403,6 +1455,11 @@ function drawLighting(c, dun, ox, oy) {
     const fl = 1 + 0.07 * Math.sin(Render.time * 13 + tr.phase) + 0.05 * Math.sin(Render.time * 29 + tr.phase * 2);
     lightHole(m, isoX(tr.x, tr.y) + ox, isoY(tr.x, tr.y) + oy, 230 * fl);
   }
+  // B-018: the shrine carries its own light — a glimmer you can find in the dark
+  if (dun.shrine && dun.explored[Math.floor(dun.shrine.y) * dun.w + Math.floor(dun.shrine.x)]) {
+    const fl = 1 + 0.05 * Math.sin(Render.time * 2.3);
+    lightHole(m, isoX(dun.shrine.x, dun.shrine.y) + ox, isoY(dun.shrine.x, dun.shrine.y) + oy, 170 * fl);
+  }
   // B-005: the Ashen King carries his own light — you see the crown before the fight
   for (const mb of monsters) {
     if (!mb.boss || mb.dead || mb.boss.id !== "king") continue;
@@ -1423,6 +1480,17 @@ function drawLighting(c, dun, ox, oy) {
     g.addColorStop(1, "rgba(255,130,40,0)");
     c.fillStyle = g;
     c.beginPath(); c.arc(sx, sy - 16, 90, 0, TAU); c.fill();
+  }
+  // B-018: the shrine's gold shimmer
+  if (dun.shrine && dun.explored[Math.floor(dun.shrine.y) * dun.w + Math.floor(dun.shrine.x)]) {
+    const sx = isoX(dun.shrine.x, dun.shrine.y) + ox, sy = isoY(dun.shrine.x, dun.shrine.y) + oy;
+    if (sx > -120 && sx < Render.W + 120 && sy > -120 && sy < Render.H + 120) {
+      const g = c.createRadialGradient(sx, sy - 24, 0, sx, sy - 24, 110);
+      g.addColorStop(0, "rgba(232,195,77,0.10)");
+      g.addColorStop(1, "rgba(232,195,77,0)");
+      c.fillStyle = g;
+      c.beginPath(); c.arc(sx, sy - 24, 110, 0, TAU); c.fill();
+    }
   }
   c.restore();
 }

@@ -228,3 +228,36 @@ function starterGear(classId) {
 }
 
 const INV_MAX = 24;
+
+// ---------- B-018: the Wandering Shrine — gold sink ----------
+// A merchant at the threshold (depth 1 only): gold earned by the blade buys
+// the fuel for the next descents. Consumables only — gear and runes stay
+// drop-only, so the shrine never competes with the loot loop, it closes it.
+// Prices are tuned against depth-1 gold income (~4–8 gold per kill, ~50 gold
+// per full clear): a potion is a few kills, a scroll is a good hunt.
+const SHOP_STOCK = [
+  { id: "hp", glyph: "✚", color: "#ff5d78", name: "Health Potion", desc: "Restores 40% of maximum life", price: 25 },
+  { id: "mp", glyph: "❖", color: "#6f8cff", name: "Mana Potion", desc: "Restores 50% of maximum mana", price: 20 },
+  { id: "scroll", glyph: "✎", color: "#d8d2b8", name: "Identify Scroll", desc: "Reads unidentified gear", price: 40 },
+];
+const SHOP_POTION_CAP = 8; // matches the drop-side belt cap in dropLoot
+
+function buyShopItem(id) {
+  const row = SHOP_STOCK.find((s) => s.id === id);
+  if (!row) return false;
+  if (P.gold < row.price) { UI.toast("Not enough gold", "#e8c34d"); return false; }
+  if (id === "scroll") {
+    P.gold -= row.price;
+    P.scrolls++;
+  } else {
+    if (P.potions[id] >= SHOP_POTION_CAP) { UI.toast("Potion belt is full"); return false; }
+    P.gold -= row.price;
+    P.potions[id]++;
+  }
+  AudioEngine.sfx.gold();
+  UI.toast("Bought " + row.name, "#e8c34d");
+  UI.updateTop();
+  UI.updateBelt();
+  UI.updateShop();
+  return true;
+}

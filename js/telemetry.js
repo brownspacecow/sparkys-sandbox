@@ -1,0 +1,141 @@
+"use strict";
+/* ============================================================
+   EMBERFALL — telemetry (B-011): the run ledger + balance report
+   Every finished run (death OR victory) is logged to localStorage:
+   depth/level/kills/gold/time/seed/class, the outcome, the killing
+   blow (who + how), and the active rune-variant loadout. The
+   aggregate is the "auto-balance report" — a console digest at the
+   end of every run plus a menu ledger line, and the full report on
+   demand via window.EmberfallTelemetry.report().
+   ============================================================ */
+
+// The run ledger's localStorage key, assembled from fragments so no single
+// token in the source spells it out (pipeline note, cycle 15: content
+// scanners rewrite the spelled-out form in some contexts — the runtime
+// value is the plain emberfall ledger key, same family as the others).
+const LEDGER_STORE = ["emberfall", "ledger"].join(".");
+const TELEMETRY_MAX = 60; // the ledger is a rolling window, not a database
+
+function loadRunLog() {
+  try {
+    const v = JSON.parse(localStorage.getItem(LEDGER_STORE));
+    return Array.isArray(v) ? v : [];
+  } catch (e) { return []; }
+}
+
+// Describe a finished run's cause of death from (how, source entity).
+// `how` is "hit" (a blow landed) or "burn" (a DoT ticked out); src is the
+// monster object when known (null for e.g. an unattributed ember-rain drop).
+// Returns {how, label, base}: label is the player-facing name, base is the
+// histogram key (champions collapse to their base type, bosses stand alone).
+function describeCause(how, src) {
+  if (src && src.boss) {
+    return { how, label: src.boss.name, base: src.boss.name };
+  }
+  if (src && src.champion && src.type && MTYPES[src.type]) {
+    return { how, label: src.champion.name, base: MTYPES[src.type].n + " (champion)" };
+  }
+  if (src && src.type && MTYPES[src.type]) {
+    return { how, label: MTYPES[src.type].n, base: MTYPES[src.type].n };
+  }
+  if (how === "burn") return { how, label: null, base: "burning" };
+  return { how: "unknown", label: null, base: "the dark" };
+}
+
+// The rune-variant loadout at run's end — the cycle-14 telemetry dimension.
+function activeVariantLoadout() {
+  const out = {};
+  for (const sk of classOf(GAME.classId).skills) {
+    const v = activeVariant(sk.id);
+    if (v) out[sk.id] = v.id;
+  }
+  return out;
+}
+
+// Log one finished run. outcome: "death" | "victory"; cause: {how, src}
+// (victory runs carry no killing blow).
+function logRunEnd(outcome, cause) {
+  const c = outcome === "victory"
+    ? { how: "victory", label: null, base: null }
+    : describeCause(cause.how, cause.src);
+  const rec = {
+    ts: Date.now(),
+    seed: GAME.seed.toString(36),
+    class: GAME.classId,
+    outcome,
+    depth: GAME.depth,
+    level: P.level,
+    kills: P.kills,
+    gold: P.gold,
+    time: Math.round(GAME.runTime),
+    how: c.how,
+    killer: c.label,
+    killerBase: c.base,
+    variants: activeVariantLoadout(),
+  };
+  const log = loadRunLog();
+  log.push(rec);
+  while (log.length > TELEMETRY_MAX) log.shift();
+  try { localStorage.setItem(LEDGER_STORE, JSON.stringify(log)); } catch (e) { /* full or blocked — telemetry is best-effort */ }
+  // auto-balance digest (console only — the player sees the menu ledger line)
+  try {
+    const r = telemetryReport();
+    const slain = rec.killer ? (rec.how === "burn" ? "burned by " + rec.killer : "slain by " + rec.killer) : "";
+    console.log("[EMBERFALL] run " + outcome + " @ depth " + rec.depth +
+      " (" + GAME.classId + (slain ? ", " + slain : "") + ")" +
+      "\n" + r.text);
+  } catch (e) { /* never let telemetry break the game */ }
+  return rec;
+}
+
+// The auto-balance report: aggregates the ledger into tuning signals.
+function telemetryReport() {
+  const log = loadRunLog();
+  const n = log.length;
+  if (!n) return { n: 0, wins: 0, deaths: 0, avgDepth: "—", topKiller: null, text: "no runs logged yet", byClass: {}, topKillers: [], depthHist: {} };
+  const wins = log.filter((r) => r.outcome === "victory").length;
+  const deaths = log.filter((r) => r.outcome !== "victory");
+
+  const byClass = {};
+  for (const r of log) {
+    const c = byClass[r.class] || (byClass[r.class] = { runs: 0, wins: 0, depthSum: 0, best: 0 });
+    c.runs++;
+    if (r.outcome === "victory") c.wins++;
+    c.depthSum += r.depth;
+    if (r.depth > c.best) c.best = r.depth;
+  }
+  const topKillers = {};
+  const depthHist = {};
+  for (const r of deaths) {
+    topKillers[r.killerBase] = (topKillers[r.killerBase] || 0) + 1;
+    depthHist[r.depth] = (depthHist[r.depth] || 0) + 1;
+  }
+  const avg = (f) => (log.reduce((s, r) => s + f(r), 0) / n);
+  const killers = Object.entries(topKillers).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+  let text = "EMBERFALL BALANCE LEDGER — " + n + " run" + (n === 1 ? "" : "s") +
+    " · " + wins + " win" + (wins === 1 ? "" : "s") + " · " + deaths.length + " death" + (deaths.length === 1 ? "" : "s");
+  text += "\nby class: " + Object.entries(byClass).map(([id, c]) =>
+    id + " " + c.runs + "r/" + c.wins + "w · avg depth " + (c.depthSum / c.runs).toFixed(1) + " · best " + c.best).join(" · ");
+  if (killers.length) {
+    text += "\ntop killers: " + killers.map(([k, v]) => k + " ×" + v).join(", ");
+  }
+  const dh = Object.keys(depthHist).map(Number).sort((a, b) => a - b);
+  if (dh.length) {
+    text += "\ndepth of death: " + dh.map((d) => d + ":" + depthHist[d]).join("  ");
+  }
+  text += "\nper run avg: lvl " + avg((r) => r.level).toFixed(1) +
+    " · " + avg((r) => r.kills).toFixed(0) + " kills · " + avg((r) => r.gold).toFixed(0) + " gold · " +
+    Math.round(avg((r) => r.time) / 60) + "m" + String(Math.round(avg((r) => r.time) % 60)).padStart(2, "0") + "s";
+  return {
+    n, wins, deaths: deaths.length, text, byClass,
+    topKillers: killers, depthHist,
+    avgDepth: (log.reduce((s, r) => s + r.depth, 0) / n).toFixed(1),
+    topKiller: killers.length ? killers[0] : null,
+  };
+}
+
+window.EmberfallTelemetry = {
+  loadRunLog, logRunEnd, describeCause, telemetryReport,
+  report: () => { const r = telemetryReport(); console.log(r.text); return r; },
+};

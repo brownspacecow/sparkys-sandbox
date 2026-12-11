@@ -39,7 +39,8 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       (scrolls), sockets + runes, salvage, set pieces, ground-item control
       (D2-style click pickup, /gold stacks). *(cycle 9: identification +
       click pickup landed — B-007a; cycle 13: sockets + runes landed —
-      B-007b p1. Salvage waits on a gold sink (B-018); gold stacks remain
+      B-007b p1; cycle 15: the gold sink landed — B-018 Wandering Shrine
+      shop. Salvage is unblocked as a future slice; gold stacks remain
       as the B-007b remainder.)*
 - [x] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
       Ember Keep → King's Court) with palette/tileset variation, boss at depth

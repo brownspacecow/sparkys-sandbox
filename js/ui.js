@@ -33,6 +33,8 @@ const UI = {
       dDepth: $("d-depth"), dLevel: $("d-level"), dKills: $("d-kills"),
       dGold: $("d-gold"), dTime: $("d-time"), dSeed: $("d-seed"), dRecord: $("d-record"),
       deadTitle: $("dead-title"), btnAgain: $("btn-again"),
+      dCause: $("d-cause"), menuLedger: $("menu-ledger"), // B-011
+      shopPanel: $("shop-panel"), shopGold: $("shop-gold"), shopRows: $("shop-rows"), // B-018
       bossbar: $("bossbar"), bossName: $("boss-name"), bossFill: $("boss-hp-fill"), // B-005
     };
     // buttons
@@ -41,6 +43,12 @@ const UI = {
     $("btn-resume").addEventListener("click", () => resumeGame());
     $("btn-quit-menu").addEventListener("click", () => quitToMenu());
     $("inv-close").addEventListener("click", () => toggleInventory(false));
+    // B-018: the shrine's wares — a row click buys, the close button leaves
+    $("shop-close").addEventListener("click", () => closeShop());
+    this.el.shopRows.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-buy]");
+      if (row && !row.disabled) buyShopItem(row.dataset.buy);
+    });
     // B-003: class picker
     for (const card of document.querySelectorAll(".class-card")) {
       card.addEventListener("click", () => selectClass(card.dataset.class));
@@ -97,6 +105,14 @@ const UI = {
       "Deepest descent: <b>" + (b.depth || "—") + "</b> &nbsp;·&nbsp; Most gold: <b>" + (b.gold || "—") +
       "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>" +
       (b.kings ? " &nbsp;·&nbsp; Kings felled: <b>" + b.kings + "</b>" : ""); // B-005
+    // B-011: the ledger digest — the balance report's player-facing face
+    if (this.el.menuLedger) {
+      const r = telemetryReport();
+      this.el.menuLedger.textContent = r.n >= 1
+        ? "ledger — " + r.n + " run" + (r.n === 1 ? "" : "s") + " · " + r.wins + " win" + (r.wins === 1 ? "" : "s") +
+          " · avg depth " + r.avgDepth + (r.topKiller ? " · slain most by " + r.topKiller[0] : "")
+        : "";
+    }
   },
 
   // ---------- B-005: boss hp bar ----------
@@ -379,20 +395,42 @@ const UI = {
     this.el.menu.classList.toggle("hidden", name !== "menu");
     this.el.pause.classList.toggle("hidden", name !== "pause");
     this.el.dead.classList.toggle("hidden", name !== "dead");
-    this.el.hud.style.display = name === "none" || name === "inv" ? "block" : "none";
-    if (name === "none" || name === "inv") this.el.hud.style.display = "block";
+    // B-018: the shop keeps the HUD visible, like the inventory does
+    this.el.hud.style.display = name === "none" || name === "inv" || name === "shop" ? "block" : "none";
+    if (name === "none" || name === "inv" || name === "shop") this.el.hud.style.display = "block";
     this.invOpen = name === "inv";
     this.el.invPanel.classList.toggle("hidden", !this.invOpen);
+    this.el.shopPanel.classList.toggle("hidden", name !== "shop"); // B-018
     if (this.invOpen) this.updateInv();
+    if (name === "shop") this.updateShop(); // B-018
   },
 
-  showDeath(record) {
+  // ---------- B-018: the Wandering Shrine's wares ----------
+  // Rows render stock, prices and affordability; a click buys (items.js).
+  updateShop() {
+    if (!this.el.shopRows) return;
+    this.el.shopGold.textContent = P.gold.toLocaleString() + " gold";
+    let html = "";
+    for (const row of SHOP_STOCK) {
+      const full = row.id !== "scroll" && P.potions[row.id] >= SHOP_POTION_CAP;
+      const ok = P.gold >= row.price && !full;
+      html += '<button class="shop-row' + (ok ? "" : " cant") + '" data-buy="' + row.id + '"' + (ok ? "" : " disabled") +
+        ' title="' + (full ? "Potion belt is full" : P.gold >= row.price ? "Click to buy" : "Not enough gold") + '">' +
+        '<span class="shop-glyph" style="color:' + row.color + '">' + row.glyph + "</span>" +
+        '<span class="shop-name">' + row.name + "<em>" + row.desc + "</em></span>" +
+        '<span class="shop-price">' + row.price + " g</span></button>";
+    }
+    this.el.shopRows.innerHTML = html;
+  },
+
+  showDeath(record, rec) {
     const e = this.el;
     // reset the shared overlay to its death dressing (a prior victory may have changed it)
     e.deadTitle.textContent = "YOU DIED";
     e.deadTitle.classList.remove("victory");
     e.btnAgain.textContent = "Rise Again";
     e.dRecord.textContent = "★ New record ★";
+    e.dCause.textContent = rec ? causeLine(rec) : ""; // B-011: death is informative
     e.dDepth.textContent = GAME.depth;
     e.dLevel.textContent = P.level;
     e.dKills.textContent = P.kills;
@@ -406,12 +444,13 @@ const UI = {
   },
 
   // B-005: the Ashen King is dead — the run ends in victory on the same overlay
-  showVictory(record) {
+  showVictory(record, rec) {
     const e = this.el;
     e.deadTitle.textContent = "THE KING FALLS";
     e.deadTitle.classList.add("victory");
     e.btnAgain.textContent = "Descend Again";
     e.dRecord.textContent = "★ The cycle is broken ★";
+    e.dCause.textContent = rec ? causeLine(rec) : ""; // B-011
     e.dDepth.textContent = GAME.depth;
     e.dLevel.textContent = P.level;
     e.dKills.textContent = P.kills;
@@ -445,6 +484,31 @@ function toggleInventory(open) {
     UI.hideTooltip();
     AudioEngine.sfx.uiClick();
   }
+}
+
+// ---------- B-018: the Wandering Shrine ----------
+// The shop is a frozen state like the inventory: the world pauses, the wares
+// open. I / esc / P / Tab all close it (handleGlobalKeys).
+function openShop() {
+  if (GAME.state !== "playing") return;
+  GAME.mapOpen = false;
+  GAME.state = "shop";
+  UI.showScreen("shop");
+  AudioEngine.sfx.uiClick();
+}
+function closeShop() {
+  if (GAME.state !== "shop") return;
+  GAME.state = "playing";
+  UI.showScreen("none");
+  UI.hideTooltip();
+  AudioEngine.sfx.uiClick();
+}
+
+// B-011: player-facing cause-of-death line from a ledger record
+function causeLine(rec) {
+  if (rec.outcome === "victory") return "The cycle is broken — the King lies dead.";
+  if (!rec.killer) return rec.how === "burn" ? "Burned down in the dark" : "Lost to the dark";
+  return rec.how === "burn" ? "Burned down by " + rec.killer : "Slain by " + rec.killer;
 }
 
 // ---------- B-003: class selection (menu) ----------

@@ -5,14 +5,12 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses + six skill variants now in play (cycle 14) — the measurement surface keeps growing; `AudioEngine.intensity` (cycle 11) offers a live danger signal. Cheap, high-information | todo |
-| 2 | B-018 | Gold sink: a merchant shrine on depth 1 (potions / identify scrolls for gold) | Gold currently accumulates with no use; a sink makes the loot economy close the loop and gives salvage a purpose | todo |
-| 3 | B-019 | Bone Choir skill variants — the B-009 system is class-agnostic; the choir's four skills (rend/summon/armor/explosion) need variants + effect code | Completes the roster promise of B-009; the attunement system, badges and toasts all work for free — only data + effect hooks remain | todo |
-| 4 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; salvage deferred until B-018 exists) | Demoted — gold already drops as scaled stacks with amounts; the display/pickup remainder is the lowest-value slice left | todo |
-| 5 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
-| 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
-| 7 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
-| 8 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
+| 1 | B-019 | Bone Choir skill variants — the B-009 system is class-agnostic; the choir's four skills (rend/summon/armor/explosion) need variants + effect code | Completes the roster promise of B-009; the attunement system, badges and toasts all work for free — only data + effect hooks remain. The last major piece of v0.2 | todo |
+| 2 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
+| 3 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
+| 4 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame — and the cycle-15 run ledger is now the natural store for run history | todo |
+| 5 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
+| 6 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
 
 ## Done (this file's history)
 
@@ -83,7 +81,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   approaches dropped (recorded judgment — separation + focus already spread
   packs); boss-vs-minion targeting logged as a KNOWN_ISSUE follow-up. See
   DEVELOPMENT_LOG cycle 12.
-|- **B-007b part 1 (cycle 13): sockets + runes** — six original runes drop
+- **B-007b part 1 (cycle 13): sockets + runes** — six original runes drop
   from kills (2.5% normal / 12% champion / every boss hoard) into a typed
   rune pouch (new belt slot shows the total); common/magic/rare gear rolls
   0–2 sockets (uniques/starter gear socket-less; unid gear teases its socket
@@ -104,3 +102,24 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   Attune/fade toasts diff through recalcStats; rune-colored badge + tooltip
   on the skill button; controls-card teaching line. Bone Choir variants
   split out as B-019 (system is class-agnostic). See DEVELOPMENT_LOG cycle 14.
+- **B-011 (cycle 15): balance telemetry — the run ledger** — every finished
+  run (death or victory) logs to a rolling 60-record localStorage ledger:
+  depth/level/kills/gold/time/seed/class, outcome, the killing blow (who +
+  how — wired through every damage path: melee, arrows (`owner`), ember rain
+  (`src`), burn DoTs (`P.burnBy` from champion auras + the King's crown)),
+  and the active rune-variant loadout. Death overlay names the killer ("Slain
+  by …" / "Burned down by …"); the menu shows a ledger digest; the auto-
+  balance report (`telemetryReport()` + console digest at run end +
+  `EmberfallTelemetry.report()`) aggregates per-class stats, top killers,
+  depth-of-death histogram and per-run averages. Also hardened `hurtPlayer`
+  knockback against NaN sources. See DEVELOPMENT_LOG cycle 15.
+- **B-018 (cycle 15): the Wandering Shrine — gold sink** — a merchant at the
+  threshold (depth 1 only, deterministic placement 2.5–11 tiles from entry,
+  clear of the stair, monsters avoid its tile): pedestal + floating gold
+  oracle-orb with its own light, D2 vendor rules (click in reach opens, far
+  click walks over and opens on arrival; frozen "shop" state, I/esc/P/Tab
+  close), consumables-only wares (Health Potion 25g / Mana Potion 20g /
+  Identify Scroll 40g; belt cap 8 mirrors drops; disabled rows when
+  unaffordable/full), first-approach toast, gold-diamond minimap + automap
+  markers with legend entry. Gear/runes stay drop-only. Unblocks salvage as
+  a future slice. See DEVELOPMENT_LOG cycle 15.
