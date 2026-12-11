@@ -5,6 +5,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Door frames stand on the corridor side of the room's wall line
+  (cycle 20) — QA says the join "could be tightened by a pixel or two";
+  the frameGeom offsets in js/render.js are the single tuning knob. Also:
+  where a corridor grazes a room wall for several tiles, each tile gets
+  its own small frame (a row of frames instead of one wide span-frame) —
+  current look verified clean in screenshots; a merged span-frame for
+  wide openings is the follow-up lever if it ever reads cluttered.
 - [low] Tier numbers (Torment ×1.9/×1.45/×1.5/×1.35, Hell ×3.1/×2.1/×2.2/
   ×1.8) are tuned on paper against depth-1..10 scaling, not playtested —
   the single constants live in the `TIERS` table (js/monsters.js); the
@@ -131,6 +138,15 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] Door frames rendered at double the camera offset (cycle 20, B-017,
+  found + fixed in-cycle) — the first isoBox implementation added ox/oy
+  internally while the scene is already drawn under `c.translate(ox, oy)`,
+  so frames floated outside the dungeon at iso + 2×offset. Caught via
+  debug-colored screenshots (structures visible in empty space at exactly
+  the predicted double-offset positions) + canvas pixel forensics; fixed
+  to raw world coords with a convention comment at the helper. Verified:
+  frames render in place at all three tested biomes, pixel-level occlusion
+  proof green, 0 JS errors.
 - [low] Skill variants were Emberblade-only — the Bone Choir's four skills
   carried no variants data — fixed cycle 16 (B-019): eight choir variants
   (Skull Crack / Rending Flurry / Grave Bulwark / Keen Dead / Ossuary Plate /

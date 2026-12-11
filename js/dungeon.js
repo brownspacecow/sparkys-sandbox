@@ -75,6 +75,36 @@ function generateDungeon(depth, seed) {
     }
   }
 
+  // --- B-017: corridor-mouth door frames ---
+  // A "mouth" is a corridor tile (floor outside every room rect) that
+  // touches a room tile 4-way — a genuine opening in the room's wall.
+  // Each mouth gets ONE frame (first side wins in N/E/S/W scan order, so
+  // the data is deterministic): posts stand on the mouth tile hugging the
+  // edge that faces the room, flanking the passage; the lintel spans their
+  // tops. Pure render data — no collision, no gameplay hooks.
+  const frames = [];
+  const inRoom = (x, y) => {
+    for (const r of rooms)
+      if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return true;
+    return false;
+  };
+  const framed = new Set();
+  for (let y = 1; y < h - 1; y++) {
+    for (let x = 1; x < w - 1; x++) {
+      if (tiles[y * w + x] === T.VOID || inRoom(x, y)) continue;
+      const key = y * w + x;
+      if (framed.has(key)) continue;
+      let dir = null;
+      if (inRoom(x, y - 1)) dir = "n";
+      else if (inRoom(x + 1, y)) dir = "e";
+      else if (inRoom(x, y + 1)) dir = "s";
+      else if (inRoom(x - 1, y)) dir = "w";
+      if (!dir) continue;
+      framed.add(key);
+      frames.push({ x, y, dir });
+    }
+  }
+
   // --- torches: room-edge floor tiles adjacent to walls ---
   const torches = [];
   for (const r of rooms) {
@@ -97,7 +127,7 @@ function generateDungeon(depth, seed) {
 
   return {
     w, h, tiles, rooms, entry, stairs, walls, torches, depth,
-    floorTiles,
+    floorTiles, frames,
     explored: new Uint8Array(w * h),
   };
 }

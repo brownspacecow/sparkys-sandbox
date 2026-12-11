@@ -85,24 +85,30 @@ const ZONE_PALS = [
     wallTop: ["#332a1f", "#2c241a", "#3a3024"],
     wallL: ["#191309", "#150f07", "#1d160b"],
     wallR: ["#241b10", "#1f1709", "#2a2013"],
+    // B-017: dressed stone for the door frames — a shade brighter than the
+    // rough walls so the frames read as worked architecture
+    frame: { S: "#2b2315", E: "#382e1d", T: "#4a3c28", trim: "rgba(219,208,180,0.13)" },
   },
   { // Ashen Halls — ashen grey, fires long dead
     floor: ["#1c1a16", "#211e19", "#181612"],
     wallTop: ["#3b372f", "#332f28", "#423d34"],
     wallL: ["#161310", "#121009", "#1a1712"],
     wallR: ["#221e18", "#1d1a15", "#27231c"],
+    frame: { S: "#332f27", E: "#423d33", T: "#565043", trim: "rgba(200,199,192,0.11)" },
   },
   { // Ember Keep — charred red brick, heat still in the walls
     floor: ["#251410", "#2a1712", "#1f100c"],
     wallTop: ["#47251a", "#3d1f16", "#502b1e"],
     wallL: ["#22100a", "#1c0c07", "#27130b"],
     wallR: ["#321a10", "#2b150d", "#381e12"],
+    frame: { S: "#391d11", E: "#4a2718", T: "#5f3322", trim: "rgba(255,110,40,0.20)" },
   },
   { // King's Court — black stone threaded with gold
     floor: ["#1e1910", "#231e13", "#1a150d"],
     wallTop: ["#4a3a17", "#413212", "#53411b"],
     wallL: ["#1f170a", "#1a1207", "#241b0c"],
     wallR: ["#312510", "#2a1f0d", "#372a13"],
+    frame: { S: "#342910", E: "#463715", T: "#5c4a1e", trim: "rgba(232,195,77,0.20)" },
   },
 ];
 function zoneIndex(depth) {
@@ -1446,6 +1452,102 @@ function drawShrine(c, sh) {
   c.restore();
 }
 
+// ---------- B-017: corridor-mouth door frames ----------
+// Posts + lintel at every room-corridor opening (dun.frames, computed in
+// dungeon.js). Pure decoration: no collision, no gameplay. The visible
+// faces of this projection are the south (+y) and east (+x) faces plus the
+// top — the same convention drawWall uses. The lintel is drawn as TWO
+// halves sorted separately (the cycle-6 bone-shard trick) so a player
+// walking through the doorway is occluded correctly: the back half renders
+// behind them, the front half in front.
+const FRAME_SHAFT = 0.11;  // post half-footprint (world units)
+const FRAME_CAP = 0.145;   // capital half-footprint
+const FRAME_Z1 = 30, FRAME_Z2 = 34, FRAME_Z3 = 42; // shaft top / capital top / lintel top
+
+// The scene is drawn under a canvas translate(ox, oy) (see renderGame), so
+// these helpers work in raw world-iso coordinates — never add the camera
+// offset here (that was this cycle's first bug: double-offset frames).
+function isoBox(c, x0, y0, z0, x1, y1, z1, colS, colE, colT) {
+  const px = (x, y) => isoX(x, y);
+  const py = (x, y, z) => isoY(x, y) - z;
+  // top face
+  c.fillStyle = colT;
+  c.beginPath();
+  c.moveTo(px(x0, y0), py(x0, y0, z1));
+  c.lineTo(px(x1, y0), py(x1, y0, z1));
+  c.lineTo(px(x1, y1), py(x1, y1, z1));
+  c.lineTo(px(x0, y1), py(x0, y1, z1));
+  c.closePath(); c.fill();
+  // south (+y) face
+  c.fillStyle = colS;
+  c.beginPath();
+  c.moveTo(px(x0, y1), py(x0, y1, z0));
+  c.lineTo(px(x1, y1), py(x1, y1, z0));
+  c.lineTo(px(x1, y1), py(x1, y1, z1));
+  c.lineTo(px(x0, y1), py(x0, y1, z1));
+  c.closePath(); c.fill();
+  // east (+x) face
+  c.fillStyle = colE;
+  c.beginPath();
+  c.moveTo(px(x1, y0), py(x1, y0, z0));
+  c.lineTo(px(x1, y1), py(x1, y1, z0));
+  c.lineTo(px(x1, y1), py(x1, y1, z1));
+  c.lineTo(px(x1, y0), py(x1, y0, z1));
+  c.closePath(); c.fill();
+}
+
+function frameGeom(fr) {
+  const x = fr.x, y = fr.y;
+  if (fr.dir === "n") return { axis: "x", pa: { x: x + 0.16, y: y + 0.18 }, pb: { x: x + 0.84, y: y + 0.18 } };
+  if (fr.dir === "s") return { axis: "x", pa: { x: x + 0.16, y: y + 0.82 }, pb: { x: x + 0.84, y: y + 0.82 } };
+  if (fr.dir === "e") return { axis: "y", pa: { x: x + 0.82, y: y + 0.16 }, pb: { x: x + 0.82, y: y + 0.84 } };
+  return { axis: "y", pa: { x: x + 0.18, y: y + 0.16 }, pb: { x: x + 0.18, y: y + 0.84 } };
+}
+
+function pushDoorFrame(c, fr, list) {
+  const fp = Render.pal.frame;
+  const g = frameGeom(fr);
+  // posts (shaft + capital), depth-sorted at their own world position
+  for (const pc of [g.pa, g.pb]) {
+    const k = pc.x + pc.y;
+    list.push({ k, f: () => {
+      isoBox(c, pc.x - FRAME_SHAFT, pc.y - FRAME_SHAFT, 0,
+        pc.x + FRAME_SHAFT, pc.y + FRAME_SHAFT, FRAME_Z1, fp.S, fp.E, fp.T);
+      isoBox(c, pc.x - FRAME_CAP, pc.y - FRAME_CAP, FRAME_Z1,
+        pc.x + FRAME_CAP, pc.y + FRAME_CAP, FRAME_Z2, fp.S, fp.E, fp.T);
+    } });
+  }
+  // lintel — two halves, sorted separately so the doorway occludes a player
+  // passing through (back half behind, front half in front)
+  const spanA = g.axis === "x" ? g.pa.x : g.pa.y;
+  const spanB = g.axis === "x" ? g.pb.x : g.pb.y;
+  const mid = (spanA + spanB) / 2;
+  const lo = Math.min(spanA, spanB) - 0.07, hi = Math.max(spanA, spanB) + 0.07;
+  for (const seg of [[lo, mid], [mid, hi]]) {
+    const s0 = seg[0], s1 = seg[1];
+    const ctr = (s0 + s1) / 2;
+    const k = g.axis === "x" ? ctr + g.pa.y : g.pa.x + ctr;
+    list.push({ k, f: () => {
+      let x0, y0, x1, y1;
+      if (g.axis === "x") { x0 = s0; x1 = s1; y0 = g.pa.y - 0.075; y1 = g.pa.y + 0.075; }
+      else { y0 = s0; y1 = s1; x0 = g.pa.x - 0.075; x1 = g.pa.x + 0.075; }
+      isoBox(c, x0, y0, FRAME_Z2, x1, y1, FRAME_Z3, fp.S, fp.E, fp.T);
+      // per-band trim line along the visible long face (B-006 pairing)
+      c.strokeStyle = fp.trim;
+      c.lineWidth = 1.2;
+      c.beginPath();
+      if (g.axis === "x") {
+        c.moveTo(isoX(s0, y1), isoY(s0, y1) - (FRAME_Z2 + 1.6));
+        c.lineTo(isoX(s1, y1), isoY(s1, y1) - (FRAME_Z2 + 1.6));
+      } else {
+        c.moveTo(isoX(x1, s0), isoY(x1, s0) - (FRAME_Z2 + 1.6));
+        c.lineTo(isoX(x1, s1), isoY(x1, s1) - (FRAME_Z2 + 1.6));
+      }
+      c.stroke();
+    } });
+  }
+}
+
 // ---------- depth-sorted scene ----------
 function drawDepthSorted(c, dun, ox, oy) {
   const list = [];
@@ -1464,6 +1566,15 @@ function drawDepthSorted(c, dun, ox, oy) {
   // B-018: the shrine is a floor fixture — depth-sorted like a monster
   if (dun.shrine && dun.explored[Math.floor(dun.shrine.y) * dun.w + Math.floor(dun.shrine.x)]) {
     list.push({ k: dun.shrine.x + dun.shrine.y + 0.15, f: () => drawShrine(c, dun.shrine) });
+  }
+  // B-017: corridor-mouth door frames — explored-gated like walls, drawn
+  // as separate depth-sorted parts (posts, then lintel halves)
+  for (const fr of dun.frames || []) {
+    if (!wallVisible(dun, fr.x, fr.y)) continue;
+    const fsx = isoX(fr.x + 0.5, fr.y + 0.5) + ox;
+    const fsy = isoY(fr.x + 0.5, fr.y + 0.5) + oy;
+    if (fsx < -90 || fsx > Render.W + 90 || fsy < -140 || fsy > Render.H + 140) continue;
+    pushDoorFrame(c, fr, list);
   }
   drawGroundItems(c, list, ox, oy);
   for (const m of monsters) {

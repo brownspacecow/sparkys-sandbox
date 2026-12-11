@@ -1671,3 +1671,113 @@ after the King falls.
 new top of the ranking), then the B-007b remainder (/gold stacks) or
 touch controls (B-013). B-020 stays parked until GPU-composited hardware
 or user reports say the floor is the bottleneck.
+
+---
+
+## Cycle 20 — 2026-12-11 — B-017: corridor-mouth door frames
+**Changed:**
+- **B-017 implemented** — every room-corridor opening now carries a stone
+  door frame: two posts + a lintel, per-biome trim. Pure decoration — no
+  collision, no gameplay hooks. Files: js/dungeon.js (data) + js/render.js
+  (drawing). No other file touched.
+  - **Mouth detection** (dungeon.js): a "mouth" is a corridor tile (floor
+    outside every room rect) that touches a room tile 4-way — a genuine
+    opening in the room's wall. Each mouth gets ONE frame (first side wins
+    in N/E/S/W scan order → deterministic), returned as `dun.frames` with
+    `{x, y, dir}`. 15–61 frames per depth depending on map size/geometry.
+  - **Frame rendering** (render.js): `isoBox` — a generic axis-aligned iso
+    box painter (south/east/top faces, the same visibility convention
+    drawWall uses); `frameGeom` places the two posts on the mouth tile
+    hugging the edge that faces the room, flanking the passage; posts are
+    shaft (z 0–30) + capital (30–34); the lintel (z 34–42) is drawn as TWO
+    halves sorted separately — the cycle-6 bone-shard trick — so a player
+    walking through the doorway is occluded correctly (back half behind
+    them, front half in front). Depth-sorted with everything else, fog-
+    gated via `wallVisible`, viewport-culled like walls.
+  - **Per-band trim** (the B-006 pairing the backlog asked for): each
+    ZONE_PALS entry gains a `frame` palette — dressed stone a shade
+    brighter than the rough walls, plus a trim line along the lintel's
+    visible face: bone-dust (Catacombs), pale ash (Halls), ember glow
+    (Keep), gold (Court).
+- **Bug found + fixed in-cycle: double camera offset.** The first
+  implementation added ox/oy INSIDE isoBox, but the scene is drawn under
+  `c.translate(ox, oy)` (renderGame) — the ox/oy params exist for culling
+  only. Frames rendered at iso + 2×offset, floating outside the dungeon.
+  Found via a debug-magenta screenshot (structures visible in empty space
+  at exactly the double-offset positions), confirmed with canvas pixel
+  forensics, fixed (raw world coords; comment added at the helper so the
+  convention is on record).
+
+**Judgment calls (recorded):**
+- **One frame per mouth tile** — a tile touching two rooms gets a single
+  frame (first side in scan order). Deterministic, no overlap clutter.
+- **Frames stand on the corridor side of the room's wall line** (jambs
+  inside the passage), not embedded in the wall block — avoids z-fighting
+  with the existing wall geometry and reads as added architecture. QA
+  noted the join could be tightened a pixel or two; the frameGeom offsets
+  are the single tuning knob.
+- **Wide openings get one frame per tile** — where a corridor grazes a
+  room wall for several tiles (each tile a genuine opening), a row of
+  small frames appears instead of one wide frame. The current look was
+  screenshot-verified clean; a merged span-frame is a noted follow-up, not
+  built this cycle (bounded scope).
+- **No collision/gameplay change** — frames are render-only; verified the
+  player walks through doorways unimpeded.
+- **No minimap/automap markers** — frames are architecture, not
+  navigation features.
+
+**Why:** Top of the backlog (B-017, ranked #1 in cycles 18 and 19) and the
+last big piece of visual fidelity. Deferred twice on iso-artifact risk;
+the pairing condition (biome identity, B-006) shipped in cycle 8, and the
+split-halves depth-sort pattern (cycle 6) removed the main technical
+objection — so the risk was finally bounded and the item promoted.
+
+**Results (headless browser playtest, 0 JS errors at every checkpoint):**
+- `node --check` clean across all 15 js files.
+- **Logic probes (node, headless generator)**:
+  - Regression: tiles/rooms/walls/torches/entry/stairs byte-identical to
+    HEAD across 5 seeds × 10 depths — the frame pass changed nothing else
+    in generation.
+  - Determinism: same seed → identical frames; different seeds → different
+    frames.
+  - Validity: 1757 frames across 50 dungeons (min 15 / max 61); every
+    frame sits on a genuine mouth, every mouth is framed, one frame per
+    tile, dir distribution balanced (n 477 / s 459 / e 400 / w 421).
+- **Browser playtest**:
+  - Depth 1 run (28–49 frames/seed): teleport to the monster-farthest
+    doorway — the frame renders as deliberate architecture (vision: "two
+    vertical posts with a horizontal beam... reads as designed
+    architecture, not a rendering error... posts sit flush on the floor").
+  - **The double-offset bug**: debug magenta/cyan faces made it visible at
+    a glance (structures floating in the void at iso + 2×(ox,oy) — matched
+    the predicted positions exactly); fixed and re-verified in place.
+  - **Occlusion proof (pixel-level)**: player placed just north of the
+    beam plane inside the beam's screen span — the canvas sample across
+    the beam band reads the frame's stone color with frames on and changes
+    with frames off → the lintel correctly occludes a far-side player; the
+    split-sort halves behave as designed. (Vision passes alone were
+    ambiguous at this scale — pixel forensics settled it.)
+  - **Zone matrix**: Catacombs (bone trim), Ember Keep at depth 7 (vision:
+    "thin ember-orange trim line accenting the horizontal beam"), King's
+    Court at depth 10 (vision: gold-ish trim, "no floating geometry, no
+    corruption"); Ashen Halls palette present + identical code path.
+  - **Regressions**: click-to-move completes (walked to the clicked tile);
+    the player walked straight THROUGH a doorway (frame tile is floor —
+    arrival on the room tile beyond confirmed); Tab automap opens/closes;
+    I inventory opens/closes; death → Rise Again cycle clean (a probe left
+    the player to die on depth 7 — correct game behavior, test-hygiene
+    lesson re-confirmed: pick monster-farthest doorways and check
+    GAME.state).
+  - **Final vision QA**: "essentially shippable" — frames read unambiguously
+    as architecture in a wide shot (four visible at once); the "stray white
+    floor marks" flagged are the pre-existing B-015 bone/rubble props, not
+    new artifacts.
+- Test server killed after the run; working tree limited to js/dungeon.js
+  + js/render.js + the four standing docs.
+
+**Next priorities:** B-021 salvage at the Wandering Shrine (new top of the
+re-ranked backlog — unblocked by B-018's sink, named in the ROADMAP v0.3
+note; breaks unwanted gear into gold, closing the loot loop), then B-007b
+remainder (/gold stacks), then B-013 touch controls. B-020 stays parked
+until GPU-composited hardware or user reports say the floor is the
+bottleneck.

@@ -5,12 +5,29 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim; the last big piece of visual fidelity | todo |
-| 2 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
+| 1 | B-021 | **Salvage at the Wandering Shrine** — break unwanted gear down for gold (rarity-scaled; shrine is its natural home) | Unblocked by B-018's gold sink and named in the ROADMAP v0.3 note; gives every unwanted drop a use, closing the loot loop (Pillar 2) — the last missing piece of the identify→equip→salvage economy | todo |
+| 2 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15; salvage split out as B-021) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
 | 3 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved; the only remaining v1.0 pillar item besides audio polish | todo |
 | 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-017 (cycle 20): corridor-mouth door frames** — every room-corridor
+  opening now carries a stone door frame: mouth detection in the generator
+  (corridor tile touching a room tile 4-way = a genuine wall opening; one
+  deterministic frame per mouth), posts + capital + lintel rendered as
+  depth-sorted iso boxes with the lintel split into two separately-sorted
+  halves (cycle-6 bone-shard trick) so passing players are occluded
+  correctly, fog-gated and viewport-culled like walls, per-band trim
+  palettes (bone-dust / pale ash / ember glow / gold — the B-006 pairing
+  the item asked for). Pure decoration: no collision, no gameplay hooks.
+  In-cycle bug found + fixed: double camera offset (isoBox added ox/oy on
+  top of the scene's canvas translate — debug-magenta screenshots + canvas
+  pixel forensics caught it). Verified: generator output byte-identical to
+  HEAD apart from the new frames data; 1757 frames across 50 dungeons all
+  on genuine mouths; pixel-level occlusion proof; Catacombs/Keep/Court
+  vision-reviewed clean; walk-through + click-to-move + automap +
+  inventory regressions green; 0 JS errors. See DEVELOPMENT_LOG cycle 20.
 
 - C-001 (cycle 1): Repo restructure — NEON VOID archived to `/neon-void/`
 - C-002 (cycle 1): EMBERFALL v0.1 vertical slice (see DEVELOPMENT_LOG.md)
