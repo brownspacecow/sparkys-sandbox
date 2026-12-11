@@ -5,12 +5,27 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-024 | **Onboarding / first-run teaching pass** (v1.0 polish seed) — since cycle 9 the game added identify, sockets, runes, salvage, sets, tiers, dailies, and a new player still only gets the menu controls card. Contextual first-time guidance (first unid gear → scroll hint; first rune → pouch/socket hint; first salvage opportunity → shrine line; first stack merge → "the hoard merges") would make the loot loop legible | Highest ROI left: every system shipped since cycle 9 is invisible to a fresh player, and the fix is toast-triggered hints (no new UI surface). Small-medium effort, high comprehension payoff. Seed from ROADMAP v1.0 "onboarding" | todo |
-| 2 | B-025 | **Third original class** (v0.5 roster seed) — the roster is two classes; a third archetype (precision/ranged or a wardens-style bruiser) completes the v0.5 "2–3 more original classes" goal | Completes a milestone, but large effort (stats + kit + rendering + variants + balance) — its own cycle. The CLASSES/skill-bar/variant systems are proven across two classes, so it is additive, not exploratory. Seed from ROADMAP v0.5 | todo |
+| 1 | B-025 | **Third original class** (v0.5 roster seed) — the roster is two classes; a third archetype (precision/ranged or a wardens-style bruiser) completes the v0.5 "2–3 more original classes" goal | Completes a milestone, but large effort (stats + kit + rendering + variants + balance) — its own cycle. The CLASSES/skill-bar/variant systems are proven across two classes, so it is additive, not exploratory. Seed from ROADMAP v0.5 | todo |
+| 2 | B-026 | **Combat & depth teaching hints** (B-024 follow-up) — extend the cycle-26 `hint()` mechanism to the non-loot systems a fresh player meets: first champion woken → affix/aura legend; warded stair (depth 5) → "the warden seals the stair until it falls"; the menu tier row → what Torment/Hell change; first Tab press → automap one-liner. Same once-per-run toasts, no new UI surface. | Small effort on a proven mechanism; closes the onboarding gap for the combat/depth half of the game that B-024 deliberately scoped out. Seed from the cycle-26 log. | todo |
 | 3 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-024 (cycle 26): onboarding — contextual first-run hints.** A tiny
+  `hint(id, text, color)` system in world.js (reset in newRun next to
+  variantSeen/setSeen; ids dedupe) fires one ordinary toast at the moment
+  each post-cycle-9 system first becomes relevant: first unid gear → how
+  to identify it; zero-scroll refusal → where scrolls come from; first
+  rune → pouch → seat → weapon-attunement path (the KNOWN_ISSUES lever,
+  pulled proactively); first set piece → what jade means; salvage, twice
+  over one id (at the shrine with 3+ items, and a depth ≤ 4 fallback when
+  the pack first hits 6); first gold merge → the hoard rule. Toast CSS
+  now wraps (max-width min(92vw,620px)) so the longer hints never
+  overflow narrow viewports; short toasts unchanged. Verified: all six
+  triggers + dedupe + newRun reset fired live in one run, 640px fit
+  measured, desktop screenshot vision-clean, click-to-move/Tab
+  regressions green, 0 JS errors. See DEVELOPMENT_LOG cycle 26.
 
 - **B-007b (cycle 25): /gold stacks — v0.3 milestone complete.** Gold now
   drops as merging stacks that read by weight: a purse landing within 0.9

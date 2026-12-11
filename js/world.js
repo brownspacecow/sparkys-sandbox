@@ -198,6 +198,20 @@ function syncSetToasts() {
   }
 }
 
+// ---------- B-024: contextual first-run hints ----------
+// Every system shipped since cycle 9 (identify, sockets/runes, salvage,
+// sets, gold stacks) is invisible to a fresh player — the menu card only
+// teaches keys. Each hint fires ONCE PER RUN at the moment its mechanic
+// first becomes relevant, as an ordinary toast (no new UI surface). Reset
+// in newRun, same pattern as variantSeen/setSeen: every run re-teaches,
+// because a short first run may never have lived to see the hint fire.
+let hintSeen = {};
+function hint(id, text, color) {
+  if (hintSeen[id]) return;
+  hintSeen[id] = true;
+  UI.toast(text, color);
+}
+
 // ---------- combat ----------
 function playerDamageRoll() {
   let dmg = randInt(P.stats.dmgMin, P.stats.dmgMax);
@@ -580,7 +594,11 @@ function updateCorpses(dt) {
 const GOLD_MERGE_R2 = 0.81; // 0.9 tiles
 function dropGoldStack(x, y, amount) {
   for (const g of groundGold) {
-    if (dist2(g.x, g.y, x, y) < GOLD_MERGE_R2) { g.amount += amount; return g; }
+    if (dist2(g.x, g.y, x, y) < GOLD_MERGE_R2) {
+      g.amount += amount;
+      hint("merge", "Nearby gold merges into one hoard — a single pickup takes it all", "#e8c34d"); // B-024
+      return g;
+    }
   }
   const g = { x, y, amount, bob: rand(0, 6) };
   groundGold.push(g);
@@ -653,6 +671,9 @@ function updateGround(dt) {
         P.runes[g.rune] = (P.runes[g.rune] || 0) + 1;
         AudioEngine.sfx.rune();
         UI.toast(RUNES[g.rune].n + " — " + RUNES[g.rune].desc, RUNES[g.rune].color);
+        // B-024: the first rune is when the socket system becomes real —
+        // teach the pouch -> seat path and the weapon-attunement payoff
+        hint("rune", "Runes seat into identified gear — open your pack (I); a socket in your WEAPON attunes skill variants", RUNES[g.rune].color);
         UI.updateBelt();
         groundItems.splice(i, 1);
       }
@@ -694,6 +715,12 @@ function pickupGroundItem(g) {
   if (P.pickupItem === g) P.pickupItem = null;
   AudioEngine.sfx.pickup(g.item.rarity);
   UI.toast("Picked up: " + dispName(g.item), RARITY_COLOR[g.item.rarity]);
+  // B-024: first-time hints at the moment loot becomes a decision
+  if (g.item.unid) hint("unid", "Unidentified gear — open your pack (I) and click it to read an Identify Scroll over it", "#d8d2b8");
+  if (g.item.rarity === "set") hint("set", "A jade set piece — identify it to learn its set; wearing pieces unlocks set bonuses", RARITY_COLOR.set);
+  // B-024: a pack filling up with junk is when salvage becomes relevant —
+  // while the shrine still visits (depths 1 & 4), so the hint stays actionable
+  if (P.inv.length >= 6 && GAME.depth <= 4) hint("salvage", "Junk piling up? The Wandering Shrine salvages unwanted gear for gold — it visits the shallow depths", "#e8c34d");
   UI.updateInv();
 }
 
@@ -701,7 +728,12 @@ function pickupGroundItem(g) {
 function identifyItem(i) {
   const it = P.inv[i];
   if (!it || !it.unid) return;
-  if (P.scrolls <= 0) { UI.toast("You need an Identify Scroll", "#d8d2b8"); return; }
+  if (P.scrolls <= 0) {
+    UI.toast("You need an Identify Scroll", "#d8d2b8");
+    // B-024: the refusal is the moment to teach where scrolls come from
+    hint("scrollsrc", "Identify Scrolls drop from the dead — champions and bosses carry them", "#d8d2b8");
+    return;
+  }
   P.scrolls--;
   it.unid = false;
   AudioEngine.sfx.identify();
@@ -758,6 +790,10 @@ function updatePlayer(dt, dun) {
   if (sh && !GAME.shrineSeen && dist2(sh.x, sh.y, P.x, P.y) < 64) {
     GAME.shrineSeen = true;
     UI.toast("A Wandering Shrine glimmers — click it to trade", "#e8c34d");
+  }
+  // B-024: at the shrine with a junky pack — teach the salvage bench
+  if (sh && P.inv.length >= 3 && dist2(sh.x, sh.y, P.x, P.y) < 64) {
+    hint("salvage", "The shrine also SALVAGES unwanted gear — click it to break junk into gold", "#e8c34d");
   }
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.boltCd = Math.max(0, P.boltCd - dt);

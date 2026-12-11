@@ -79,6 +79,7 @@ function newRun(classId, mode) {
   P.runes = {}; // B-007b: the rune pouch starts empty
   variantSeen = {}; // B-009: attunement toasts start fresh with the run
   setSeen = {}; // B-023: set-bond toasts start fresh with the run
+  hintSeen = {}; // B-024: first-run hints start fresh with the run
   P.pickupItem = null; // B-007
   P.equip = starterGear(GAME.classId);
   P.inv = [];

@@ -60,8 +60,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       onboarding, low-end performance pass, touch controls. *(cycle 17:
       the low-end performance pass landed — DPR clamp + adaptive governor +
       half-res lighting mask; the planned floor cache was built, verified
-      pixel-perfect, and reverted on measured data — parked as B-020. Audio
-      suite v2 landed cycle 11; touch controls remain B-013.)*
+      pixel-perfect, and reverted on measured data — parked as B-020.
+      Audio suite v2 landed cycle 11. Touch controls landed cycle 22
+      (B-013). Onboarding landed cycle 26 (B-024) — contextual first-run
+      hints for the post-cycle-9 loot systems. Remaining: balance via
+      death telemetry once real runs accumulate, audio sign-off (human
+      ears), touch tuning from real-device feedback.)*
 
 ## Cycle protocol (infinite improvement loop)
 

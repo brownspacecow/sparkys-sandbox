@@ -2257,3 +2257,95 @@ and B-020 (floor-cache re-eval — parked on GPU hardware). The next high-
 ROI work is v0.5 (extra classes / persistent unlocks) or v1.0 polish
 (onboarding, low-end audio/perf, touch tuning) — or whatever the cycle-15
 ledger flags once real runs accumulate.
+
+## Cycle 26 — 2026-12-11 — B-024: onboarding — contextual first-run hints
+**Changed:**
+- **B-024 implemented** — every system shipped since cycle 9 (identify,
+  sockets/runes, salvage, sets, gold stacks) was invisible to a fresh
+  player: the menu card only teaches keys. The fix is a tiny hint system —
+  one toast each, fired at the moment the mechanic first becomes relevant,
+  no new UI surface (exactly the backlog's directed shape).
+  Files: js/world.js (system + triggers), js/main.js (run reset),
+  index.html (toast wrap CSS).
+  - **The system** (`hint(id, text, color)`): a `hintSeen` map, reset in
+    `newRun` next to `variantSeen`/`setSeen` — same pattern, same rationale:
+    every run re-teaches, because a short first run may never have lived to
+    see the hint fire. Ids dedupe, so each hint fires at most once per run
+    no matter how many triggers share it.
+  - **Six triggers**:
+    1. First **unidentified gear** pickup → how to identify it (pack (I),
+       click the item to read a scroll over it).
+    2. First **zero-scroll identify refusal** → where scrolls come from
+       (the dead; champions and bosses carry them).
+    3. First **rune** walk-over → the pouch → seat path, and the payoff
+       (a socket in your WEAPON attunes skill variants). This is the exact
+       cheap lever KNOWN_ISSUES named for the "attunement is invisible"
+       wart — pulled proactively.
+    4. First **set piece** pickup → what jade means (identify to learn the
+       set; wearing pieces unlocks bonuses).
+    5. **Salvage**, two triggers sharing one id: at the shrine with a junky
+       pack (3+ items, 8 tiles — the shrine-proximity context), and a
+       fallback when the pack first reaches 6 items **while the shrine
+       still visits (depth ≤ 4)**, so the hint stays actionable.
+    6. First **gold-stack merge** → "nearby gold merges into one hoard —
+       a single pickup takes it all" (the cycle-25 mechanic, explained the
+       first time it happens).
+  - **Toast CSS**: `white-space:nowrap` → `max-width:min(92vw,620px)` +
+    center + line-height. Hints are longer than the old pickup lines; they
+    now wrap instead of overflowing narrow viewports. Short toasts render
+    identically (a short line never wraps) — verified by screenshot.
+- Judgment calls (recorded):
+  - **Per-run, not persisted** — hints reset with the run like every other
+    teaching toast in the game (attunement, set bonds, shrine greeting).
+    Persistence would need a new localStorage key and a "learned systems"
+    model for one toast's worth of value; a short first run is exactly the
+    player who most needs the re-teach.
+  - **Ordinary toasts, no new UI surface** — the backlog's explicit shape;
+    hints are color-coded to the system they teach (rune color for runes,
+    gold for salvage/merge, parchment for identify, jade for sets), which
+    is the game's existing toast language.
+  - **The salvage fallback is depth-gated (≤ 4)** — telling a depth-7
+    player about a merchant that only visits depths 1 and 4 (no stair up)
+    is a tease, not a lesson. The shrine-proximity trigger covers depth-4
+    visits for players who never hit the pack threshold.
+  - **No hints for combat/depths this cycle** (champion affixes, warded
+    stair, tiers) — the backlog scoped B-024 to the loot loop; the rest
+    split out as B-026 (same mechanism, later cycle).
+
+**Why:** Backlog #1 by ROI. Comprehension is the multiplier on every
+system shipped since cycle 9 — the loot loop only loops if a new player
+can see what identify, runes, salvage, sets and hoards actually do.
+
+**Results (node --check + headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (15 files).
+- **Live run (real #btn-descend click), every trigger fired in order**:
+  - A: unid pickup → "Unidentified gear — open your pack (I)…" ✓
+  - B: rune walk-over → rune-name toast + seat/attune hint, pouch `{ember:1}` ✓
+  - C: two staged purses 0.2 tiles apart → ONE pile, amount 12 (5+7), merge hint ✓
+  - D: set piece (`Wanderer's Loop`, unid, base-name pickup line) → jade set hint ✓
+    (no unid re-hint — id dedupe across triggers, correct)
+  - E: 3 items in pack + stood 2 tiles from the shrine → shrine salvage hint ✓
+  - F: second unid pickup → "Picked up" only, NO hint re-fire (once-per-run) ✓
+  - G: zero-scroll identify refusal → refusal toast + scroll-source hint ✓
+  - H: `newRun` → `hintSeen` `{}`, inv 0, hp 55; both hints re-fire in the
+    fresh run ✓
+  - Fallback: 6th item at depth 1, 23.6 tiles from the shrine → salvage
+    fallback hint fired ✓
+- **Layout**: 640×800 emulation — longest hint fits inside the viewport
+  (left 160 / right 480 of 640, no horizontal overflow, no inner scroll,
+  wraps to 3 lines); desktop screenshot vision-reviewed: 4 toasts stacked,
+  longest wraps cleanly to 2 centered lines, clear gap above the skill
+  bar, no clipping/overlap/corruption anywhere in the frame.
+- **Regressions**: click-to-move walked 2.87 tiles and completed the path;
+  Tab automap toggles (verified across frames — the cycle-10 lesson: a
+  keydown dispatched and read in the same JS turn is consumed by zero
+  frames); `GAME.state` playing, player alive, error array empty at every
+  checkpoint.
+- Test hygiene: test-browser `emberfall.*` storage wiped (2 keys), test
+  server killed, working tree limited to js/world.js + js/main.js +
+  index.html + the four standing docs.
+
+**Next priorities:** B-025 third original class (new #1 — completes the
+v0.5 roster goal; the CLASSES/skill-bar/variant systems are proven across
+two classes, so it is additive), then B-026 combat/depth teaching hints
+(same mechanism as this cycle), then B-023b (watch) / B-020 (parked).

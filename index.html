@@ -89,7 +89,7 @@
     display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
   .toast{background:rgba(10,8,14,.85);border:1px solid var(--line);border-radius:6px;
     padding:5px 14px;font-size:.8rem;font-family:Georgia,serif;color:var(--text);
-    transition:opacity .4s;white-space:nowrap}
+    transition:opacity .4s;max-width:min(92vw,620px);text-align:center;line-height:1.35} /* B-024: hints are longer than the old pickup lines — wrap instead of overflowing narrow viewports */
   #dmg-flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:6;
     background:radial-gradient(ellipse at center,rgba(180,20,40,0) 40%,rgba(180,20,40,.55) 100%)}
   #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:8}

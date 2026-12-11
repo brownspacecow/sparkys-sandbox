@@ -5,6 +5,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The B-024 hints are probe-verified but unplaytested (cycle 26) —
+  the six first-run hints (unid / scroll-source / rune / set / salvage /
+  merge) fire at the right moments, dedupe once-per-run, and reset with
+  the run, but the *feel* needs live play: do they read as helpful or as
+  noise, and do they land while the player is paying attention? Hints are
+  deliberately per-run (a short first run re-teaches). Single knobs: the
+  `hint()` call sites in js/world.js (text, color, trigger condition).
 - [low] Gold-stack tuning is screenshot-verified but unplaytested (cycle 25,
   B-007b) — the merge radius (0.9 tiles), the four tier thresholds
   (<20/<80/<250/≥250) and the mound dimensions (coin count/height per tier)
@@ -100,13 +107,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   dense clusters eat multiple blasts) over- or under-deliver? The ledger
   tracks variant loadouts per run — tune the single constants in
   classes.js/summons.js if playtests flag it.
-- [low] Attunement needs a *socketed weapon* — starter weapons have 0
-  sockets, so a fresh Lv3 player with an ember rune in the pouch sees
-  nothing until they find/identify a socketed weapon and seat the rune.
-  Deliberate (runeword-lite; recorded judgment call); teaching rides on the
-  menu controls-card line + the attune toast. If playtests flag the system
-  as invisible, a "socketable gear" inventory filter or a first-rune
-  guidance toast are the cheap levers.
 - [low] Only one variant per skill is active (first-match in list order) —
   a two-socket weapon can't stack Sear+Cleave on Strike. Deliberate
   (loadout, not accumulation); documented in the classes.js comment.
@@ -195,6 +195,14 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] Attunement was invisible to fresh players — starter weapons have
+  0 sockets, so a first rune in the pouch taught nothing — fixed cycle 26
+  (B-024): the first-rune guidance toast (the exact cheap lever this entry
+  named) now fires on the first rune walk-over, teaching pouch → seat →
+  weapon-attunement in one line, in the rune's own color. The underlying
+  design (weapon-only attunement, runeword-lite) is unchanged — deliberate;
+  only the invisibility wart is gone. Verified: the hint fires on the first
+  rune pickup and dedupes once-per-run (cycle-26 probes).
 - [low] Bosses didn't target minions (cycle-12 scope note) — fixed cycle 23
   (B-022): wardens take focus from skeleton strikes and chase/windup/hit the
   focused skeleton while the player is out of their melee reach
