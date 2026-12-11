@@ -38,13 +38,52 @@ const CHAMP_AFFIXES = [
 let monsters = [];
 let pathBudget = 0; // per-frame cap on monster A* repaths (perf guard)
 
+// B-012b: difficulty tiers — the endgame multiplier set on depth scaling.
+// Normal is the tuned baseline (byte-identical to pre-B-012b balance);
+// Torment and Hell multiply monster/boss hp AND damage and pay out more
+// xp/gold, so the crueler tiers are also the richer ones. Unlocks are
+// victory-gated (onBossDeath): slaying The Whisperer Below opens Torment,
+// felling The Ashen King opens Hell. Recorded judgment: damage scales with
+// the TIER only — depth never touched monster damage before, and Normal's
+// balance stays untouched.
+const TIERS = {
+  normal: {
+    id: "normal", n: "Normal", hp: 1, dmg: 1, xp: 1, gold: 1,
+    unlock: null, hint: "", desc: "the tuned baseline",
+  },
+  torment: {
+    id: "torment", n: "Torment", hp: 1.9, dmg: 1.45, xp: 1.5, gold: 1.35,
+    unlock: "whisperer", hint: "Slay The Whisperer Below (depth 5)",
+    desc: "monster life ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35",
+  },
+  hell: {
+    id: "hell", n: "Hell", hp: 3.1, dmg: 2.1, xp: 2.2, gold: 1.8,
+    unlock: "king", hint: "Slay The Ashen King (depth 10)",
+    desc: "monster life ×3.1 · damage ×2.1 · xp ×2.2 · gold ×1.8",
+  },
+};
+const TIER_IDS = ["normal", "torment", "hell"];
+const tierOf = (id) => TIERS[id] || TIERS.normal;
+
+function tierUnlocked(id) {
+  if (id === "normal") return true;
+  if (!TIERS[id]) return false;
+  return localStorage.getItem("emberfall.unlock." + id) === "1";
+}
+
+function unlockTier(id) {
+  if (TIERS[id] && id !== "normal") localStorage.setItem("emberfall.unlock." + id, "1");
+}
+
 function scaleForDepth(depth) {
-  return { hp: 1 + depth * 0.22, dmg: 1 + depth * 0.14 };
+  const t = tierOf(GAME.tier); // B-012b: the tier multiplies the depth curve
+  return { hp: (1 + depth * 0.22) * t.hp, dmg: (1 + depth * 0.14) * t.dmg };
 }
 
 function spawnMonsters(dun, depth) {
   monsters = [];
   const scale = scaleForDepth(depth);
+  const tierDmg = tierOf(GAME.tier).dmg; // B-012b: tier damage rides the spawn
   const count = Math.min(8 + depth * 3, 34);
   const pool = ["husk", "husk", "imp"];
   if (depth >= 2 || chance(0.5)) pool.push("rattler");
@@ -67,7 +106,8 @@ function spawnMonsters(dun, depth) {
       type, x, y, vx: 0, vy: 0,
       r: t.r,
       hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
-      dmg: t.dmg, xp: t.xp, speed: t.speed * rand(0.9, 1.1),
+      dmg: [t.dmg[0] * tierDmg, t.dmg[1] * tierDmg], // B-012b: fresh array — never share the base
+      xp: t.xp, speed: t.speed * rand(0.9, 1.1),
       state: "idle", windupT: 0, attackCd: rand(0, 1), dashT: 0, dashVX: 0, dashVY: 0,
       hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
       burnT: 0, burnDps: 0,
@@ -187,7 +227,7 @@ function updateMonsters(dt, dun, P) {
         if (af.id === "fire") {
           if (pd2 < af.radius * af.radius) {
             P.burnT = Math.max(P.burnT, 1.4);
-            P.burnDps = Math.max(P.burnDps, 2 + GAME.depth * 0.6);
+            P.burnDps = Math.max(P.burnDps, (2 + GAME.depth * 0.6) * tierOf(GAME.tier).dmg); // B-012b: the tier bites the aura too
             P.burnBy = m; // B-011: the ledger knows whose fire is eating you
             if (Math.random() < dt * 5 && particles.length < 650) {
               particles.push({ x: P.x + mrand(-0.25, 0.25), y: P.y + mrand(-0.25, 0.25), vx: 0, vy: -0.8, life: 0.4, maxLife: 0.4, color: "#ff8a3d", size: 2 });
@@ -461,7 +501,8 @@ function killMonster(m) {
   burstParticles(m.x, m.y, MTYPES[m.type] ? MTYPES[m.type].color : "#8a5a3a", 10, 2.2);
   P.kills++;
   UI.updateTop(); // keep the kills/level HUD fresh (was stale until next gold pickup)
-  gainXp(m.xp + (m.champion ? m.champion.xpBonus || 0 : 0), m.x, m.y);
+  // B-012b: the crueler the tier, the richer the xp
+  gainXp(Math.round((m.xp + (m.champion ? m.champion.xpBonus || 0 : 0)) * tierOf(GAME.tier).xp), m.x, m.y);
   // B-005: bosses have their own death beat + loot; regulars drop normally
   if (m.boss) { bossLoot(m); onBossDeath(m); } else dropLoot(m);
 }

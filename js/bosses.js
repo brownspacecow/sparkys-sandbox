@@ -48,12 +48,14 @@ let bossZones = []; // ember-rain telegraphs (The Ashen King)
 // ---------- spawning ----------
 function spawnBoss(dun, defId, depth) {
   const def = BOSS_DEFS[defId];
+  const tier = tierOf(GAME.tier); // B-012b: wardens feel the tier too
   const m = {
     type: "boss", boss: def,
     x: dun.stairs.x + 0.5, y: dun.stairs.y + 0.5, // the warden stands on the stair
     vx: 0, vy: 0, r: def.r,
-    hp: def.hp, maxHp: def.hp,
-    dmg: def.dmg, xp: def.xp, speed: def.speed,
+    hp: Math.round(def.hp * tier.hp), maxHp: Math.round(def.hp * tier.hp),
+    dmg: [def.dmg[0] * tier.dmg, def.dmg[1] * tier.dmg], // B-012b: fresh array
+    xp: Math.round(def.xp * tier.xp), speed: def.speed,
     state: "idle", windupT: 0, attackCd: 1.4,
     hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
     burnT: 0, burnDps: 0,
@@ -113,7 +115,7 @@ function updateBossAI(m, dt, dun, P) {
   if (def.id === "king" && m.phase2 && P.alive) {
     if (d < 2.3) {
       P.burnT = Math.max(P.burnT, 1.2);
-      P.burnDps = Math.max(P.burnDps, 3 + GAME.depth * 0.4);
+      P.burnDps = Math.max(P.burnDps, (3 + GAME.depth * 0.4) * tierOf(GAME.tier).dmg); // B-012b: the crown burns hotter on crueler tiers
       P.burnBy = m; // B-011: the Crown of Cinders signs its own kills
     }
     if (Math.random() < dt * 8 && particles.length < 650) {
@@ -236,7 +238,7 @@ function bossReleaseCast(m, dun, P) {
     const a = off + (i / n) * TAU;
     projectiles.push({
       x: m.x, y: m.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5,
-      r: 0.2, life: 2.4, dmg: def.novaDmg, from: "monster",
+      r: 0.2, life: 2.4, dmg: def.novaDmg * tierOf(GAME.tier).dmg, from: "monster", // B-012b: the tier bites the nova too
       orb: true, color: def.glow,
     });
   }
@@ -249,6 +251,7 @@ function bossSummonWave(m, dun, def) {
   UI.banner(def.id === "king" ? "THE CROWN GUARD RISES" : "THE FAITHFUL ANSWER", 1500);
   shakeCamera(0.25);
   const scale = scaleForDepth(GAME.depth);
+  const tierDmg = tierOf(GAME.tier).dmg; // B-012b
   for (const pair of def.summons) {
     const type = pair[0], n = pair[1];
     for (let i = 0; i < n; i++) {
@@ -259,7 +262,8 @@ function bossSummonWave(m, dun, def) {
       monsters.push({
         type, x, y, vx: 0, vy: 0, r: t.r,
         hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
-        dmg: t.dmg, xp: t.xp, speed: t.speed,
+        dmg: [t.dmg[0] * tierDmg, t.dmg[1] * tierDmg], // B-012b: fresh array
+        xp: t.xp, speed: t.speed,
         state: "chase", windupT: 0, attackCd: rand(0.4, 1.2),
         dashT: 0, dashVX: 0, dashVY: 0,
         hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
@@ -286,7 +290,7 @@ function bossEmberRain(m, P, def) {
         x = P.x + Math.cos(a) * rr; y = P.y + Math.sin(a) * rr;
       } while (isSolid(GAME.dun, x, y) && ++tries < 8);
     }
-    bossZones.push({ x, y, r: def.rainR, t: 1.05, maxT: 1.05, dmg: def.rainDmg, src: m }); // B-011: rain remembers the King
+    bossZones.push({ x, y, r: def.rainR, t: 1.05, maxT: 1.05, dmg: def.rainDmg * tierOf(GAME.tier).dmg, src: m }); // B-011/B-012b: rain remembers the King — and the tier
   }
   AudioEngine.sfx.emberRain();
 }
@@ -323,8 +327,12 @@ function onBossDeath(m) {
   emberRing(m.x, m.y, 30);
   AudioEngine.sfx.bossDie();
   if (def.id === "king") {
+    unlockTier("hell"); // B-012b: felling the King opens the final tier
+    UI.toast("Hell unlocked — the court remembers your name", "#ff6b4d");
     GAME.onVictory(); // the run ends in triumph — runs are finite
   } else {
+    unlockTier("torment"); // B-012b: the warden's fall opens the crueler depths
+    UI.toast("Torment unlocked — the depths grow crueler", "#e8c34d");
     GAME.warded = false;
     UI.banner("THE WARD SHATTERS", 2200);
     UI.toast("The stair is open — descend", "#e8c34d");
@@ -334,7 +342,8 @@ function onBossDeath(m) {
 
 function bossLoot(m) {
   const def = m.boss;
-  groundGold.push({ x: m.x + 0.4, y: m.y, amount: def.gold + GAME.depth * 25, bob: rand(0, 6) });
+  // B-012b: the crueler the tier, the heavier the hoard
+  groundGold.push({ x: m.x + 0.4, y: m.y, amount: Math.round((def.gold + GAME.depth * 25) * tierOf(GAME.tier).gold), bob: rand(0, 6) });
   groundItems.push({
     x: m.x - 0.4, y: m.y + 0.2, kind: "item",
     item: rollItem(GAME.depth + 2, "unique"), bob: rand(0, 6), noPickup: 0.4,

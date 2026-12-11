@@ -170,7 +170,8 @@
 
   /* ---------- overlays ---------- */
   .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:16px;text-align:center;
+    align-items:center;justify-content:center;justify-content:safe center;gap:16px;text-align:center;
+    overflow-y:auto; /* B-012b: short viewports scroll instead of clipping (safe-center fallback) */
     background:radial-gradient(ellipse at center,rgba(7,6,10,.5) 0%,rgba(7,6,10,.93) 100%)}
   .game-title{font-family:Georgia,serif;font-size:clamp(3rem,9vw,5.2rem);font-weight:700;
     letter-spacing:.14em;
@@ -199,6 +200,15 @@
   #menu-ledger{color:#57506a;font-size:.72rem;font-style:italic;letter-spacing:.04em;min-height:1em} /* B-011 */
   /* B-012: the Chronicle — daily descent + hall of fame + run history */
   .menu-row{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+  /* B-012b: difficulty tier picker — Normal open, wardens-gated tiers locked */
+  .tier-row{display:flex;gap:8px;justify-content:center;margin-top:-6px}
+  .tier-btn{pointer-events:auto;cursor:pointer;border:1px solid var(--line);color:var(--dim);
+    background:rgba(14,11,20,.6);border-radius:999px;padding:5px 16px;font-size:.66rem;
+    letter-spacing:.18em;text-transform:uppercase;font-family:Georgia,serif;transition:all .15s}
+  .tier-btn:hover:not(:disabled){border-color:var(--gold-dim);color:var(--text)}
+  .tier-btn.selected{border-color:var(--ember);color:var(--ember);background:rgba(255,138,61,.1)}
+  .tier-btn.locked{opacity:.4;cursor:not-allowed}
+  .tier-chip{color:var(--ember);font-style:italic}
   #menu-daily{color:#57506a;font-size:.72rem;letter-spacing:.05em;margin-top:-8px}
   #menu-daily b{color:var(--gold-dim)}
   #btn-chronicle{padding:7px 20px;font-size:.7rem;letter-spacing:.2em}
@@ -232,6 +242,10 @@
     margin-top:4px;min-height:2.3em}
   .cc-skills{font-size:.68rem;color:#6a6252;margin-top:6px;letter-spacing:.04em}
   .credit{position:absolute;bottom:14px;color:#3d3850;font-size:.7rem;letter-spacing:.1em}
+  /* B-012b: on viewports too short to hold the whole menu, the pinned credit
+     line would collide with the scrolled content — hide it there (the menu
+     scrolls instead; the credit is decorative). */
+  @media (max-height:899px){.credit{display:none}}
   .credit a{color:#57506a;text-decoration:none}
   .credit a:hover{color:var(--gold-dim)}
   #dead .game-title{background:linear-gradient(180deg,#ff5d78 20%,#8a1226 80%);
@@ -356,6 +370,7 @@
     <button class="btn" id="btn-descend">Descend</button>
     <button class="btn ghost" id="btn-daily" title="One dungeon, one seed — the same for every run started today">Daily Descent</button>
   </div>
+  <div class="tier-row" id="tier-row" title="Difficulty tiers — slay the wardens to unlock the crueler depths"></div>
   <div id="menu-daily"></div>
   <button class="btn ghost" id="btn-chronicle">The Chronicle</button>
   <div id="menu-best"></div>

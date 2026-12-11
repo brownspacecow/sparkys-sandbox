@@ -1565,3 +1565,109 @@ of any leaderboard).
 `scaleForDepth`, a menu tier picker, ledger tagging, and a decision on
 the unlock gate), then B-017 door frames. B-020 stays parked until
 GPU-composited hardware or user reports say the floor is the bottleneck.
+
+## Cycle 19 — 2026-12-11 — B-012b: difficulty tiers — Normal / Torment / Hell
+**Changed:**
+- **js/monsters.js** — the tier system:
+  - `TIERS` table + `TIER_IDS`/`tierOf`/`tierUnlocked`/`unlockTier`. Three
+    tiers: **Normal** (the tuned baseline — byte-identical balance to
+    pre-B-012b), **Torment** (monster/boss life ×1.9, damage ×1.45, xp
+    ×1.5, gold ×1.35), **Hell** (×3.1 / ×2.1 / ×2.2 / ×1.8). Unlocks are
+    **victory-gated**: slaying The Whisperer Below opens Torment, felling
+    The Ashen King opens Hell; flags persist in `emberfall.unlock.*`.
+  - `scaleForDepth` now multiplies the depth curve by the active tier —
+    every hp-scaling caller (spawnMonsters, boss summon waves) inherits it
+    for free.
+  - Monster spawns carry a fresh `dmg` array scaled by the tier (the base
+    arrays are no longer shared by reference between spawns); `killMonster`
+    pays xp through the tier multiplier; the Ember Aura burn DoT scales.
+- **js/bosses.js** — wardens feel the tier: `spawnBoss` scales hp/dmg/xp;
+  nova shots and ember-rain zones scale with tier damage; the King's crown
+  burn scales; `bossLoot` gold scales; **`onBossDeath` now unlocks the
+  next tier** (Whisperer → Torment, King → Hell) with a toast.
+- **js/world.js** — `dropLoot` gold amounts scale with the tier.
+- **js/main.js** — `GAME.tier`, initialized from localStorage and
+  **validated against the unlock flags on load** (a stale flag can never
+  resurrect a locked tier).
+- **js/ui.js** — the menu **tier picker**: a three-button row under the
+  Descend row (`UI.renderTierPicker`), locked tiers dimmed/disabled with
+  their unlock hint in the tooltip, selected tier in ember; `selectTier`
+  persists the choice. The HUD seed label and the death/victory seed
+  readouts carry a `· torment` / `· hell` marker. `updateBest` refreshes
+  the picker (unlocks landing mid-run show up the moment you return).
+- **js/telemetry.js** — ledger records carry a `tier` field.
+- **js/chronicle.js** — recent-runs table grows a `· tier` chip beside the
+  daily chip (pre-B-012b records carry none and render bare).
+- **index.html** — tier-row markup + `.tier-btn`/`.tier-chip` CSS; plus an
+  **overlay overflow fix** found by this cycle's screenshot review: the
+  menu (now ~837 px tall with the tier row) overflows short viewports —
+  the pre-existing `.credit` footer (position:absolute, bottom-pinned)
+  collided with the bottom menu rows and the title clipped. Fixed with
+  `justify-content: safe center` + `overflow-y: auto` on `.overlay`
+  (progressive enhancement — browsers without `safe` keep the old center
+  declaration), so short viewports scroll instead of clipping, and the
+  decorative credit line hides below 900 px viewport height where it could
+  only collide.
+- Judgment calls (recorded):
+  - **Victory-gated unlocks** (Whisperer → Torment, King → Hell) — the
+    ROADMAP left the gate open (victory-gated vs open); victory-gating
+    makes the tiers an endgame reward and gives the bosses a meta purpose.
+  - **Damage scales with the TIER only, never depth** — depth never
+    touched monster damage before B-012b; multiplying it in via
+    `scaleForDepth.dmg` would have re-tuned Normal's balance under cover
+    of a "tier" feature. Normal stays byte-identical.
+  - **The tier rides daily runs too** — the daily seed fixes the DUNGEON;
+    the tier is the player's chosen challenge. The ledger tags both.
+  - **Reward multipliers ride the danger** (xp/gold up with hp/dmg) —
+    crueler tiers must pay, or they're just punishment.
+  - **The overlay scroll fix is global CSS** (`.overlay`) — it touches
+    pause/dead/chronicle too; those overlays are far shorter than the
+    menu, so the change is inert for them at any realistic viewport, but
+    it is a global rule and is recorded as such.
+
+**Why:** Top of the backlog by ROI — the last piece of B-012, and the
+cycle-18 log's stated next priority. The chronicle gave runs a persistent
+record; tiers give runs a persistent *goal* — something to come back to
+after the King falls.
+
+**Results (headless browser, 0 JS errors at every checkpoint):**
+- `node --check` clean across all 15 js files.
+- **Picker**: fresh boot renders Normal selected, Torment/Hell locked +
+  disabled with the correct hints; a forced `selectTier('torment')` on a
+  locked tier is refused (guard holds); after the Whisperer's death the
+  picker re-renders with Torment enabled and Hell still locked.
+- **Normal baseline untouched**: depth-1 husk 14 → 17 hp (×1.22 exactly),
+  dmg arrays identical to base, no tier marker on the HUD seed label.
+- **Unlock path (real `onBossDeath`)**: Whisperer's fall sets
+  `emberfall.unlock.torment`, fires the toast, and the picker unlocks;
+  the King's fall sets `emberfall.unlock.hell`, flips the run to victory,
+  increments the kings counter, and the ledger record carries
+  `tier: "torment"`.
+- **Torment live**: picker click persists + selects; run starts with the
+  HUD reading "seed … · torment"; every spawned monster's hp matches
+  `round(base × 1.22 × 1.9)` and dmg matches `base × 1.45` exactly (6/6
+  sampled); husk xp gain 8 → 12 (×1.5); gold expression ×1.35.
+- **Hell live**: husk 14 → 53 hp (`round(14 × 1.22 × 3.1)`), dmg
+  [3,6] → [6.3,12.6] (×2.1), HUD marker present.
+- **Rise Again** preserves tier + mode; **stale-flag validation**: a
+  persisted `tier: hell` with no unlock flag reloads as `normal` with
+  Hell re-locked.
+- **Chronicle**: the torment victory record renders with a `· torment`
+  chip in the seed column.
+- **Live play**: 3 s of frames on a torment run with a click-to-walk
+  order — the walk even routed the player onto the Wandering Shrine,
+  which opened correctly (B-018 regression green); error array empty at
+  every checkpoint.
+- **Layout**: the overflow fix verified at 741 px (title fully visible at
+  scrollTop 0, menu scrolls, credit hidden, no overlaps) and 1000 px
+  (centered, credit pinned, 55 px clearance below the ledger line);
+  vision review clean at both.
+- Test artifacts wiped from the test browser's localStorage (all
+  `emberfall.*` keys) so future sessions start clean; test server killed;
+  tree limited to index.html + js/{monsters,bosses,world,main,ui,
+  telemetry,chronicle}.js + the four standing docs.
+
+**Next priorities:** B-017 door frames / corridor-mouth architecture (the
+new top of the ranking), then the B-007b remainder (/gold stacks) or
+touch controls (B-013). B-020 stays parked until GPU-composited hardware
+or user reports say the floor is the bottleneck.

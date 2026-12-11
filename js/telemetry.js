@@ -62,6 +62,7 @@ function logRunEnd(outcome, cause) {
     ts: Date.now(),
     seed: GAME.seed.toString(36),
     mode: GAME.mode || "random", // B-012: random | daily (pre-B-012 records carry none)
+    tier: GAME.tier || "normal", // B-012b: normal | torment | hell (pre-B-012b records carry none)
     class: GAME.classId,
     outcome,
     depth: GAME.depth,

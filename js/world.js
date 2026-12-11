@@ -523,7 +523,8 @@ function updateCorpses(dt) {
 // ---------- loot drops ----------
 function dropLoot(m) {
   if (chance(m.champion ? 1 : 0.55)) {
-    const amount = Math.round(randInt(3, 9) * (1 + GAME.depth * 0.35) * (m.champion ? 3 : 1));
+    // B-012b: the crueler the tier, the heavier the purse
+    const amount = Math.round(randInt(3, 9) * (1 + GAME.depth * 0.35) * (m.champion ? 3 : 1) * tierOf(GAME.tier).gold);
     groundGold.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), amount, bob: rand(0, 6) });
   }
   if (chance(m.champion ? 0.5 : 0.14)) {

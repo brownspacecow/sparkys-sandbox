@@ -52,6 +52,10 @@ function chronClass(rec) {
 function chronDailyChip(rec) {
   return rec.mode === "daily" ? ' <span class="daily-chip">· daily</span>' : "";
 }
+// A record's difficulty badge (ledger records from before B-012b carry no tier).
+function chronTierChip(rec) {
+  return rec.tier && rec.tier !== "normal" ? ' <span class="tier-chip">· ' + rec.tier + "</span>" : "";
+}
 
 // ---------- hall of fame (persistent — outlives the ledger window) ----------
 function loadHof() {
@@ -145,7 +149,7 @@ function renderChronicle() {
       '<td class="gold">' + (r.gold || 0).toLocaleString() + "</td>" +
       '<td class="dim">' + chronTime(r.time || 0) + "</td>" +
       end +
-      '<td class="dim">' + (r.seed || "?") + chronDailyChip(r) + "</td>" +
+      '<td class="dim">' + (r.seed || "?") + chronDailyChip(r) + chronTierChip(r) + "</td>" +
       "</tr>";
   }
   html += "</tbody></table>";

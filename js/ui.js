@@ -35,6 +35,7 @@ const UI = {
       deadTitle: $("dead-title"), btnAgain: $("btn-again"),
       dCause: $("d-cause"), menuLedger: $("menu-ledger"), // B-011
       chronicle: $("chronicle"), menuDaily: $("menu-daily"), // B-012
+      tierRow: $("tier-row"), // B-012b: difficulty tier picker
       shopPanel: $("shop-panel"), shopGold: $("shop-gold"), shopRows: $("shop-rows"), // B-018
       bossbar: $("bossbar"), bossName: $("boss-name"), bossFill: $("boss-hp-fill"), // B-005
     };
@@ -58,6 +59,13 @@ const UI = {
       card.addEventListener("click", () => selectClass(card.dataset.class));
     }
     selectClass(GAME.classId, true); // sync cards + controls to the stored choice
+    // B-012b: difficulty tier picker (victory-gated unlocks)
+    this.el.tierRow.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-tier]");
+      if (!btn || btn.disabled) return;
+      selectTier(btn.dataset.tier);
+    });
+    this.renderTierPicker();
     // inventory delegation — B-007: clicking an unidentified item reads a
     // scroll over it; B-007b: with a rune in hand, clicking identified gear
     // sockets it instead of equipping; plain clicks still equip
@@ -105,6 +113,7 @@ const UI = {
 
   updateBest() {
     const b = GAME.best;
+    this.renderTierPicker(); // B-012b: refresh the picker (unlocks may have landed mid-run)
     this.el.menuBest.innerHTML =
       "Deepest descent: <b>" + (b.depth || "—") + "</b> &nbsp;·&nbsp; Most gold: <b>" + (b.gold || "—") +
       "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>" +
@@ -228,7 +237,29 @@ const UI = {
     e.levelLabel.textContent = "Lv " + P.level;
     e.goldLabel.textContent = P.gold.toLocaleString() + " gold";
     e.killsLabel.textContent = P.kills + " kills";
-    e.seedLabel.textContent = "seed " + GAME.seed.toString(36) + (GAME.mode === "daily" ? " · daily" : ""); // B-012
+    e.seedLabel.textContent = "seed " + GAME.seed.toString(36) +
+      (GAME.mode === "daily" ? " · daily" : "") +
+      (GAME.tier !== "normal" ? " · " + GAME.tier : ""); // B-012/B-012b
+  },
+
+  // B-012b: the difficulty tier picker — Normal is always open; Torment and
+  // Hell stay locked (dimmed, disabled) until their warden falls.
+  renderTierPicker() {
+    const e = this.el;
+    if (!e.tierRow) return;
+    let html = "";
+    for (const id of TIER_IDS) {
+      const t = TIERS[id];
+      const unlocked = tierUnlocked(id);
+      const sel = GAME.tier === id;
+      const title = unlocked
+        ? t.n + " — " + t.desc
+        : "Locked — " + t.hint;
+      html += '<button class="tier-btn' + (sel ? " selected" : "") + (unlocked ? "" : " locked") +
+        '" data-tier="' + id + '"' + (unlocked ? "" : " disabled") +
+        ' title="' + title + '">' + t.n + "</button>";
+    }
+    e.tierRow.innerHTML = html;
   },
 
   updateBelt() {
@@ -447,7 +478,9 @@ const UI = {
     e.dGold.textContent = P.gold.toLocaleString();
     const m = Math.floor(GAME.runTime / 60), s = Math.floor(GAME.runTime % 60);
     e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
-    e.dSeed.textContent = GAME.seed.toString(36) + (GAME.mode === "daily" ? " · daily" : ""); // B-012
+    e.dSeed.textContent = GAME.seed.toString(36) +
+      (GAME.mode === "daily" ? " · daily" : "") +
+      (GAME.tier !== "normal" ? " · " + GAME.tier : ""); // B-012/B-012b
     e.dRecord.style.display = record ? "block" : "none";
     this.showScreen("dead");
     this.updateBest();
@@ -467,7 +500,9 @@ const UI = {
     e.dGold.textContent = P.gold.toLocaleString();
     const m = Math.floor(GAME.runTime / 60), s = Math.floor(GAME.runTime % 60);
     e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
-    e.dSeed.textContent = GAME.seed.toString(36) + (GAME.mode === "daily" ? " · daily" : ""); // B-012
+    e.dSeed.textContent = GAME.seed.toString(36) +
+      (GAME.mode === "daily" ? " · daily" : "") +
+      (GAME.tier !== "normal" ? " · " + GAME.tier : ""); // B-012/B-012b
     e.dRecord.style.display = "block";
     this.showScreen("dead");
     this.updateBest();
@@ -531,6 +566,19 @@ function selectClass(id, silent) {
   }
   renderClassControls();
   if (!silent) AudioEngine.sfx.uiClick();
+}
+
+// ---------- B-012b: difficulty tier selection (menu) ----------
+// The tier rides every run started from the menu — random and daily alike
+// (recorded judgment: the daily seed fixes the DUNGEON, the tier is the
+// player's chosen challenge). Locked tiers are disabled in the picker, so
+// this guard is belt-and-braces.
+function selectTier(id) {
+  if (!TIERS[id] || !tierUnlocked(id)) return;
+  GAME.tier = id;
+  localStorage.setItem("emberfall.tier", id);
+  UI.renderTierPicker();
+  AudioEngine.sfx.uiClick();
 }
 
 function renderClassControls() {

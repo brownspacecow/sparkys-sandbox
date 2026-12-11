@@ -5,11 +5,10 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-012b | Meta: **difficulty tiers** (Normal/Torment/Hell-ish) | The last piece of B-012 — multipliers on `scaleForDepth` + a menu tier picker + ledger tagging; needs an unlock-gate decision (victory-gated vs open). Replayability endgame once the chronicle (B-012a) is in | todo |
-| 2 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
-| 3 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
-| 4 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
-| 5 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 1 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim; the last big piece of visual fidelity | todo |
+| 2 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
+| 3 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved; the only remaining v1.0 pillar item besides audio polish | todo |
+| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
 
@@ -162,3 +161,19 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   Ledger records now carry a `mode` field; the balance report counts
   dailies; HUD/death seed readouts mark daily runs. Difficulty tiers
   split out as B-012b. See DEVELOPMENT_LOG cycle 18.
+|- **B-012b (cycle 19): difficulty tiers — Normal / Torment / Hell** — the
+|  last piece of B-012. Three tiers on a `TIERS` table (js/monsters.js):
+|  Normal is the tuned baseline (byte-identical balance), Torment (life
+|  ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35) and Hell (×3.1 / ×2.1 /
+|  ×2.2 / ×1.8) multiply `scaleForDepth` so every hp-scaling caller
+|  inherits them, scale boss hp/dmg/xp + nova/ember-rain/crown burns +
+|  monster/summon damage + gold drops, and pay richer xp/gold. Unlocks are
+|  victory-gated through the real boss-death path (Whisperer → Torment,
+|  King → Hell, persisted flags + unlock toasts). Menu tier picker
+|  (locked tiers dimmed with their hint), tier marker on the HUD/death/
+|  victory seed lines, `tier` field on ledger records, `· tier` chip in
+|  the chronicle table; stale persisted tiers re-validate against the
+|  unlock flags on load. Bonus fix found by this cycle's screenshot
+|  review: overlays now scroll on short viewports (`safe center` +
+|  overflow) instead of clipping, and the pinned menu credit hides below
+|  900 px height where it could only collide. See DEVELOPMENT_LOG cycle 19.

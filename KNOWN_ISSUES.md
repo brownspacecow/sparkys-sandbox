@@ -5,6 +5,27 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Tier numbers (Torment ×1.9/×1.45/×1.5/×1.35, Hell ×3.1/×2.1/×2.2/
+  ×1.8) are tuned on paper against depth-1..10 scaling, not playtested —
+  the single constants live in the `TIERS` table (js/monsters.js); the
+  ledger tracks `tier` per run, so real tuning data accumulates from the
+  first Torment/Hell playtest.
+- [low] Tier damage scales monster/boss damage, auras' burn DoTs, nova and
+  ember rain — but NOT the frost slow / storm zap strengths or potion
+  drop rates (deliberate cycle-19 scope: Normal stays byte-identical and
+  the slice stayed on the damage/reward axes). If playtests say the slow/
+  zap feel unchanged on Torment+ reads wrong, they are single-constant
+  fixes in the champion aura code (js/monsters.js).
+- [low] The overlay overflow fix (`justify-content: safe center` +
+  `overflow-y: auto` on `.overlay`, index.html) is a global CSS rule
+  touching every overlay — verified on the menu at 741/1000 px; the other
+  overlays (pause/dead/chronicle) are far shorter and inert at any
+  realistic viewport, but it is recorded as a global change. Browsers
+  without `safe center` keep the previous centering declaration (the
+  fallback line is preserved), so nothing regresses there.
+- [low] The menu credit line hides below 900 px viewport height (cycle
+  19) — decorative trade to stop it colliding with scrolled menu content
+  on short viewports. On tall screens the pinned footer is unchanged.
 - [low] The frame-time governor's thresholds (26 ms avg over 120 frames,
   6 s cooldown, 1× floor) are reasoned, not playtested on real weak
   hardware — the step-down direction is always safe (fewer pixels), but a

@@ -7,6 +7,9 @@ const GAME = {
   state: "menu", // menu | playing | inv | paused | dead | victory
   seed: 0, depth: 1, runTime: 0,
   mode: "random", // B-012: run mode — "random" (entropy seed) or "daily" (the day's fixed seed)
+  // B-012b: difficulty tier — persisted, validated against the unlock flags
+  // on load (a stale flag can never resurrect a locked tier)
+  tier: (() => { const t = localStorage.getItem("emberfall.tier"); return t && tierUnlocked(t) ? t : "normal"; })(),
   classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
