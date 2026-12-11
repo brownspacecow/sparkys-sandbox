@@ -61,6 +61,7 @@ function logRunEnd(outcome, cause) {
   const rec = {
     ts: Date.now(),
     seed: GAME.seed.toString(36),
+    mode: GAME.mode || "random", // B-012: random | daily (pre-B-012 records carry none)
     class: GAME.classId,
     outcome,
     depth: GAME.depth,
@@ -77,6 +78,7 @@ function logRunEnd(outcome, cause) {
   log.push(rec);
   while (log.length > TELEMETRY_MAX) log.shift();
   try { localStorage.setItem(LEDGER_STORE, JSON.stringify(log)); } catch (e) { /* full or blocked — telemetry is best-effort */ }
+  updateHallOfFame(rec); // B-012: the hall of fame persists beyond the rolling window
   // auto-balance digest (console only — the player sees the menu ledger line)
   try {
     const r = telemetryReport();
@@ -95,6 +97,7 @@ function telemetryReport() {
   if (!n) return { n: 0, wins: 0, deaths: 0, avgDepth: "—", topKiller: null, text: "no runs logged yet", byClass: {}, topKillers: [], depthHist: {} };
   const wins = log.filter((r) => r.outcome === "victory").length;
   const deaths = log.filter((r) => r.outcome !== "victory");
+  const dailies = log.filter((r) => r.mode === "daily").length; // B-012
 
   const byClass = {};
   for (const r of log) {
@@ -114,7 +117,8 @@ function telemetryReport() {
   const killers = Object.entries(topKillers).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
   let text = "EMBERFALL BALANCE LEDGER — " + n + " run" + (n === 1 ? "" : "s") +
-    " · " + wins + " win" + (wins === 1 ? "" : "s") + " · " + deaths.length + " death" + (deaths.length === 1 ? "" : "s");
+    " · " + wins + " win" + (wins === 1 ? "" : "s") + " · " + deaths.length + " death" + (deaths.length === 1 ? "" : "s") +
+    (dailies ? " · " + dailies + " daily" : ""); // B-012
   text += "\nby class: " + Object.entries(byClass).map(([id, c]) =>
     id + " " + c.runs + "r/" + c.wins + "w · avg depth " + (c.depthSum / c.runs).toFixed(1) + " · best " + c.best).join(" · ");
   if (killers.length) {
@@ -128,7 +132,7 @@ function telemetryReport() {
     " · " + avg((r) => r.kills).toFixed(0) + " kills · " + avg((r) => r.gold).toFixed(0) + " gold · " +
     Math.round(avg((r) => r.time) / 60) + "m" + String(Math.round(avg((r) => r.time) % 60)).padStart(2, "0") + "s";
   return {
-    n, wins, deaths: deaths.length, text, byClass,
+    n, wins, deaths: deaths.length, dailies, text, byClass,
     topKillers: killers, depthHist,
     avgDepth: (log.reduce((s, r) => s + r.depth, 0) / n).toFixed(1),
     topKiller: killers.length ? killers[0] : null,

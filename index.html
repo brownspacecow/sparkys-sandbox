@@ -197,6 +197,26 @@
   #menu-best{color:var(--dim);font-size:.8rem}
   #menu-best b{color:var(--gold)}
   #menu-ledger{color:#57506a;font-size:.72rem;font-style:italic;letter-spacing:.04em;min-height:1em} /* B-011 */
+  /* B-012: the Chronicle — daily descent + hall of fame + run history */
+  .menu-row{display:flex;gap:14px;align-items:center;justify-content:center;flex-wrap:wrap}
+  #menu-daily{color:#57506a;font-size:.72rem;letter-spacing:.05em;margin-top:-8px}
+  #menu-daily b{color:var(--gold-dim)}
+  #btn-chronicle{padding:7px 20px;font-size:.7rem;letter-spacing:.2em}
+  #chronicle-body{width:min(780px,94vw);max-height:58vh;overflow-y:auto;text-align:left}
+  .hof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .hof-card{background:rgba(14,11,20,.8);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
+  .hof-label{font-size:.58rem;letter-spacing:.16em;color:var(--dim);text-transform:uppercase}
+  .hof-val{font-family:Georgia,serif;font-size:1.25rem;font-weight:700;color:var(--gold);margin-top:4px}
+  .hof-sub{font-size:.64rem;color:#57506a;margin-top:3px;font-style:italic}
+  #chronicle-summary{color:#57506a;font-size:.72rem;font-style:italic;letter-spacing:.04em;margin-bottom:10px}
+  .chron-table{width:100%;border-collapse:collapse;font-size:.72rem}
+  .chron-table th{color:var(--dim);font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;text-align:left;
+    padding:4px 8px;border-bottom:1px solid var(--line)}
+  .chron-table td{padding:5px 8px;border-bottom:1px solid rgba(42,34,51,.45)}
+  .chron-table td.dim{color:#57506a}
+  .chron-table td.gold{color:#e8c34d}
+  .daily-chip{color:var(--gold-dim);font-style:italic}
+  .chron-empty{color:#57506a;font-style:italic;font-size:.85rem;padding:26px 0;text-align:center}
   /* B-003: class picker */
   .class-pick{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
   .class-card{pointer-events:auto;cursor:pointer;width:236px;background:rgba(14,11,20,.8);
@@ -332,7 +352,12 @@
     </div>
   </div>
   <div class="controls-card" id="controls-card"></div>
-  <button class="btn" id="btn-descend">Descend</button>
+  <div class="menu-row">
+    <button class="btn" id="btn-descend">Descend</button>
+    <button class="btn ghost" id="btn-daily" title="One dungeon, one seed — the same for every run started today">Daily Descent</button>
+  </div>
+  <div id="menu-daily"></div>
+  <button class="btn ghost" id="btn-chronicle">The Chronicle</button>
   <div id="menu-best"></div>
   <div id="menu-ledger"></div>
   <div class="credit">built by sparky · <a href="neon-void/">previously: NEON VOID ↗</a> · <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
@@ -359,6 +384,13 @@
   <button class="btn" id="btn-again">Rise Again</button>
 </div>
 
+<div class="overlay hidden" id="chronicle">
+ <div class="game-title" style="font-size:2.5rem">THE CHRONICLE</div>
+ <div class="game-sub">runs of the descent, as the ledger remembers them</div>
+ <div id="chronicle-body"></div>
+ <button class="btn ghost" id="btn-chronicle-back">Back to the menu</button>
+</div>
+
 <script src="js/core.js"></script>
 <script src="js/dungeon.js"></script>
 <script src="js/items.js"></script>
@@ -372,6 +404,7 @@
 <script src="js/map.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/telemetry.js"></script>
+<script src="js/chronicle.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

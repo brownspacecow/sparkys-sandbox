@@ -1471,3 +1471,97 @@ B-007b remainder (/gold stacks). B-020 (floor-cache re-evaluation on
 GPU-composited hardware) stays parked until real hardware or user reports
 say the floor is the bottleneck — the lighting pass (~40% of frame time)
 is where any further perf work should look first.
+
+## Cycle 18 — 2026-12-11 — B-012 slice 1: The Chronicle — daily descent, hall of fame, run history
+**Changed:**
+- **New js/chronicle.js** — the daily seed, the persistent hall of fame,
+  and the chronicle screen renderer:
+  - **Daily seed**: FNV-1a hash of `"emberfall.daily." + UTC day key` —
+    a pure function of the date, deterministic across browsers and
+    machines (no `Date.now()`, no `Math.random`, no locale). The menu
+    advertises today's seed; the **Daily Descent** button starts a run
+    carrying it, so every player gets the same dungeon on the same day.
+  - **Hall of fame**: four bests (deepest descent / most slain / most
+    gold / swiftest King) kept as whole ledger records in their own
+    localStorage store — deliberately NOT the rolling 60-record ledger,
+    so a record never silently expires. Ties break on kills, then first
+    to do it. `logRunEnd` folds every finished run in.
+  - **One-time backfill migration**: a player with pre-B-012 ledger runs
+    and an empty hall-of-fame store gets it seeded from the ledger's
+    bests on first chronicle open — past deeds are visible immediately.
+  - **Chronicle screen**: four hall-of-fame cards + a window summary
+    line + a recent-runs table (newest 12: when/class/depth/lv/kills/
+    gold/time/the end/seed, with a `· daily` chip and the ledger's
+    cause-of-death lines).
+- **index.html**: menu gains a Descend + Daily Descent button row, a
+  "today's descent · seed …" line, and a Chronicle button; the chronicle
+  overlay + its CSS; the chronicle.js script tag.
+- **js/main.js**: `GAME.mode` (`"random"` | `"daily"`); `newRun(classId,
+  mode)` picks the seed by mode (daily = the day's fixed seed; random =
+  the old entropy seed).
+- **js/ui.js**: wires the three new buttons; `showScreen` handles
+  `"chronicle"`; **Rise Again restarts in the same mode** (a daily retry
+  re-descends the day's dungeon); the HUD seed label and the death/
+  victory seed readouts carry a `· daily` marker; the menu shows today's
+  daily seed.
+- **js/telemetry.js**: ledger records carry a `mode` field (pre-B-012
+  records carry none — treated as random everywhere); `logRunEnd` calls
+  `updateHallOfFame`; the balance report counts daily runs.
+- Judgment calls (recorded):
+  - **Difficulty tiers (B-012's fourth component) split out as slice 2.**
+    They need their own balance/gating design pass (multipliers on
+    `scaleForDepth`, a menu tier picker, an unlock gate); this slice
+    ships the replayability spine first. Bounded scope, per protocol.
+  - **The daily seed is UTC-keyed** — the only unambiguous day boundary;
+    players near local midnight get a dungeon keyed to the neighbouring
+    UTC day. Recorded, accepted.
+  - **Daily retries share the seed** (Rise Again on a daily re-descends
+    the same dungeon) — standard daily-run convention: the seed is the
+    fixed yardstick, skill is measured against it. No per-day attempt cap.
+  - **Hall-of-fame bests persist separately from the ledger** — the
+    rolling window is a tuning instrument, not a database; a record must
+    outlive 60 later runs. The backfill migration closes the gap for
+    existing players.
+  - **👑/💀 glyphs in the table's end column**: the headless test browser
+    has no emoji font (they render as tofu there); the game already ships
+    💥 on the Bone Choir skill bar and renders fine on real systems —
+    kept the emoji rather than downgrade the glyphs.
+
+**Why:** Top of the backlog by ROI (B-012) and the cycle-17 log's stated
+next priority. The cycle-15 ledger was the natural store — this slice
+makes it player-facing: run history gives deaths narrative weight, the
+hall of fame gives runs a persistent goal, and the daily seed gives every
+player the same dungeon on the same day (the seed of a community, ahead
+of any leaderboard).
+
+**Results (headless browser, 0 JS errors at every checkpoint):**
+- `node --check` clean across all 15 js files.
+- **Daily seed cross-checked against an independent Python FNV-1a
+  implementation**: 2026-12-11 → 3947831483 (`1tafq9n`) — the menu line,
+  the run seed, the HUD label and the ledger record all match.
+- **Chronicle**: empty state renders; backfill from an injected 4-run
+  ledger seeds all four cards correctly (depth tie broken on kills:
+  200 > 180 → the daily record takes deepest; most gold 1,450 → the
+  victory record; swiftest King 22:17 → the victory record). With 5 runs
+  the table renders newest-first with daily chips, cause-of-death lines
+  ("Slain by Brute", "The King falls") and correct summary counts.
+- **Daily Descent run**: starts at seed 3947831483, mode `"daily"`, HUD
+  reads "seed 1tafq9n · daily", 11 monsters spawn, frames advance cleanly
+  for 1.5 s; `logRunEnd` mid-run writes `mode: "daily"` and updates all
+  four hall-of-fame categories (500 kills, 5,000 gold, depth-10 tie
+  broken on kills, 900 s King); the balance report picks up the daily
+  count.
+- **Random Descend regression**: mode `"random"`, seed ≠ the daily seed,
+  two consecutive random runs get different seeds, no daily marker
+  anywhere; click-to-move walks a 3-tile path (2.81 tiles) with the world
+  intact.
+- **Layout**: no horizontal overflow (780/780 px), DOM-verified complete
+  cell text, vision review found cards/table clean — the only artifact is
+  the headless browser's missing emoji font (recorded above).
+- Test server killed; tree limited to index.html + js/{chronicle,main,
+  ui,telemetry}.js + the four standing docs.
+
+**Next priorities:** B-012 slice 2 — difficulty tiers (multipliers on
+`scaleForDepth`, a menu tier picker, ledger tagging, and a decision on
+the unlock gate), then B-017 door frames. B-020 stays parked until
+GPU-composited hardware or user reports say the floor is the bottleneck.

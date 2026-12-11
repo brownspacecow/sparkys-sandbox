@@ -6,6 +6,7 @@
 const GAME = {
   state: "menu", // menu | playing | inv | paused | dead | victory
   seed: 0, depth: 1, runTime: 0,
+  mode: "random", // B-012: run mode — "random" (entropy seed) or "daily" (the day's fixed seed)
   classId: localStorage.getItem("emberfall.class") === "bone" ? "bone" : "ember", // B-003
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
@@ -55,10 +56,16 @@ const GAME = {
 };
 
 // ---------- run lifecycle ----------
-function newRun(classId) {
+function newRun(classId, mode) {
   if (classId) GAME.classId = classId; // B-003: class picked on the menu
   localStorage.setItem("emberfall.class", GAME.classId);
-  GAME.seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+  // B-012: a daily run carries the day's fixed seed — the same dungeon for
+  // every run started today (pure function of the UTC date); random runs
+  // keep the old entropy seed.
+  GAME.mode = mode === "daily" ? "daily" : "random";
+  GAME.seed = GAME.mode === "daily"
+    ? todayDailySeed()
+    : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   GAME.depth = 1;
   GAME.runTime = 0;
   P.level = 1; P.xp = 0; P.xpNeed = 40;

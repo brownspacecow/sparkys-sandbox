@@ -34,12 +34,16 @@ const UI = {
       dGold: $("d-gold"), dTime: $("d-time"), dSeed: $("d-seed"), dRecord: $("d-record"),
       deadTitle: $("dead-title"), btnAgain: $("btn-again"),
       dCause: $("d-cause"), menuLedger: $("menu-ledger"), // B-011
+      chronicle: $("chronicle"), menuDaily: $("menu-daily"), // B-012
       shopPanel: $("shop-panel"), shopGold: $("shop-gold"), shopRows: $("shop-rows"), // B-018
       bossbar: $("bossbar"), bossName: $("boss-name"), bossFill: $("boss-hp-fill"), // B-005
     };
     // buttons
     $("btn-descend").addEventListener("click", () => { AudioEngine.init(); newRun(); });
-    $("btn-again").addEventListener("click", () => { AudioEngine.init(); newRun(); });
+    $("btn-daily").addEventListener("click", () => { AudioEngine.init(); newRun(null, "daily"); }); // B-012: the day's fixed seed
+    $("btn-chronicle").addEventListener("click", () => { renderChronicle(); UI.showScreen("chronicle"); AudioEngine.sfx.uiClick(); }); // B-012
+    $("btn-chronicle-back").addEventListener("click", () => { UI.showScreen("menu"); UI.updateBest(); AudioEngine.sfx.uiClick(); }); // B-012
+    $("btn-again").addEventListener("click", () => { AudioEngine.init(); newRun(null, GAME.mode); }); // B-012: rise again in the same mode (a daily retry re-descends the day's dungeon)
     $("btn-resume").addEventListener("click", () => resumeGame());
     $("btn-quit-menu").addEventListener("click", () => quitToMenu());
     $("inv-close").addEventListener("click", () => toggleInventory(false));
@@ -112,6 +116,11 @@ const UI = {
         ? "ledger — " + r.n + " run" + (r.n === 1 ? "" : "s") + " · " + r.wins + " win" + (r.wins === 1 ? "" : "s") +
           " · avg depth " + r.avgDepth + (r.topKiller ? " · slain most by " + r.topKiller[0] : "")
         : "";
+    }
+    // B-012: today's daily seed, advertised on the menu
+    if (this.el.menuDaily) {
+      this.el.menuDaily.innerHTML = "today's descent · seed <b>" + todayDailySeed().toString(36) +
+        "</b> — the same dungeon for every run started today";
     }
   },
 
@@ -219,7 +228,7 @@ const UI = {
     e.levelLabel.textContent = "Lv " + P.level;
     e.goldLabel.textContent = P.gold.toLocaleString() + " gold";
     e.killsLabel.textContent = P.kills + " kills";
-    e.seedLabel.textContent = "seed " + GAME.seed.toString(36);
+    e.seedLabel.textContent = "seed " + GAME.seed.toString(36) + (GAME.mode === "daily" ? " · daily" : ""); // B-012
   },
 
   updateBelt() {
@@ -395,6 +404,7 @@ const UI = {
     this.el.menu.classList.toggle("hidden", name !== "menu");
     this.el.pause.classList.toggle("hidden", name !== "pause");
     this.el.dead.classList.toggle("hidden", name !== "dead");
+    this.el.chronicle.classList.toggle("hidden", name !== "chronicle"); // B-012
     // B-018: the shop keeps the HUD visible, like the inventory does
     this.el.hud.style.display = name === "none" || name === "inv" || name === "shop" ? "block" : "none";
     if (name === "none" || name === "inv" || name === "shop") this.el.hud.style.display = "block";
@@ -437,7 +447,7 @@ const UI = {
     e.dGold.textContent = P.gold.toLocaleString();
     const m = Math.floor(GAME.runTime / 60), s = Math.floor(GAME.runTime % 60);
     e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
-    e.dSeed.textContent = GAME.seed.toString(36);
+    e.dSeed.textContent = GAME.seed.toString(36) + (GAME.mode === "daily" ? " · daily" : ""); // B-012
     e.dRecord.style.display = record ? "block" : "none";
     this.showScreen("dead");
     this.updateBest();
@@ -457,7 +467,7 @@ const UI = {
     e.dGold.textContent = P.gold.toLocaleString();
     const m = Math.floor(GAME.runTime / 60), s = Math.floor(GAME.runTime % 60);
     e.dTime.textContent = m + ":" + String(s).padStart(2, "0");
-    e.dSeed.textContent = GAME.seed.toString(36);
+    e.dSeed.textContent = GAME.seed.toString(36) + (GAME.mode === "daily" ? " · daily" : ""); // B-012
     e.dRecord.style.display = "block";
     this.showScreen("dead");
     this.updateBest();

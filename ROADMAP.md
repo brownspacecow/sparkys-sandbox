@@ -49,8 +49,10 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       per-band decor/props/accents, biome ambient audio.)*
 - [ ] **v0.5 — Meta & roster**: 2–3 more original classes, difficulty tiers,
       daily seed, persistent unlocks/hall of fame, automap (Tab). *(cycle 10:
-      automap landed — B-008, corner minimap + Tab overlay; classes/tiers/
-      daily seed/hall of fame remain.)*
+      automap landed — B-008, corner minimap + Tab overlay; cycle 18: the
+      chronicle landed — B-012a, daily seed + run history + hall of fame on
+      the cycle-15 ledger. Classes/difficulty tiers/unlocks remain — tiers
+      are B-012b, next up.)*
 - [ ] **v1.0 — Polish**: full audio suite, balance via death telemetry,
       onboarding, low-end performance pass, touch controls. *(cycle 17:
       the low-end performance pass landed — DPR clamp + adaptive governor +

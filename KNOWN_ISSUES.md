@@ -89,8 +89,24 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   (~4–8 gold/kill) — unplaytested. The ledger tracks per-run gold, so real
   tuning data accumulates from the first playtest.
 - [low] The run ledger is a rolling 60-record window — deliberate (it is a
-  tuning instrument, not a save file); long-term run history belongs to the
-  B-012 hall-of-fame work.
+  tuning instrument, not a save file); the chronicle's hall of fame
+  persists separately (cycle 18, B-012a), but the recent-runs table rolls
+  with the window. Long-term per-run history beyond it would need its own
+  store.
+- [low] The daily seed is keyed to the UTC date (cycle 18) — the only
+  unambiguous day boundary; a player near local midnight gets a dungeon
+  keyed to the neighbouring UTC day. Deliberate; a local-day option would
+  need a per-player day offset and breaks the "same dungeon for everyone"
+  promise, so UTC is the recorded choice.
+- [low] Daily retries share the seed (Rise Again on a daily run
+  re-descends the same day's dungeon, no attempt cap) — deliberate daily-run
+  convention: the seed is the fixed yardstick, skill is measured against
+  it. If dailies ever want a one-attempt rule, the gate is one localStorage
+  flag keyed by the day.
+- [low] The chronicle's "the end" column uses 👑/💀 emoji — they render as
+  tofu in the headless test browser (no emoji font) but fine on real
+  systems (the game already ships 💥 on the skill bar). Cosmetic-only
+  risk if a future environment lacks emoji fonts.
 
 ## Resolved
 

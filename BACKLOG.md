@@ -5,7 +5,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame — and the cycle-15 run ledger is the natural store for run history. Top ROI after B-014 shipped | todo |
+| 1 | B-012b | Meta: **difficulty tiers** (Normal/Torment/Hell-ish) | The last piece of B-012 — multipliers on `scaleForDepth` + a menu tier picker + ledger tagging; needs an unlock-gate decision (victory-gated vs open). Replayability endgame once the chronicle (B-012a) is in | todo |
 | 2 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
 | 3 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15 — salvage is now unblocked as a future slice) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
 | 4 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
@@ -148,3 +148,17 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   the CPU-rasterized test browser and was reverted — parked as B-020 for
   GPU-hardware re-evaluation. Light-sprite experiment also measured slower
   and reverted. See DEVELOPMENT_LOG cycle 17.
+- **B-012a (cycle 18): The Chronicle — daily seed + hall of fame + run
+  history** — new js/chronicle.js: the daily seed is a pure function of
+  the UTC date (FNV-1a over "emberfall.daily." + the day key), so every
+  browser descends the same dungeon on the same day; the menu advertises
+  today's seed and a **Daily Descent** button starts the fixed-seed run
+  (Rise Again retries in the same mode). A **hall of fame** (deepest /
+  most slain / most gold / swiftest King) persists in its own
+  localStorage store — outliving the rolling 60-run ledger — with a
+  one-time backfill migration for pre-B-012 ledger runs. The **Chronicle
+  screen** shows the four cards + a window summary + a newest-12 runs
+  table with `· daily` chips and the ledger's cause-of-death lines.
+  Ledger records now carry a `mode` field; the balance report counts
+  dailies; HUD/death seed readouts mark daily runs. Difficulty tiers
+  split out as B-012b. See DEVELOPMENT_LOG cycle 18.
