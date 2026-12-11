@@ -109,10 +109,27 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   tick on the player — skeletons are aura-immune. Deliberate for now (the
   choir has its own hp economy and melee exposure); revisit if the Bone
   Choir reads too safe against champions in playtests.
-- [low] The Wandering Shrine visits depth 1 only (cycle-15 scope call): gold
-  earned deeper still has no sink until a follow-up. Deliberate ("a merchant
-  at the threshold"); if the ledger shows late-run gold piling up, a deeper
-  shrine or a returning one is the lever.
+- [low] Salvage judgment calls are unplaytested (cycle 21) — unid gear
+  pays as common (the shrine hedges), rune-bound gear is refused outright
+  (runes are permanent), values carry no tier scaling (shop prices don't
+  either). If playtests flag rune regret or unid-salvage cheapness, the
+  levers are single constants in `SALVAGE_BASE`/`salvageBlock`
+  (js/items.js) plus a possible un-socket cost at the shrine.
+- [low] The shrine's second visit is a FIXED depth (4) — deterministic by
+  design, but placement can silently yield no shrine if a map ever had no
+  valid candidate tile (2.5–11 tiles from entry, clear of the stair);
+  verified across 5 seeds × depths 1+4, never observed.
+- [low] Shop prices and salvage values do not scale with difficulty tier,
+  while tier gold income does (×1.35/×1.8) — pre-existing B-018×B-012b
+  interaction, made more visible by salvage: on Torment/Hell gold simply
+  stretches further. If it reads wrong in playtests, the knobs are
+  `SHOP_STOCK` prices + `SALVAGE_BASE` (js/items.js) — scale both axes
+  together or neither.
+- [low] The shop panel is top-anchored (`top:42px`, cycle 21) so a tall
+  salvage bench never reaches the skill bar — on very tall viewports the
+  panel sits high rather than optically centered. Deliberate trade for
+  zero-overlap at every height; the anchor is the single `top` value in
+  index.html if centering is ever preferred.
 - [low] Shrine prices (25/20/40) are tuned on paper against depth-1 income
   (~4–8 gold/kill) — unplaytested. The ledger tracks per-run gold, so real
   tuning data accumulates from the first playtest.
@@ -137,6 +154,20 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   risk if a future environment lacks emoji fonts.
 
 ## Resolved
+
+- [low] The Wandering Shrine visited depth 1 only (cycle-15 scope call) —
+  fixed cycle 21 (B-021): the shrine now wanders, visiting depth 1 AND
+  depth 4 (same deterministic placement rules; the returning shrine
+  re-announces itself). This was the prerequisite that made salvage usable
+  at all — there is no stair up and gold resets each run, so a
+  depth-1-only merchant stranded both run-earned gold and unwanted gear.
+  Verified: 5-seed × 10-depth placement matrix (shrine on 1+4 only),
+  depth-4 greeting + click-to-open + purchase regression green.
+- [low] The shop panel's header overflowed its width by ~25 px — the leave
+  button sat 4 px past the panel's border edge since cycle 15 (B-018),
+  invisible while overflow was `visible`; the cycle-21 salvage bench's
+  `overflow-y:auto` exposed it as a scrollbar. Fixed: compact gold readout
+  ("N g") + shrinkable ellipsis title; measured scrollWidth == clientWidth.
 
 - [low] Door frames rendered at double the camera offset (cycle 20, B-017,
   found + fixed in-cycle) — the first isoBox implementation added ox/oy

@@ -115,11 +115,14 @@ function newRun(classId, mode) {
 function loadDepth(d) {
   GAME.depth = d;
   GAME.dun = generateDungeon(d, GAME.seed);
-  // B-018: the Wandering Shrine visits the first depth — a merchant at the
-  // threshold, so gold earned in the first hours of a run has somewhere to go.
+  // B-018/B-021: the Wandering Shrine wanders — it waits at the threshold
+  // (depth 1) and returns on the fourth depth, before the first warden, so
+  // run-earned gold and unwanted gear always have somewhere to go. There is
+  // no stair up, and gold resets each run: a merchant that only ever visits
+  // the entry would strand both (salvage would be provably unusable).
   // Deterministic (seeded): 2.5–11 tiles from the entry, clear of the stair.
   GAME.dun.shrine = null;
-  if (d === 1) {
+  if (d === 1 || d === 4) {
     const e = GAME.dun.entry;
     const cands = [];
     for (const idx of GAME.dun.floorTiles) {
@@ -130,6 +133,8 @@ function loadDepth(d) {
       cands.push({ x, y });
     }
     if (cands.length) GAME.dun.shrine = pick(cands);
+    // B-021: a returning shrine re-announces itself on the new depth
+    if (GAME.dun.shrine && d > 1) GAME.shrineSeen = false;
   }
   AudioEngine.setZone(zoneIndex(d)); // B-006: the ambient drone shifts with the biome
   spawnMonsters(GAME.dun, d);

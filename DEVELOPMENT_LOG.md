@@ -1781,3 +1781,98 @@ note; breaks unwanted gear into gold, closing the loot loop), then B-007b
 remainder (/gold stacks), then B-013 touch controls. B-020 stays parked
 until GPU-composited hardware or user reports say the floor is the
 bottleneck.
+
+---
+
+## Cycle 21 — 2026-12-11 — B-021: salvage at the Wandering Shrine — the loot loop closes
+
+**Changed:**
+- **Salvage bench** (items.js + ui.js + index.html): the shrine panel gains
+  a SALVAGE section under the wares — every pack item listed with its
+  breakdown value, rarity-colored name, slot/iLvl sub-line, and a two-click
+  arm→confirm flow (the misfire guard: one click arms a row with a gold
+  border + toast, a second click on the armed row confirms; arm state resets
+  on close/reopen). Refusals are explained, not silent: rune-bound gear is
+  disabled with "Runes seated — the shrine will not unmake them"; the empty
+  pack says "the dead carry more."
+- **Economy** (items.js): `SALVAGE_BASE` common 4 / magic 14 / rare 40 /
+  unique 130, scaled by `(1 + (ilvl-1) × 0.12)` — tuned against the shop so
+  a magic is half a potion, a rare a few potions, a unique a good hunt's
+  ransom; deeper finds pay more (rare ilvl12 = 93 g, unique ilvl12 = 302 g).
+  `salvageValue()` / `salvageBlock()` / `salvageShopItem()`.
+- **The shrine wanders** (main.js): it now visits depth 1 (the threshold)
+  AND depth 4 — same deterministic placement rules, and a returning shrine
+  re-announces itself (`GAME.shrineSeen` resets on the revisit).
+- **Shop panel geometry fixes** (index.html): top-anchored
+  (`top:42px`, `max-height: calc(100vh - 180px)`) so a tall bench never
+  reaches the skill bar at any viewport height; header gold reads "N g"
+  (matches the price suffix) and the title shrinks with an ellipsis — this
+  also fixed a PRE-EXISTING B-018 bug the new `overflow-y:auto` exposed: the
+  h2 was ~25 px over-wide, pushing the leave button 4 px past the panel's
+  border since cycle 15 (invisible while overflow was `visible`).
+
+**Judgment calls (recorded):**
+- **The revisit was a prerequisite, not scope creep.** Design audit before
+  implementing: there is no stair up (`T.STAIRS_UP` renders but no ascent
+  logic exists) and gold resets each run — so a depth-1-only shrine makes
+  salvage *provably unusable*: at depth 1 the player has 0 gold and 0 junk
+  (only the worthless starter weapon). Depth 4 was chosen over 3 or 5:
+  mid-run (the pack is full of junk by then), boss-free floor (the cleanest
+  scene), and right before the Whisperer's warded stair, so the shrine's
+  gold genuinely buys boss prep.
+- **Unidentified gear pays as COMMON** — the shrine hedges its bet, so
+  identifying is what reveals true worth (teaches the identify loop).
+- **Rune-bound gear is refused, not salvaged-with-loss** — runes are
+  permanent and cannot be un-seated (cycle-13 stance); the shrine will not
+  destroy them by accident. If playtests flag rune regret, the follow-up
+  lever is an un-socket cost at the shrine (gold).
+- **No tier scaling on salvage values** — shop prices don't scale with tier
+  either; scaling one axis inside the same panel would invent a new
+  inconsistency. The tier/gold interaction is pre-existing (logged).
+- **Two-click confirm over a modal dialog** — D2-faithful pacing without
+  new UI surface; the armed-row state is visible, cancellable by clicking
+  another row, and reset by leaving.
+- **Header gold "N g"** over shrinking the close button or wrapping — the
+  5-digit-gold case ellipsizes the title (~10 px) instead; acceptable
+  graceful degradation, vision-verified.
+
+**Why:** Top of the backlog (B-021, ranked #1 since cycle 20) and the last
+missing piece of the identify→equip→salvage economy (Pillar 2: loot is the
+loop). Named in the ROADMAP v0.3 note; unblocked by B-018's gold sink.
+
+**Results (all probes green, 0 JS errors at every checkpoint):**
+- `node --check` clean across all 15 js files.
+- **Node economy probe (17/17 PASS):** value table exact (4/14/40/130 at
+  ilvl 1; rare ilvl12 = 93; unid pays as common; monotone in ilvl); rune
+  block; end-to-end `salvageShopItem` — gold += value, item leaves inv,
+  rune-bound refused with gold unchanged, unknown id refused, arm cleared.
+- **Browser playtest:**
+  - **Placement matrix:** 5 seeds × 10 depths → `1001000000` every time
+    (shrine on depths 1 and 4 only), positions stable across repeat calls
+    (determinism STABLE).
+  - **Salvage flow (real DOM clicks):** rows render with correct prices;
+    arm → gold-bordered row + toast; confirm → gold delta exact (+59), item
+    removed, arm cleared; rune-bound row disabled (`cant`, no data hook,
+    "—" price); direct call refused; close/reopen resets arm; empty-pack
+    state renders; unid pricing verified against the common formula.
+  - **Depth-4 visit:** shrine placed, `shrineSeen` resets, the greeting
+    toast re-fires on approach, shop opens there, potion purchase regression
+    green (100→75 g, belt 3→4).
+  - **Click-to-open regression:** in-reach click opens the shop at depth 1
+    AND depth 4 (the hit-test path B-018 built, untouched by the change).
+  - **Worst-case geometry:** 24-item bench — no horizontal overflow
+    (scrollW == clientW), panel bottom 593 px vs skill bar top 619 px (no
+    overlap), internal scroll only; vision QA: header one line, rows
+    aligned, armed row distinct, no defects.
+  - **Smoke:** fresh run, WASD movement, inventory toggle — clean.
+- Two cosmetic defects found + fixed in-cycle (the pre-existing header
+  overflow; the panel/skill-bar overlap on <780 px viewports) — both
+  caught by measurement, not by eye.
+- Test server killed after the run; working tree limited to index.html +
+  js/items.js + js/main.js + js/ui.js + the four standing docs.
+
+**Next priorities:** re-ranked backlog — B-022 boss-vs-minion targeting
+(promoted from KNOWN_ISSUES: the boss AI only hunts the player, so a
+skeleton can safely DPS a boss that walks past — a real Bone Choir wart,
+small fix), then B-013 touch controls, then B-007b remainder. B-020 stays
+parked until GPU-composited hardware says the floor is the bottleneck.

@@ -261,3 +261,42 @@ function buyShopItem(id) {
   UI.updateShop();
   return true;
 }
+
+// ---------- B-021: salvage — unwanted gear broken down for gold ----------
+// The shrine's other half of the loot loop: everything the identify→equip
+// pipeline rejects still has a use. Values scale with rarity and item level
+// (deeper finds pay more), tuned against the shop: a magic is half a potion,
+// a rare is a few potions, a unique is a good hunt's ransom.
+// Judgment calls (recorded): unidentified gear pays as COMMON — the shrine
+// hedges its bet, so identifying is what reveals true worth; rune-bound gear
+// is refused outright — runes are permanent and the shrine will not unmake
+// them by accident (the un-socket follow-up, if playtests want it, is gold).
+const SALVAGE_BASE = { common: 4, magic: 14, rare: 40, unique: 130 };
+
+function salvageValue(it) {
+  const base = it.unid ? SALVAGE_BASE.common : (SALVAGE_BASE[it.rarity] || SALVAGE_BASE.common);
+  return Math.max(1, Math.round(base * (1 + Math.max(0, it.ilvl - 1) * 0.12)));
+}
+
+// why the item cannot be salvaged, or null when it can
+function salvageBlock(it) {
+  if (it.runes && it.runes.length) return "Runes seated — the shrine will not unmake them";
+  return null;
+}
+
+function salvageShopItem(id) {
+  const i = P.inv.findIndex((x) => x && x.id === id);
+  if (i < 0) return false;
+  const it = P.inv[i];
+  const block = salvageBlock(it);
+  if (block) { UI.toast(block, "#e8c34d"); return false; }
+  const v = salvageValue(it);
+  P.inv.splice(i, 1);
+  P.gold += v;
+  UI.salvageArm = null;
+  AudioEngine.sfx.gold();
+  UI.toast("Salvaged " + dispName(it) + " for " + v + " gold", "#e8c34d");
+  UI.updateTop();
+  UI.updateShop();
+  return true;
+}

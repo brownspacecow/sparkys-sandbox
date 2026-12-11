@@ -5,12 +5,29 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-021 | **Salvage at the Wandering Shrine** — break unwanted gear down for gold (rarity-scaled; shrine is its natural home) | Unblocked by B-018's gold sink and named in the ROADMAP v0.3 note; gives every unwanted drop a use, closing the loot loop (Pillar 2) — the last missing piece of the identify→equip→salvage economy | todo |
-| 2 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15; salvage split out as B-021) | Demoted again — gold already drops as scaled stacks with amounts and the shrine sink closes the loop; the display/pickup remainder is the lowest-value slice left | todo |
-| 3 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved; the only remaining v1.0 pillar item besides audio polish | todo |
-| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 1 | B-022 | **Boss-vs-minion targeting** — the boss AI only hunts the player, so a skeleton can safely DPS a boss that walks past it (KNOWN_ISSUES, open since cycle 12); let a boss focus the minion striking it when the player is out of reach | Promoted from KNOWN_ISSUES: a real Bone Choir combat wart (minions are the class's whole identity), small fix in the boss target selection (monsters.js/bosses.js), high feel-per-effort | todo |
+| 2 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved; the only remaining v1.0 pillar item besides audio polish | todo |
+| 3 | B-023 | Set pieces — the last named-but-unbuilt v0.3 loot item (ROADMAP) | Loot-loop depth (Pillar 2): sets give curated builds a hunt target; salvage (B-021) now makes their junk entries recoverable too | todo |
+| 4 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; the gold sink landed cycle 15; salvage landed cycle 21) | Demoted again — gold already drops as scaled stacks with amounts; the display/pickup remainder is the lowest-value slice left | todo |
+| 5 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-021 (cycle 21): salvage at the Wandering Shrine — the loot loop
+  closes** — the shrine panel gains a SALVAGE bench: every pack item listed
+  with its breakdown value (rarity-scaled: common 4 / magic 14 / rare 40 /
+  unique 130 × ilvl growth; unid pays as common; rune-bound gear refused
+  with the reason shown), two-click arm→confirm as the misfire guard, arm
+  state reset on leave. The shrine itself now WANDERS: depth 1 (the
+  threshold) + depth 4 (before the first warden) — a prerequisite, since
+  there is no stair up and gold resets each run, a depth-1-only merchant
+  would make salvage provably unusable. Bonus fixes: the shop header's
+  pre-existing ~25 px overflow (leave button 4 px past the panel edge since
+  cycle 15) and panel/skill-bar overlap on short viewports (top-anchored +
+  max-height). Verified: 17/17 node economy probes, 5-seed × 10-depth
+  placement matrix (shrine on 1+4 only, deterministic), full DOM-click
+  salvage flow, depth-4 greeting + purchase regression, worst-case 24-item
+  geometry, 0 JS errors. See DEVELOPMENT_LOG cycle 21.
 
 - **B-017 (cycle 20): corridor-mouth door frames** — every room-corridor
   opening now carries a stone door frame: mouth detection in the generator
@@ -178,19 +195,19 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   Ledger records now carry a `mode` field; the balance report counts
   dailies; HUD/death seed readouts mark daily runs. Difficulty tiers
   split out as B-012b. See DEVELOPMENT_LOG cycle 18.
-|- **B-012b (cycle 19): difficulty tiers — Normal / Torment / Hell** — the
-|  last piece of B-012. Three tiers on a `TIERS` table (js/monsters.js):
-|  Normal is the tuned baseline (byte-identical balance), Torment (life
-|  ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35) and Hell (×3.1 / ×2.1 /
-|  ×2.2 / ×1.8) multiply `scaleForDepth` so every hp-scaling caller
-|  inherits them, scale boss hp/dmg/xp + nova/ember-rain/crown burns +
-|  monster/summon damage + gold drops, and pay richer xp/gold. Unlocks are
-|  victory-gated through the real boss-death path (Whisperer → Torment,
-|  King → Hell, persisted flags + unlock toasts). Menu tier picker
-|  (locked tiers dimmed with their hint), tier marker on the HUD/death/
-|  victory seed lines, `tier` field on ledger records, `· tier` chip in
-|  the chronicle table; stale persisted tiers re-validate against the
-|  unlock flags on load. Bonus fix found by this cycle's screenshot
-|  review: overlays now scroll on short viewports (`safe center` +
-|  overflow) instead of clipping, and the pinned menu credit hides below
-|  900 px height where it could only collide. See DEVELOPMENT_LOG cycle 19.
+- **B-012b (cycle 19): difficulty tiers — Normal / Torment / Hell** — the
+  last piece of B-012. Three tiers on a `TIERS` table (js/monsters.js):
+  Normal is the tuned baseline (byte-identical balance), Torment (life
+  ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35) and Hell (×3.1 / ×2.1 /
+  ×2.2 / ×1.8) multiply `scaleForDepth` so every hp-scaling caller
+  inherits them, scale boss hp/dmg/xp + nova/ember-rain/crown burns +
+  monster/summon damage + gold drops, and pay richer xp/gold. Unlocks are
+  victory-gated through the real boss-death path (Whisperer → Torment,
+  King → Hell, persisted flags + unlock toasts). Menu tier picker
+  (locked tiers dimmed with their hint), tier marker on the HUD/death/
+  victory seed lines, `tier` field on ledger records, `· tier` chip in
+  the chronicle table; stale persisted tiers re-validate against the
+  unlock flags on load. Bonus fix found by this cycle's screenshot
+  review: overlays now scroll on short viewports (`safe center` +
+  overflow) instead of clipping, and the pinned menu credit hides below
+  900 px height where it could only collide. See DEVELOPMENT_LOG cycle 19.

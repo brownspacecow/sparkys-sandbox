@@ -12,6 +12,7 @@ const UI = {
   invOpen: false,
   toastCount: 0,
   selRune: null, // B-007b: rune id held "in hand", awaiting a socket target
+  salvageArm: null, // B-021: the armed salvage row (item id), awaiting confirm
 
   init() {
     const $ = (id) => document.getElementById(id);
@@ -37,6 +38,7 @@ const UI = {
       chronicle: $("chronicle"), menuDaily: $("menu-daily"), // B-012
       tierRow: $("tier-row"), // B-012b: difficulty tier picker
       shopPanel: $("shop-panel"), shopGold: $("shop-gold"), shopRows: $("shop-rows"), // B-018
+      salvageList: $("salvage-list"), // B-021: the salvage bench
       bossbar: $("bossbar"), bossName: $("boss-name"), bossFill: $("boss-hp-fill"), // B-005
     };
     // buttons
@@ -53,6 +55,19 @@ const UI = {
     this.el.shopRows.addEventListener("click", (e) => {
       const row = e.target.closest("[data-buy]");
       if (row && !row.disabled) buyShopItem(row.dataset.buy);
+    });
+    // B-021: the salvage bench — one click arms a row (the misfire guard),
+    // a second click on the armed row confirms the breakdown for gold
+    this.el.salvageList.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-salvage]");
+      if (!row || row.disabled) return;
+      const id = +row.dataset.salvage;
+      if (this.salvageArm === id) { salvageShopItem(id); return; }
+      this.salvageArm = id;
+      const it = P.inv.find((x) => x && x.id === id);
+      AudioEngine.sfx.uiClick();
+      if (it) this.toast("Click again to salvage " + dispName(it) + " for " + salvageValue(it) + " gold", "#e8c34d");
+      this.updateShop();
     });
     // B-003: class picker
     for (const card of document.querySelectorAll(".class-card")) {
@@ -448,9 +463,11 @@ const UI = {
 
   // ---------- B-018: the Wandering Shrine's wares ----------
   // Rows render stock, prices and affordability; a click buys (items.js).
+  // B-021: the same panel carries the salvage bench — pack gear broken down
+  // for gold; a row click arms it, a second click confirms (items.js).
   updateShop() {
     if (!this.el.shopRows) return;
-    this.el.shopGold.textContent = P.gold.toLocaleString() + " gold";
+    this.el.shopGold.textContent = P.gold.toLocaleString() + " g";
     let html = "";
     for (const row of SHOP_STOCK) {
       const full = row.id !== "scroll" && P.potions[row.id] >= SHOP_POTION_CAP;
@@ -462,6 +479,32 @@ const UI = {
         '<span class="shop-price">' + row.price + " g</span></button>";
     }
     this.el.shopRows.innerHTML = html;
+    // B-021: the salvage bench — every identified pack item, its breakdown
+    // value, and the refusals explained (runes seated). Unidentified gear
+    // pays as common — the shrine hedges its bet (items.js).
+    let sh = "";
+    const pack = P.inv.filter(Boolean);
+    if (!pack.length) {
+      sh = '<div class="salvage-empty">Your pack is empty — the dead carry more.</div>';
+    } else {
+      for (const it of pack) {
+        const v = salvageValue(it);
+        const block = salvageBlock(it);
+        const armed = this.salvageArm === it.id;
+        const col = RARITY_COLOR[it.rarity];
+        let sub = it.unid ? "Unidentified · pays as common"
+          : slotLabelOf(it) + " · iLvl " + it.ilvl;
+        if (it.runes && it.runes.length) sub += " · runes seated";
+        sh += '<button class="salvage-row' + (block ? " cant" : armed ? " armed" : "") + '"' +
+          (block
+            ? ' disabled title="' + block + '"'
+            : ' data-salvage="' + it.id + '" title="' + (armed ? "Click again to confirm" : "Click to arm, click again to salvage") + '">') +
+          '<span class="salvage-name" style="color:' + col + '">' + dispName(it) + "</span>" +
+          '<span class="salvage-sub">' + sub + "</span>" +
+          '<span class="salvage-price">' + (block ? "—" : v + " g") + "</span></button>";
+      }
+    }
+    this.el.salvageList.innerHTML = sh;
   },
 
   showDeath(record, rec) {
@@ -538,12 +581,14 @@ function openShop() {
   if (GAME.state !== "playing") return;
   GAME.mapOpen = false;
   GAME.state = "shop";
+  UI.salvageArm = null; // B-021: a fresh visit arms nothing
   UI.showScreen("shop");
   AudioEngine.sfx.uiClick();
 }
 function closeShop() {
   if (GAME.state !== "shop") return;
   GAME.state = "playing";
+  UI.salvageArm = null; // B-021
   UI.showScreen("none");
   UI.hideTooltip();
   AudioEngine.sfx.uiClick();

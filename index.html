@@ -265,13 +265,13 @@
     letter-spacing:.06em;margin-top:-6px;min-height:1em}
 
   /* ---------- B-018: the Wandering Shrine's wares ---------- */
-  #shop-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  #shop-panel{position:fixed;top:42px;left:50%;transform:translateX(-50%); /* B-021: top-anchored so a tall bench never reaches the skill bar */
     width:min(440px,92vw);background:linear-gradient(180deg,#161020,#100c16);
     border:1px solid #3a3048;border-radius:12px;padding:18px 20px;z-index:9;
-    box-shadow:0 24px 80px rgba(0,0,0,.8)}
+    box-shadow:0 24px 80px rgba(0,0,0,.8);max-height:calc(100vh - 180px);overflow-y:auto} /* B-021: scrolls on short viewports (cycle-19 lesson) */
   #shop-panel h2{font-family:Georgia,serif;color:var(--gold);font-size:1.02rem;
     letter-spacing:.12em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-  #shop-panel .shop-title{white-space:nowrap} /* B-018: the title never wraps */
+  #shop-panel .shop-title{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.10em} /* B-021: shrinks before it can overflow (the header used to push the close button 4px past the panel edge) */
   #shop-gold{color:#e8c34d;font-size:.85rem;letter-spacing:.04em;margin-left:auto;white-space:nowrap}
   #shop-close{pointer-events:auto;cursor:pointer;background:none;border:1px solid var(--line);
     color:var(--dim);border-radius:6px;padding:3px 10px;font-size:.75rem;white-space:nowrap}
@@ -287,6 +287,23 @@
   .shop-name em{display:block;font-style:normal;font-size:.68rem;color:var(--dim);
     margin-top:2px;font-family:"Segoe UI",system-ui,sans-serif}
   .shop-price{color:#e8c34d;font-weight:700;font-size:.85rem;white-space:nowrap}
+  /* B-021: the salvage bench under the wares */
+  .shop-divider{display:flex;align-items:baseline;gap:8px;margin:14px 0 8px;
+    border-top:1px solid var(--line);padding-top:12px}
+  .shop-divider span{font-family:Georgia,serif;color:var(--gold);font-size:.85rem;letter-spacing:.1em;white-space:nowrap}
+  .shop-divider em{font-style:normal;font-size:.64rem;color:#57506a}
+  #salvage-list{display:flex;flex-direction:column;gap:6px;max-height:198px;overflow-y:auto;padding-right:4px}
+  .salvage-row{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:10px;
+    background:rgba(8,6,12,.5);border:1px solid var(--line);border-radius:8px;
+    padding:6px 10px;color:var(--text);font-family:inherit;text-align:left;width:100%}
+  .salvage-row:hover:not(:disabled){background:rgba(200,166,96,.08);border-color:var(--gold-dim)}
+  .salvage-row.cant{opacity:.45;cursor:default}
+  .salvage-row.armed{border-color:var(--gold);background:rgba(200,166,96,.16)}
+  .salvage-name{flex:1;font-family:Georgia,serif;font-size:.8rem;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .salvage-sub{font-size:.62rem;color:var(--dim);white-space:nowrap}
+  .salvage-price{color:#e8c34d;font-weight:700;font-size:.78rem;white-space:nowrap}
+  .salvage-empty{font-size:.7rem;color:#57506a;font-style:italic;padding:6px 2px}
   .shop-hint{margin-top:12px;font-size:.68rem;color:#57506a;font-style:italic;line-height:1.5}
 </style>
 </head>
@@ -335,9 +352,11 @@
 <div id="tooltip" class="hidden"></div>
 
 <div id="shop-panel" class="hidden">
-  <h2><span class="shop-title">The Wandering Shrine</span> <span id="shop-gold">0 gold</span><button id="shop-close">leave [esc]</button></h2>
+  <h2><span class="shop-title">The Wandering Shrine</span> <span id="shop-gold">0 g</span><button id="shop-close">leave [esc]</button></h2>
   <div id="shop-rows"></div>
-  <div class="shop-hint">Gold earned by the blade buys the fuel for the next descent. The shrine visits the first depth only — and it never haggles.</div>
+  <div class="shop-divider"><span>SALVAGE</span><em>break unwanted gear into gold — click twice to confirm</em></div>
+  <div id="salvage-list"></div>
+  <div class="shop-hint">Gold earned by the blade buys the fuel for the next descent. The shrine wanders — it waits at the threshold, and again on the fourth depth, before the first warden. It never haggles.</div>
 </div>
 
 <div id="banner"></div>
