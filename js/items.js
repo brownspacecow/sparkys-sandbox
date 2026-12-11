@@ -64,6 +64,18 @@ const UNIQUES = [
   { n: "The Ashen Vow", slot: "ring", stats: { dmgP: 15, fireMin: 2, fireMax: 5 }, flavor: "Burn them all. Swear it again." },
 ];
 
+// B-007b: runes — socketable stat-stones dropped by the dead. Seating a rune
+// in an item's open socket merges its stats into the item, permanently.
+const RUNES = {
+  ember: { n: "Rune of Embers", glyph: "◆", color: "#ff8a3d", stats: { fireMin: 2, fireMax: 5 }, desc: "+2–5 Fire Damage" },
+  tooth: { n: "Rune of Teeth", glyph: "▲", color: "#ffe14d", stats: { dmgP: 12 }, desc: "+12% Damage" },
+  bone: { n: "Rune of Bone", glyph: "●", color: "#d8d2b8", stats: { hp: 14 }, desc: "+14 Life" },
+  gale: { n: "Rune of the Gale", glyph: "✦", color: "#8fd8ff", stats: { spd: 8 }, desc: "+8% Movement Speed" },
+  ward: { n: "Rune of Warding", glyph: "■", color: "#9aa7c7", stats: { def: 5 }, desc: "+5 Defense" },
+  eye: { n: "Rune of the Eye", glyph: "✚", color: "#c882ff", stats: { crit: 6 }, desc: "+6% Critical Strike" },
+};
+const RUNE_IDS = Object.keys(RUNES);
+
 let ITEM_UID = 0;
 
 function rollRarity(depth) {
@@ -106,6 +118,7 @@ function rollItem(depth, forceRarity) {
     id: ++ITEM_UID, slot, rarity, ilvl,
     base: base.n, name: base.n, stats: {}, affixes: [], flavor: "",
     unid: rarity !== "common", // B-007: non-common drops land unidentified
+    sockets: 0, runes: [], // B-007b: rune sockets (uniques stay socket-less)
   };
   if (base.dmg) { item.stats.dmgMin = base.dmg[0]; item.stats.dmgMax = base.dmg[1]; }
   if (base.fire) { item.stats.fireMin = base.fire[0]; item.stats.fireMax = base.fire[1]; }
@@ -151,7 +164,24 @@ function rollItem(depth, forceRarity) {
       if (!usePre && last === first) item.name = base.n + " " + first.a.suf;
     }
   }
+  // B-007b: sockets roll for non-unique gear only (the unique branch returned early)
+  item.sockets = rollSockets(depth);
   return item;
+}
+
+// B-007b: socket roll — deeper gear sockets slightly more often (ilvl-ish
+// scaling); 1 socket is three times as common as 2.
+function rollSockets(depth) {
+  if (!chance(Math.min(0.5, 0.28 + depth * 0.02))) return 0;
+  return chance(0.3) ? 2 : 1;
+}
+
+// B-007b: one-line socket summary for inventory cells
+function socketSummary(it) {
+  if (!it || !it.sockets) return "";
+  const empty = it.sockets - it.runes.length;
+  if (empty > 0) return "◊ " + empty + " open socket" + (empty > 1 ? "s" : "");
+  return "◊ " + it.runes.map((id) => RUNES[id].glyph).join("") + " socketed";
 }
 
 // B-007: display name — unidentified gear shows its base type only (D2 style),
@@ -192,7 +222,7 @@ function starterGear(classId) {
     ? { base: "Cracked Bone Staff", stats: { dmgMin: 1, dmgMax: 4 } }
     : { base: "Worn Sword", stats: { dmgMin: 2, dmgMax: 5 } };
   return {
-    weapon: { id: ++ITEM_UID, slot: "weapon", rarity: "common", ilvl: 1, base: wpn.base, name: wpn.base, stats: wpn.stats, affixes: [], flavor: "" },
+    weapon: { id: ++ITEM_UID, slot: "weapon", rarity: "common", ilvl: 1, base: wpn.base, name: wpn.base, stats: wpn.stats, affixes: [], flavor: "", sockets: 0, runes: [] },
     helm: null, chest: null, boots: null, ringA: null, ringB: null, amulet: null,
   };
 }

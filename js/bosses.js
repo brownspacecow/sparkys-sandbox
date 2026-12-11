@@ -343,6 +343,8 @@ function bossLoot(m) {
   // B-007: a warden's hoard includes the tools to read it
   groundItems.push({ x: m.x - 0.6, y: m.y - 0.4, kind: "scroll", bob: rand(0, 6), noPickup: 0.4 });
   groundItems.push({ x: m.x + 0.2, y: m.y + 0.9, kind: "scroll", bob: rand(0, 6), noPickup: 0.4 });
+  // B-007b: …and the stones to socket it into
+  groundItems.push({ x: m.x + 0.45, y: m.y + 0.5, kind: "rune", rune: pick(RUNE_IDS), bob: rand(0, 6), noPickup: 0.4 });
 }
 
 // ---------- rendering ----------

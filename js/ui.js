@@ -11,6 +11,7 @@ const UI = {
   el: {},
   invOpen: false,
   toastCount: 0,
+  selRune: null, // B-007b: rune id held "in hand", awaiting a socket target
 
   init() {
     const $ = (id) => document.getElementById(id);
@@ -25,6 +26,7 @@ const UI = {
       skills: $("skills"), controlsCard: $("controls-card"),
       hpCount: $("hp-count"), mpCount: $("mp-count"),
       scrollCount: $("scroll-count"), // B-007
+      runeCount: $("rune-count"), runePouch: $("rune-pouch"), // B-007b
       equipGrid: $("equip-grid"), invGrid: $("inv-grid"), statList: $("stat-list"),
       banner: $("banner"), toasts: $("toasts"), dmgFlash: $("dmg-flash"), fade: $("fade"),
       menuBest: $("menu-best"),
@@ -45,13 +47,28 @@ const UI = {
     }
     selectClass(GAME.classId, true); // sync cards + controls to the stored choice
     // inventory delegation — B-007: clicking an unidentified item reads a
-    // scroll over it; clicking identified gear equips it
+    // scroll over it; B-007b: with a rune in hand, clicking identified gear
+    // sockets it instead of equipping; plain clicks still equip
     this.el.invGrid.addEventListener("click", (e) => {
       const cell = e.target.closest("[data-idx]");
       if (!cell) return;
-      const it = P.inv[+cell.dataset.idx];
-      if (it && it.unid) identifyItem(+cell.dataset.idx);
-      else equipFromInv(+cell.dataset.idx);
+      const idx = +cell.dataset.idx;
+      const it = P.inv[idx];
+      if (!it) return;
+      if (it.unid) identifyItem(idx);
+      else if (this.selRune) socketRuneOnItem(idx, this.selRune);
+      else equipFromInv(idx);
+    });
+    // B-007b: rune pouch — click a chip to hold the rune, click again to put it away
+    this.el.runePouch.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-rune]");
+      if (!chip) return;
+      const id = chip.dataset.rune;
+      if ((P.runes[id] || 0) <= 0) return;
+      this.selRune = this.selRune === id ? null : id;
+      if (this.selRune) UI.toast(RUNES[id].n + " in hand — click gear with an open socket", RUNES[id].color);
+      AudioEngine.sfx.uiClick();
+      this.updateInv();
     });
     this.el.invGrid.addEventListener("contextmenu", (e) => {
       const cell = e.target.closest("[data-idx]");
@@ -166,6 +183,11 @@ const UI = {
     this.el.hpCount.textContent = P.potions.hp;
     this.el.mpCount.textContent = P.potions.mp;
     if (this.el.scrollCount) this.el.scrollCount.textContent = P.scrolls; // B-007
+    if (this.el.runeCount) { // B-007b: total runes held (the typed pouch lives in the inventory)
+      let n = 0;
+      for (const id in P.runes) n += P.runes[id];
+      this.el.runeCount.textContent = n;
+    }
   },
 
   // ---------- inventory ----------
@@ -187,15 +209,20 @@ const UI = {
       const it = P.equip[node.dataset.slot];
       if (it) attachTooltip(node, it);
     }
-    // inventory grid — B-007: unidentified gear shows its base type only
+    // inventory grid — B-007: unidentified gear shows its base type only;
+    // B-007b: socketed gear shows its socket summary in the sub-line
     let invHtml = "";
     for (let i = 0; i < INV_MAX; i++) {
       const it = P.inv[i];
       if (it) {
         const col = RARITY_COLOR[it.rarity];
-        const sub = it.unid
-          ? "Unidentified · click to read a scroll"
-          : slotLabelOf(it) + " · iLvl " + it.ilvl;
+        let sub;
+        if (it.unid) {
+          sub = "Unidentified · click to read a scroll" +
+            (it.sockets ? " · ◊" + it.sockets + " socket" + (it.sockets > 1 ? "s" : "") : "");
+        } else {
+          sub = slotLabelOf(it) + " · iLvl " + it.ilvl + (it.sockets ? " · " + socketSummary(it) : "");
+        }
         invHtml += '<div class="inv-cell filled' + (it.unid ? " unid" : "") + '" data-idx="' + i + '" style="border-color:' + col + '">' +
           '<span class="inv-name" style="color:' + col + '">' + dispName(it) + "</span>" +
           '<span class="inv-sub">' + sub + "</span></div>";
@@ -207,6 +234,21 @@ const UI = {
     for (const node of e.invGrid.querySelectorAll("[data-idx]")) {
       attachTooltip(node, P.inv[+node.dataset.idx]);
     }
+    // B-007b: rune pouch — held runes as clickable chips; the selected chip is
+    // the rune "in hand" (click gear with an open socket to seat it)
+    let ph = "";
+    const owned = RUNE_IDS.filter((id) => (P.runes[id] || 0) > 0);
+    if (!owned.length) {
+      ph = '<div class="rune-empty">No runes yet — the dead drop them.</div>';
+    } else {
+      for (const id of owned) {
+        const r = RUNES[id];
+        ph += '<button class="rune-chip' + (this.selRune === id ? " sel" : "") + '" data-rune="' + id +
+          '" style="border-color:' + r.color + '" title="' + r.n + " — " + r.desc + '">' +
+          '<span class="rc-glyph" style="color:' + r.color + '">' + r.glyph + "</span>×" + P.runes[id] + "</button>";
+      }
+    }
+    e.runePouch.innerHTML = ph;
     // stats
     const s = P.stats;
     e.statList.innerHTML =
@@ -220,7 +262,7 @@ const UI = {
       "<div><span>Critical</span><b>" + s.crit + "%</b></div>" +
       "<div><span>Movement</span><b>" + s.spd.toFixed(1) + "</b></div>" +
       (s.lifesteal > 0 ? "<div><span>Life steal</span><b>" + s.lifesteal + "%</b></div>" : "") +
-      "<div class='inv-hint'>Click item: identify (scroll) / equip · Right-click: drop · Scrolls: " + P.scrolls + "</div>";
+      "<div class='inv-hint'>Click item: identify (scroll) / equip · With a rune in hand: click gear to socket · Right-click: drop · Scrolls: " + P.scrolls + "</div>";
   },
 
   showTooltip(it, x, y) {
@@ -230,6 +272,11 @@ const UI = {
     if (it.unid) {
       // B-007: unidentified — base type only, no properties revealed
       html += '<div class="tt-rarity">Unidentified · ' + slotLabelOf(it) + " · iLvl " + it.ilvl + "</div>";
+      // B-007b: D2 shows socket counts on unidentified gear — a fair tease
+      if (it.sockets) {
+        html += '<div class="tt-sockets"><span class="tt-socket empty">' + it.sockets +
+          " empty socket" + (it.sockets > 1 ? "s" : "") + "</span></div>";
+      }
       html += '<div class="tt-unid">Click to read an Identify Scroll over it<br>(' + P.scrolls + " in reserve)</div>";
       t.innerHTML = html;
       t.classList.remove("hidden");
@@ -243,6 +290,21 @@ const UI = {
     html += "<ul>";
     for (const line of itemStatLines(it)) html += "<li>" + line + "</li>";
     html += "</ul>";
+    // B-007b: socket strip — seated runes read as chips, open sockets as dashed slots
+    if (it.sockets) {
+      html += '<div class="tt-sockets">';
+      for (let i = 0; i < it.sockets; i++) {
+        const rid = it.runes[i];
+        if (rid) {
+          const r = RUNES[rid];
+          html += '<span class="tt-socket" style="border-color:' + r.color + '"><span style="color:' + r.color + '">' +
+            r.glyph + "</span> " + r.n + "</span>";
+        } else {
+          html += '<span class="tt-socket empty">Empty socket</span>';
+        }
+      }
+      html += "</div>";
+    }
     if (it.flavor) html += '<div class="tt-flavor">"' + it.flavor + '"</div>';
     t.innerHTML = html;
     t.classList.remove("hidden");
@@ -351,6 +413,7 @@ function toggleInventory(open) {
     AudioEngine.sfx.uiClick();
   } else if (!open && GAME.state === "inv") {
     GAME.state = "playing";
+    UI.selRune = null; // B-007b: closing the panel puts any held rune away
     UI.showScreen("none");
     UI.hideTooltip();
     AudioEngine.sfx.uiClick();
@@ -377,7 +440,7 @@ function renderClassControls() {
     html += "<span>" + keys + "</span><b>" + sk.name + " — " + sk.desc + "</b>";
   }
   html += "<span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>";
-  html += "<span><kbd>I</kbd></span><b>inventory &amp; equipment</b>";
+  html += "<span><kbd>I</kbd></span><b>inventory, equipment &amp; rune pouch</b>";
   html += "<span><kbd>Tab</kbd></span><b>automap (corner minimap always on)</b>";
   html += "<span><kbd>esc</kbd> <kbd>M</kbd></span><b>pause / mute</b>";
   UI.el.controlsCard.innerHTML = html;

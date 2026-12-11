@@ -61,6 +61,7 @@ function newRun(classId) {
   P.potions = { hp: 3, mp: 2 };
   P.potionCd = 0;
   P.scrolls = 2; // B-007: two scrolls to open with — the identify loop must be teachable
+  P.runes = {}; // B-007b: the rune pouch starts empty
   P.pickupItem = null; // B-007
   P.equip = starterGear(GAME.classId);
   P.inv = [];

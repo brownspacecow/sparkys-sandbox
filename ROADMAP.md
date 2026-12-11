@@ -31,13 +31,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
 - [ ] **v0.2 — Combat depth**: hit-stop & feel pass, champion affixes/auras,
       monster line-of-sight aggro + pack behavior, second class
       ("Bone Choir" summoner), skill variants. *(cycle 12: minion
-      aggro/targeting, de-aggro timers + 8-dir paths landed — B-016; only
-      skill variants remain, as B-009 once B-007b runes exist.)*
+      aggro/targeting, de-aggro timers + 8-dir paths landed — B-016;
+      cycle 13: runes landed — B-007b p1. Only skill variants remain, as
+      B-009, now unblocked.)*
 - [ ] **v0.3 — Loot depth**: uniques pool expansion, item identification
       (scrolls), sockets + runes, salvage, set pieces, ground-item control
       (D2-style click pickup, /gold stacks). *(cycle 9: identification +
-      click pickup landed — B-007a; sockets/runes/salvage/gold stacks remain
-      as B-007b.)*
+      click pickup landed — B-007a; cycle 13: sockets + runes landed —
+      B-007b p1. Salvage waits on a gold sink (B-018); gold stacks remain
+      as the B-007b remainder.)*
 - [x] **v0.4 — World & bosses**: per-band biomes (Catacombs → Ashen Halls →
       Ember Keep → King's Court) with palette/tileset variation, boss at depth
       5, win-condition boss at depth 10. *(cycle 7: both bosses — The

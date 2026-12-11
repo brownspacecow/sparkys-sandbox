@@ -5,11 +5,11 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-007b | Loot v2 remainder, split: **sockets + runes first** (unblocks B-009), then /gold stacks. Salvage deferred until a gold sink exists (B-018) | The loot loop's last mile; runes are the prerequisite for skill-variant builds. Keep the split — three systems at once is a broken-build risk | todo |
-| 2 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where) to track; cycle 12 added choir aggro dynamics worth measuring; `AudioEngine.intensity` (cycle 11) offers a live danger signal | todo |
-| 3 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | Build variety within a class; blocked on B-007b runes — design a shared rune-mod system first | todo |
-| 4 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
-| 5 | B-018 | Gold sink: a merchant shrine on depth 1 (potions / identify scrolls for gold) | Gold currently accumulates with no use; a sink makes the loot economy close the loop and gives salvage (B-007b) a purpose | todo |
+| 1 | B-009 | Skill variants: each skill gets 2–3 rune-modified forms unlocked by level | **Unblocked cycle 13** — the rune system B-007b part 1 shipped is its prerequisite. Build variety within a class; the natural payoff for the whole socket layer. Scope a slice: design the shared rune-mod system, land 2–3 variants for one class first | todo |
+| 2 | B-011 | Balance telemetry: log death depth/cause/killer/class to localStorage; auto-balance report | Data-driven tuning; two classes + two bosses (whom kills you where); cycle 12 added choir aggro dynamics worth measuring; `AudioEngine.intensity` (cycle 11) offers a live danger signal. Cheap, high-information | todo |
+| 3 | B-018 | Gold sink: a merchant shrine on depth 1 (potions / identify scrolls for gold) | Gold currently accumulates with no use; a sink makes the loot economy close the loop and gives salvage a purpose | todo |
+| 4 | B-007b | Loot v2 remainder: **/gold stacks** (sockets+runes landed cycle 13; salvage deferred until B-018 exists) | Demoted — gold already drops as scaled stacks with amounts; the display/pickup remainder is the lowest-value slice left | todo |
+| 5 | B-014 | Performance pass: offscreen-cached floor layer, culling, low-end DPR clamp | 60fps on weak machines; 8-dir A* (cycle 12) slightly widens the search fan — the cache pass pays off more now | todo |
 | 6 | B-012 | Meta: daily seed, run history, hall of fame, difficulty tiers (Normal/Torment/Hell-ish) | Replayability endgame; the kings counter is the seed of a hall of fame | todo |
 | 7 | B-017 | Door frames / corridor-mouth architecture (posts + lintels) | Pairs with the now-shipped biome identity (B-006); frames could carry per-band trim | todo |
 | 8 | B-013 | Touch controls + mobile layout | Reach; D2-likes on phones are underserved | todo |
@@ -83,3 +83,14 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
   approaches dropped (recorded judgment — separation + focus already spread
   packs); boss-vs-minion targeting logged as a KNOWN_ISSUE follow-up. See
   DEVELOPMENT_LOG cycle 12.
+|- **B-007b part 1 (cycle 13): sockets + runes** — six original runes drop
+  from kills (2.5% normal / 12% champion / every boss hoard) into a typed
+  rune pouch (new belt slot shows the total); common/magic/rare gear rolls
+  0–2 sockets (uniques/starter gear socket-less; unid gear teases its socket
+  count D2-style). Inventory panel gains a Rune Pouch: click a chip to hold a
+  rune, click identified gear with an open socket to seat it — stats merge
+  into the item permanently, picked up by recalcStats/tooltips/combat for
+  free. Ground runes render as glowing stone tablets; new `rune()`/`socket()`
+  sfx. Socketing is inventory-only and permanent (recorded judgment calls).
+  Remainder (/gold stacks) demoted in the ranking; salvage still waits on a
+  gold sink (B-018). See DEVELOPMENT_LOG cycle 13.

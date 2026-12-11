@@ -178,6 +178,15 @@ const AudioEngine = (() => {
       setTimeout(() => tone({ type: "triangle", f0: 880, dur: 0.12, vol: 0.14 }), 90);
       setTimeout(() => tone({ type: "triangle", f0: 1318.5, dur: 0.2, vol: 0.12 }), 185);
     },
+    rune() { // B-007b: a rune picked up — soft crystalline chime
+      tone({ type: "triangle", f0: 987.8, dur: 0.09, vol: 0.12 });
+      setTimeout(() => tone({ type: "triangle", f0: 1479.9, dur: 0.13, vol: 0.1 }), 75);
+    },
+    socket() { // B-007b: rune seated — chisel bite, stone thunk, faint ring
+      noise({ dur: 0.06, vol: 0.16, f0: 2400, f1: 900, type: "bandpass", q: 2 });
+      tone({ type: "square", f0: 220, f1: 110, dur: 0.09, vol: 0.1 });
+      setTimeout(() => tone({ type: "triangle", f0: 1318.5, dur: 0.16, vol: 0.07 }), 70);
+    },
     stairs() {
       noise({ dur: 0.8, vol: 0.28, f0: 320, f1: 45 });
       tone({ type: "sine", f0: 72, f1: 38, dur: 0.8, vol: 0.3 });

@@ -73,6 +73,8 @@
   .scroll-ico{width:11px;height:14px;border-radius:2px;position:relative; /* B-007: identify scroll */
     background:linear-gradient(180deg,#e8e0c8,#b8ad8c);box-shadow:0 0 7px rgba(216,210,184,.35)}
   .scroll-ico::before{content:"";position:absolute;top:2px;left:2px;right:2px;height:1px;background:rgba(70,58,34,.55);box-shadow:0 3px 0 rgba(70,58,34,.55),0 6px 0 rgba(70,58,34,.55)}
+  .rune-ico{width:12px;height:12px;transform:rotate(45deg);border-radius:2.5px; /* B-007b: rune crystal */
+    background:linear-gradient(135deg,#c882ff,#5a3d8a);box-shadow:0 0 8px rgba(200,130,255,.5)}
   .slot .count{position:absolute;bottom:2px;right:5px;font-size:.68rem;color:var(--text);font-weight:700}
   .slot .key{position:absolute;top:2px;left:5px;font-size:.58rem;color:var(--dim)}
 
@@ -135,6 +137,16 @@
   .inv-sub{display:block;font-size:.58rem;color:var(--dim);margin-top:3px}
   .inv-cell.unid{border-style:dashed} /* B-007: unidentified gear reads as "unread" */
   .inv-cell.unid .inv-sub{color:#8a7f5c;font-style:italic}
+  /* B-007b: rune pouch */
+  #rune-pouch{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+  .rune-chip{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:4px;
+    background:rgba(8,6,12,.55);border:1px solid var(--line);border-radius:6px;
+    padding:3px 9px;font-size:.72rem;color:var(--text);font-family:inherit}
+  .rune-chip:hover{background:rgba(200,166,96,.08)}
+  .rune-chip.sel{background:rgba(232,195,77,.12);box-shadow:0 0 10px rgba(232,195,77,.35)}
+  .rc-glyph{font-size:.85rem;line-height:1}
+  .rune-empty{font-size:.68rem;color:#57506a;font-style:italic}
+  .rune-hint{font-size:.64rem;color:#4a4458;font-style:italic;margin-top:6px;line-height:1.4}
 
   /* ---------- tooltip ---------- */
   #tooltip{position:fixed;z-index:20;max-width:270px;background:rgba(12,9,17,.96);
@@ -148,6 +160,11 @@
     font-family:Georgia,serif;border-top:1px solid var(--line);padding-top:6px}
   .tt-unid{margin-top:6px;font-size:.72rem;color:#8a7f5c;font-style:italic;
     font-family:Georgia,serif;border-top:1px dashed var(--line);padding-top:6px} /* B-007 */
+  .tt-sockets{margin-top:7px;border-top:1px solid var(--line);padding-top:6px; /* B-007b */
+    display:flex;flex-wrap:wrap;gap:4px}
+  .tt-socket{font-size:.68rem;border:1px solid var(--line);border-radius:5px;
+    padding:2px 7px;color:var(--dim)}
+  .tt-socket.empty{border-style:dashed;color:#57506a;font-style:italic}
 
   /* ---------- overlays ---------- */
   .overlay{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;
@@ -232,6 +249,7 @@
         <div class="slot" id="slot-hp"><div class="potion hp"></div><span class="count" id="hp-count">3</span><span class="key">1</span></div>
         <div class="slot" id="slot-mp"><div class="potion mp"></div><span class="count" id="mp-count">2</span><span class="key">2</span></div>
         <div class="slot" id="slot-scroll" title="Identify Scrolls — click unidentified gear in the inventory to read it"><div class="scroll-ico"></div><span class="count" id="scroll-count">2</span></div>
+        <div class="slot" id="slot-rune" title="Runes — open the inventory (I) to socket them into gear"><div class="rune-ico"></div><span class="count" id="rune-count">0</span></div>
       </div>
     </div>
     <div class="orb" id="mana-orb"><div class="orb-fill" id="mana-fill"></div><span class="orb-num" id="mana-num">30</span></div>
@@ -243,7 +261,10 @@
   <div id="inv-body">
     <div class="inv-col"><h3>Worn</h3><div id="equip-grid"></div></div>
     <div class="inv-col"><h3>Attributes</h3><div id="stat-list"></div></div>
-    <div class="inv-col"><h3>Inventory</h3><div id="inv-grid"></div></div>
+    <div class="inv-col"><h3>Inventory</h3><div id="inv-grid"></div>
+      <h3 style="margin-top:12px">Rune Pouch</h3><div id="rune-pouch"></div>
+      <div class="rune-hint">Hold a rune, then click identified gear with an open socket. Socketed runes are permanent.</div>
+    </div>
   </div>
 </div>
 

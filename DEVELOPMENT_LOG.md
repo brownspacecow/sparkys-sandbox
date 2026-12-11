@@ -947,3 +947,99 @@ every chase read smoothly.
 sockets+runes first (unblocks B-009 skill variants), then gold stacks;
 salvage waits on a gold sink (B-018 vendor). Then B-011 balance telemetry —
 now with more to measure (two classes, two bosses, choir aggro dynamics).
+
+---
+
+## Cycle 13 — 2026-12-11 — B-007b (part 1): sockets + runes
+
+**Changed:**
+- **B-007b part 1 implemented** — the loot loop's socket layer (items/world/
+  main/ui/render/bosses/audio/index.html):
+  - **Six original runes** (`RUNES` in items.js): Ember (◆ +2–5 fire), Teeth
+    (▲ +12% dmg), Bone (● +14 life), Gale (✦ +8% move), Warding (■ +5 def),
+    Eye (✚ +6% crit). Drops: ~2.5% of normal kills, 12% of champions, and
+    every boss hoard carries one — rarer than scrolls, so a rune feels like
+    a find. Walk-over pickup into a typed pouch (`P.runes` id→count), with a
+    new belt slot showing the total and a toast naming the rune + effect.
+  - **Sockets**: common/magic/rare gear rolls 0–2 sockets (`rollSockets`:
+    ~30% at depth 1 → ~48% at depth 10, 1-socket three times as common as
+    2). **Uniques and starter gear stay socket-less** (fixed items; recorded
+    judgment call). Unidentified gear shows its socket count as a D2-style
+    tease (tooltip + inventory sub-line) without revealing anything else.
+  - **Socketing flow**: the inventory panel gains a **Rune Pouch** — held
+    runes render as colored chips; click one to hold it "in hand" (chip
+    highlights, toast prompts the target), then click identified gear with an
+    open socket to seat it. Seating merges the rune's stats straight into
+    `item.stats`, so `recalcStats`, tooltips, combat and the stat sheet pick
+    it up with zero new plumbing. Socketed runes are **permanent** (no
+    un-socket); the pouch empties auto-deselects; closing the panel puts any
+    held rune away. New sfx: `rune()` pickup chime, `socket()` chisel bite.
+  - **Display**: inventory cells carry a socket summary ("◊ 1 open socket" /
+    "◊ ◆ socketed"); tooltips grow a socket strip (seated runes as colored
+    chips, open sockets dashed); ground runes render as chipped stone tablets
+    with a glowing glyph + name label; the menu controls card now reads
+    "inventory, equipment & rune pouch".
+- Judgment calls (recorded):
+  - **Socketing is inventory-only** — no Horadric Cube, no socketing worn
+    gear (unequip → socket → re-equip works). D2 needs a cube for exactly
+    this; building one is a future system, not a rune necessity.
+  - **Rune stats merge into item.stats at seat-time** rather than being
+    re-summed at recalc — one source of truth, and un-socketing doesn't
+    exist to complicate it.
+  - **Runes are walk-over consumables** like gold/potions/scrolls (not
+    click-pickup gear) — they're fuel, not decisions; the decision is which
+    socket gets which rune.
+  - **Gold stacks deferred, not dropped** — the current gold already drops
+    as scaled stacks with amounts; "/gold stacks" is the lowest-value
+    remainder of B-007b and got demoted behind B-011/B-009 (see BACKLOG).
+
+**Why:** Backlog #1 by ROI, per its own split note ("sockets + runes first —
+unblocks B-009"). Runes are the prerequisite for skill-variant builds and
+the last missing piece of the D2 loot soul: rarity + affixes + identify +
+now socketable upgrades. Salvage stays parked until a gold sink exists
+(B-018) — unchanged.
+
+**Results (headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (13 files).
+- Run boots: `P.runes` {}, belt rune slot 0, no errors.
+- **Socket distribution** (400 rolls @ depth 6): 222/110/47 zero/one/two —
+  44.5% socketed, 1:2 ratio ≈ 2.34:1 as designed; **0/21 uniques** carried
+  sockets (exclusion holds).
+- **Drop economy**: 400 normal `dropLoot` rolls → 11 runes (2.75% vs 2.5%
+  design) + 23 scrolls (6% regression clean); 200 champion rolls → 21 runes
+  (10.5% vs 12%, within 1σ). Boss hoard probe: exactly 1 rune + 2 scrolls.
+- **Walk-over pickup**: rune on the player's feet collected in <1 frame
+  window, pouch +1, belt slot synced, ground cleared.
+- **Socket mechanics**: Ember seated (+2–5 fire merged), Teeth seated (+12%
+  dmgP), pouch auto-depleted + selRune cleared at zero; refused cleanly on
+  full sockets, unidentified gear, and socket-less gear (counts untouched).
+- **Equip carries runes**: seating-then-equipping a rune weapon put fire
+  2–5 into `P.stats` via recalcStats.
+- **UI flow via real DOM events**: pouch chips render with counts (◆×2 ■×1);
+  chip click → held-in-hand + `.sel` highlight; cell click → socketed (NOT
+  equipped — delegation order verified); sub-line "◊ 1 open socket"; unid
+  sub-line "· ◊1 socket"; tooltip shows rune chip + "Empty socket" + merged
+  "+2–5 Fire Damage"; unid tooltip teases "1 empty socket" without leaking
+  stats. Real KeyI (spanning frames) opens/closes; closing resets selRune.
+- **Screenshot-reviewed twice**: ground rune tablets render as glowing stone
+  chips with colored glyphs + name labels (no NaN artifacts; label/player
+  occlusion is the known depth-sort behavior); the inventory panel shows the
+  pouch, the selected chip, the socket summary and the hint line with no
+  overlap or clipping.
+- **Regressions**: identify flow (scroll consumed, reveal, re-render),
+  click-to-equip, click-to-move (walk + path completion), descent (+1 per
+  stair crossing, deterministic), depth-5 ward (Whisperer spawns, standing
+  on the warded stair does NOT descend). `GAME.state` playing throughout;
+  error array empty at every step.
+- Test-hygiene note (not a game bug): mid-session depth jumps were probe
+  artifacts — synthetic walk orders left the player crossing stairs during
+  idle gaps between probes; the deterministic +1-per-teleport check confirmed
+  the descent math.
+- Test server killed after the run; working tree limited to the 8 changed
+  files (items/world/main/ui/render/bosses/audio/index.html).
+
+**Next priorities:** B-009 skill variants (now unblocked — the rune-mod
+system exists; design a shared "rune modifies skill" layer, likely a scoped
+slice: 2–3 variants for one class first), then B-011 balance telemetry
+(`AudioEngine.intensity` is the live danger signal; log death depth/cause/
+killer/class), then B-018 gold sink. B-007b remainder (gold stacks) demoted.

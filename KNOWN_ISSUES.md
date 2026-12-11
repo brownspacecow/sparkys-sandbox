@@ -5,6 +5,14 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Socketed runes cannot be removed and gear cannot be socketed while
+  worn (inventory-only, no Horadric Cube) — deliberate cycle-13 scope call;
+  unequip → socket → re-equip works. If playtests flag rune regret as
+  punishing, an un-socket cost (gold, via the B-018 sink) is the follow-up.
+- [low] Rune drop rates (2.5% normal / 12% champion / boss hoard +1) are
+  probe-verified but unplaytested — the *feel* of rune scarcity against the
+  socket appetite of real gear needs live play; rates are single constants
+  in `dropLoot`/`bossLoot` if tuning is needed.
 - [low] Inventory is a list, not D2's grid — deliberate v0.1 simplification.
 - [low] Audio starts only after the first user gesture (browser autoplay
   policy) — handled: AudioEngine.init() runs on the Descend click.

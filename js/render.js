@@ -1071,6 +1071,34 @@ function drawGroundItems(c, list, ox, oy) {
           if (dist2(g.x, g.y, P.x, P.y) < 9) lootLabel(c, sx, sy - 14, nm, col);
         },
       });
+    } else if (g.kind === "rune") {
+      // B-007b: a rune — a chipped stone tablet carrying its glyph, walk-over
+      const rune = RUNES[g.rune];
+      list.push({
+        k: g.x + g.y + 0.1,
+        f: () => {
+          c.save();
+          c.shadowColor = rune.color;
+          c.shadowBlur = 10;
+          c.fillStyle = "#241f2e";
+          c.beginPath();
+          c.moveTo(sx, sy - 7); c.lineTo(sx + 5.5, sy - 2); c.lineTo(sx + 3.5, sy + 6);
+          c.lineTo(sx - 3.5, sy + 6); c.lineTo(sx - 5.5, sy - 2);
+          c.closePath();
+          c.fill();
+          c.strokeStyle = rune.color;
+          c.lineWidth = 1;
+          c.stroke();
+          c.shadowBlur = 6;
+          c.fillStyle = rune.color;
+          c.font = "bold 9px Georgia, serif";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          c.fillText(rune.glyph, sx, sy);
+          c.restore();
+          if (dist2(g.x, g.y, P.x, P.y) < 9) lootLabel(c, sx, sy - 14, rune.n, rune.color);
+        },
+      });
     } else if (g.kind === "scroll") {
       // B-007: identify scroll — a rolled parchment, walk-over consumable
       list.push({

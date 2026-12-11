@@ -9,6 +9,7 @@ const P = {
   gold: 0, kills: 0,
   potions: { hp: 3, mp: 2 }, potionCd: 0,
   scrolls: 0, pickupItem: null,           // B-007: identify scrolls + walk-to-pickup target
+  runes: {},                              // B-007b: held runes by id (rune pouch)
   equip: null, inv: [],
   stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
   path: [], target: null, repathT: 0,
@@ -422,6 +423,10 @@ function dropLoot(m) {
   if (chance(m.champion ? 0.3 : 0.06)) {
     groundItems.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), kind: "scroll", bob: rand(0, 6), noPickup: 0 });
   }
+  // B-007b: runes — the socket fuel; rarer than scrolls, champions favor them
+  if (chance(m.champion ? 0.12 : 0.025)) {
+    groundItems.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), kind: "rune", rune: pick(RUNE_IDS), bob: rand(0, 6), noPickup: 0 });
+  }
 }
 
 function updateGround(dt) {
@@ -448,6 +453,17 @@ function updateGround(dt) {
         P.scrolls++;
         AudioEngine.sfx.scroll();
         UI.toast("Identify Scroll", "#d8d2b8");
+        UI.updateBelt();
+        groundItems.splice(i, 1);
+      }
+      continue;
+    }
+    if (g.kind === "rune") {
+      // B-007b: runes ride along on walk-over too — the pouch lives in the inventory
+      if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
+        P.runes[g.rune] = (P.runes[g.rune] || 0) + 1;
+        AudioEngine.sfx.rune();
+        UI.toast(RUNES[g.rune].n + " — " + RUNES[g.rune].desc, RUNES[g.rune].color);
         UI.updateBelt();
         groundItems.splice(i, 1);
       }
@@ -504,6 +520,31 @@ function identifyItem(i) {
   UI.toast("Identified: " + it.name, RARITY_COLOR[it.rarity]);
   UI.updateBelt();
   UI.updateInv();
+}
+
+// B-007b: seat a held rune into an open socket on inventory gear.
+// Socketing is inventory-only (no cube, no socketing worn gear — recorded
+// judgment call) and permanent (no un-socket). Rune stats merge straight into
+// item.stats, so recalcStats/tooltips/combat pick them up for free.
+function socketRuneOnItem(i, runeId) {
+  const it = P.inv[i];
+  if (!it) return false;
+  if (it.unid) { UI.toast("Identify it before socketing", "#d8d2b8"); return false; }
+  if (!it.sockets) { UI.toast("This gear has no sockets"); return false; }
+  if (it.runes.length >= it.sockets) { UI.toast("No open socket"); return false; }
+  if ((P.runes[runeId] || 0) <= 0) { UI.selRune = null; return false; }
+  const r = RUNES[runeId];
+  P.runes[runeId]--;
+  if (P.runes[runeId] <= 0) { delete P.runes[runeId]; UI.selRune = null; }
+  it.runes.push(runeId);
+  for (const k in r.stats) it.stats[k] = (it.stats[k] || 0) + r.stats[k];
+  recalcStats();
+  AudioEngine.sfx.socket();
+  burstParticles(P.x, P.y - 0.4, r.color, 14, 2.0);
+  UI.toast(r.n + " socketed — " + r.desc, r.color);
+  UI.updateBelt();
+  UI.updateInv();
+  return true;
 }
 
 // ---------- player update ----------
