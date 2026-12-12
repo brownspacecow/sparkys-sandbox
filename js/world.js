@@ -782,7 +782,8 @@ function dropLoot(m) {
     groundItems.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), kind: "scroll", bob: rand(0, 6), noPickup: 0 });
   }
   // B-007b: runes — the socket fuel; rarer than scrolls, champions favor them
-  if (chance(m.champion ? 0.12 : 0.025)) {
+  // B-040: 0.025→0.04 normal — socket fuel must keep pace with socketed drops
+  if (chance(m.champion ? 0.12 : 0.04)) {
     groundItems.push({ x: m.x + rand(-0.3, 0.3), y: m.y + rand(-0.3, 0.3), kind: "rune", rune: pick(RUNE_IDS), bob: rand(0, 6), noPickup: 0 });
   }
 }
@@ -868,7 +869,10 @@ function pickupGroundItem(g) {
   P.inv.push(g.item);
   if (P.pickupItem === g) P.pickupItem = null;
   AudioEngine.sfx.pickup(g.item.rarity);
-  UI.toast("Picked up: " + dispName(g.item), RARITY_COLOR[g.item.rarity]);
+  // B-040: the socket count rides the pickup toast — the drop moment is when
+  // players decide what's worth keeping (user report: sockets went unseen;
+  // consistent with the inventory sub-line, which already shows ◊N on unids)
+  UI.toast("Picked up: " + dispName(g.item) + (g.item.sockets ? " ◊" + g.item.sockets : ""), RARITY_COLOR[g.item.rarity]);
   // B-024: first-time hints at the moment loot becomes a decision
   if (g.item.unid) hint("unid", "Unidentified gear — open your pack (I) and click it to read an Identify Scroll over it", "#d8d2b8");
   if (g.item.rarity === "set") hint("set", "A jade set piece — identify it to learn its set; wearing pieces unlocks set bonuses", RARITY_COLOR.set);

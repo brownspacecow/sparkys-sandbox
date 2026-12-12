@@ -3220,3 +3220,45 @@ invisible except where it matters (doorways).
 
 **Next priorities:** B-032 robustness soak (NG+ + choir + doorway-chase paths
 now in scope); real-device mobile feedback; arena rim torches (cheap polish).
+
+---
+
+## Cycle 37 — 2026-12-12 — B-040: sockets you can actually find (USER REPORT)
+
+**Changed:**
+- **User report:** "I played a few runs and never found an item with sockets."
+  Diagnosis: **the rolls were never broken** — rollItem applies rollSockets to
+  every non-unique branch (28% + 2%/depth, seeded RNG, identify preserves
+  sockets, uniques socket-less by design). The failure was DISCOVERABILITY:
+  - the hover tooltip (`itemStatLines` — the surface players actually read)
+    had **no socket line at all**;
+  - the pickup toast said nothing about sockets;
+  - the only surface showing them was the tiny inventory sub-line ("◊ N open
+    sockets"), easy to miss across dozens of drops.
+- **Fixes:**
+  - `itemStatLines` now appends the socket line: "◊ N open socket(s)" while
+    empty, "◊ ◆▲ socketed" (rune glyphs) when full — it rides every tooltip
+    that uses the shared line builder.
+  - The pickup toast carries the count: "Picked up: <name> ◊2" — the drop
+    moment is when players decide what's worth keeping. (Consistent with the
+    inventory sub-line, which already showed ◊N on unids.)
+  - `rollSockets` floor 0.28→0.34, double-socket 0.3→0.35 — sockets must be
+    FOUND, not just rolled; deeper gear still scales (+2%/depth, cap 50%).
+  - Rune fuel 2.5%→4% per normal kill (champions 12%, bosses guaranteed) —
+    socketed gear without fuel is a dead loop.
+
+**Results (headless playtest, 0 JS errors):**
+- 400 rolls at depth 3: 44.1% of non-unique drops socketed (14.2% double);
+  uniques socket-less as designed; sets roll their own.
+- Tooltip: "◊ 2 open sockets" (empty) ✓; "◊ ◆▲ socketed" (both filled) ✓;
+  no line for socketless gear ✓. (Probe note: a first test showing "◊ 1 open
+  socket" on a 2-socket item with ONE rune was CORRECT output — the glyph line
+  only appears when every socket is filled.)
+- Pickup toast: "Picked up: Vile Wrapped Boots of the Fox ◊2" ✓.
+- identifyItem preserves sockets/runes ✓. Rune rate over 2000 kills: 3.3%
+  (design 4%, seeded-sample variance) ✓.
+- `node --check` clean.
+
+**Next priorities:** B-032 robustness soak; real-device mobile feedback; arena
+rim torches; possible follow-up — surface sockets on GROUND drops (alt-text /
+glint) if players still miss them.

@@ -12,6 +12,19 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-040 (cycle 37): sockets you can actually find — USER REPORT.** "I played
+  a few runs and never found an item with sockets." Diagnosis: the rolls were
+  working fine (28% + 2%/depth, seeded RNG, preserved through identify) — but
+  sockets were nearly INVISIBLE: the hover tooltip (itemStatLines) had no
+  socket line at all, the pickup toast said nothing about them, and the only
+  surface showing them was the tiny inventory sub-line. Fix: tooltip line
+  ("◊ N open sockets" / "◊ ◆▲ socketed" when full), ◊N marker on the pickup
+  toast, rate bump (floor 0.28→0.34, double 0.3→0.35), and rune fuel
+  2.5%→4%/kill so the loop stays alive. Verified: 44.1% of non-unique drops
+  socketed at depth 3 (14.2% double), both tooltip states + the socketless
+  case, toast "Picked up: … ◊2", identify preserves sockets, rune rate ~4%,
+  0 errors. See DEVELOPMENT_LOG cycle 37.
+
 - **B-039 (cycle 36): doorways fit the wardens — USER REPORT.** "the floor 5
   boss can't get through doorways to attack you." Root cause: moveWithCollision
   checks a 4-corner AABB of radius r — boss r 0.6/0.68 exceeds the 1-tile

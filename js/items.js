@@ -246,10 +246,12 @@ function rollItem(depth, forceRarity) {
 }
 
 // B-007b: socket roll — deeper gear sockets slightly more often (ilvl-ish
-// scaling); 1 socket is three times as common as 2.
+// scaling); 1 socket is ~2x as common as 2.
+// B-040: floor 0.28→0.34, double 0.3→0.35 — sockets must be FOUND, not just
+// rolled (user report: "never found an item with sockets" across several runs).
 function rollSockets(depth) {
-  if (!chance(Math.min(0.5, 0.28 + depth * 0.02))) return 0;
-  return chance(0.3) ? 2 : 1;
+  if (!chance(Math.min(0.5, 0.34 + depth * 0.02))) return 0;
+  return chance(0.35) ? 2 : 1;
 }
 
 // B-007b: one-line socket summary for inventory cells
@@ -278,6 +280,14 @@ function itemStatLines(it) {
   if (s.crit) lines.push(`+${s.crit}% Critical Strike`);
   if (s.spd) lines.push(`+${s.spd}% Movement Speed`);
   if (s.lifesteal) lines.push(`+${s.lifesteal}% Life Steal`);
+  // B-040: sockets belong in the tooltip — the surface players actually read.
+  // (User report: "never found an item with sockets" — the rolls were fine;
+  // the only surface showing them was the tiny inventory sub-line.)
+  if (it.sockets) {
+    const empty = it.sockets - it.runes.length;
+    if (empty > 0) lines.push("◊ " + empty + " open socket" + (empty > 1 ? "s" : ""));
+    else lines.push("◊ " + it.runes.map((id) => RUNES[id].glyph).join("") + " socketed");
+  }
   return lines;
 }
 
