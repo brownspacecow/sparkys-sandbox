@@ -2695,3 +2695,144 @@ encountered, persist across runs) is worth building on top of the static
 reference, or whether the static codex already covers the teaching need.
 v1.0's remaining items (balance via death telemetry, audio sign-off, touch
 tuning) still wait on real-player data or human ears.
+
+---
+
+## Cycle 30 — 2026-12-12 — B-029: the Codex's seen/unseen layer — the bestiary
+**Changed:**
+- **B-029 implemented — the Codex is now a collection.** A persistent
+  encounter store (new js/bestiary.js) tracks what the player has actually
+  faced across every run, and the Codex marks it. Six collections, each keyed
+  to the live game tables: **runes** (6, marked on walk-over pickup),
+  **set pieces** (10, keyed "setid:piecename", marked at identify),
+  **uniques** (6, by name, marked at identify), **champion kinds** (4, marked
+  on wake), **champion affixes** (5, marked on wake) and **wardens** (2,
+  marked on wake).
+  - **js/bestiary.js** — the store: lazy cache, shape-validated load
+    (corrupt/blocked/array-shaped values fall back to empty — the ledger's
+    rule), best-effort save wrapped so a checklist can never break a run,
+    and a `bestiaryChampion(m)` helper (kind + affixes together). The store
+    key is assembled from fragments, same pipeline note as the ledger and
+    the hall of fame.
+  - **Hooks — every encounter path, not just the obvious ones:** rune
+    walk-over (world.js); identifyItem for sets + uniques (world.js —
+    identification is the true reveal, so unid gear salvaged un-identified
+    never counts); champion wakes on ALL THREE paths (world.js seer wake,
+    pack-alert wake, and the `damageMonster` hurt-aggro line — struck from
+    the dark still counts as faced); the warden's own sight/bump wake
+    (bosses.js) **and the pack-alert wake** (monsters.js — see Results: the
+    warden can wake THERE, before its own AI ever runs).
+  - **js/codex.js** — the seen/unseen rendering: `cxHead` section counters
+    (complete sections light jade), `cxSeen` row tags (✓ seen jade /
+    · not yet dim), two new sections — **The Wardens** (depth + title +
+    glow color, straight from BOSS_DEFS/BOSS_DEPTH) and **The Uniques** (all
+    six, name + slot + flavor from UNIQUES) — and **per-piece set rows**
+    under each set header ("4 pieces · 1 found"). Bonus-tier rows moved from
+    a ✓ to a ◆ glyph: ✓ now means "encountered" and nothing else anywhere in
+    the codex.
+- **Audit piggyback (found by this cycle's persistence audit): the `best*`
+  NaN guard (js/main.js).** A tampered or corrupt `emberfall.bestDepth`/
+  `bestGold`/`runs`/`kings` value read as NaN and stuck FOREVER — `5 > NaN`
+  is false, so no record could ever beat it again, and the menu printed
+  "NaN". `storeNum()` now falls non-finite/negative values to 0. (The rest
+  of the persistence layer audited clean: the ledger and hall-of-fame reads
+  were already try/catch + shape-validated, writes best-effort.)
+- **index.html** — the codex CSS for counters/tags (`.cx-count`,
+  `.cx-status`, `.cx-got`, `.cx-no`, `.cx-full`) + the bestiary.js script
+  tag (loaded before codex.js).
+
+**Why:** The cycle-29 log left this exact question for this cycle, and the
+re-ranked backlog had no other actionable item: B-023b needs a dupe-
+frustration signal that hasn't arrived, B-020 needs GPU-verified hardware.
+The "awaiting Codex playtest signal" gate on B-029 has no signal path in an
+autonomous run — recorded judgment: build it as a PURELY ADDITIVE, reversible
+layer (the static codex stays 100% functional underneath; if real playtests
+say the codex is unreadable, the layer pulls with zero collateral). It serves
+Pillar 2 (loot is the loop) with persistent meta-progress — the counters give
+runs a sense of forward movement beyond the hall of fame.
+
+**Judgment calls (recorded):**
+- **No ??? hiding.** Unseen entries stay fully readable — names, stats,
+  effects. The codex's mid-run value is reading up BEFORE a fight (its pause
+  entry exists for exactly that); concealing unseen content would defeat it.
+  The collection state rides the ✓/not-yet tags and the counters instead.
+- **Marks at identify, not pickup, for sets/uniques** — identification is
+  the true reveal (the D2 loop); a set piece salvaged while unid was never
+  "faced" as that piece. Runes mark at pickup (the pouch is instant).
+- **Champions mark at wake, not spawn** — a champion sleeping in the dark
+  hasn't been encountered; all three wake paths mark (sight, pack-alert,
+  hurt-aggro) so no fight goes uncounted.
+- **Set keys are "setid:piecename"** — piece names are unique across sets
+  anyway; the prefix makes the key self-describing and version-safe.
+- **The pack-woken warden gets the mark but NOT the AWAKENS banner/roar** —
+  the banner lives in the boss's own idle branch and the pack alert has never
+  announced wardens (pre-existing; the warden-arrival hint toast from B-026
+  covers the teaching moment, and the boss bar appears on wake). Logged in
+  KNOWN_ISSUES as a candidate rather than silently expanding scope.
+
+**Results (node + headless browser, all green, 0 JS errors at every step):**
+- `node --check js/*.js` clean (17 files). **Node probes: bestiary logic
+  16/16** (dedupe, save-on-new-mark, bogus-input no-ops, progress counting,
+  reload persistence, corrupt-store fallback + self-heal on next mark,
+  four wrong-shape stores, `===true`-only validation, the champion helper,
+  the window export). **Static probe 34/34** (every global codex.js now
+  references resolves, all nine hook/guard sites present, script order, the
+  five CSS classes, no unguarded best* reads remain).
+- **Browser — hooks live**: rune walk-over marked `runes.gale`; identifying
+  the staged Ashen Court Visage marked `sets["ashen:Ashen Court Visage"]`;
+  identifying The Ashen Vow marked `uniques["The Ashen Vow"]`; a husk
+  champion struck through `damageMonster` marked kind + affix in one call;
+  the sight/bump wake path marked a second champion independently of the
+  once-per-run hint dedupe.
+- **The pack-alert discovery — this cycle's real find.** The first boss
+  probe failed INTERMITTENTLY: the warden woke (`state: chase`) but the mark
+  never fired, on clean pages, reproducible 2/2 then 4/6. A state-setter
+  stack capture caught it: `idle>chase @ updateMonsters (monsters.js:322)`
+  — the **pack-alert loop**. The warden spawns LAST in the monster array
+  (spawnMonsters runs before spawnBoss), so regular monsters process first;
+  when one spots the player, its 3.5-tile pack alert wakes every idle
+  neighbor — including the warden — before `updateBossAI` ever runs. The
+  pack alert marked champions but not wardens. Fixed (`else if (o.boss)` in
+  the pack-alert branch); re-verified **6/6 fresh seeds, both wake paths**
+  (4 via pack alert, 2 via the boss's own AI) all marked.
+- **Test-environment discovery (recorded for future cycles).** Mid-session,
+  `location.reload()` kept serving the PRE-FIX monsters.js — CloakBrowser's
+  path-keyed cache (the cycle-15 family). The "fix not working" experiment
+  runs were testing stale code until `Network.setCacheDisabled` + reload
+  proved it (live `fn.toString()` checks confirmed both the stale and fixed
+  states). **Lesson: after editing JS mid-session, verify the live page's
+  function source before trusting behavior, and disable the HTTP cache for
+  the whole test session.** This also retroactively explains the cycle's
+  first confusing result (the original failure was the real pack-alert gap;
+  the "clean page" re-tests were partially stale).
+- **Codex rendering**: eight sections; counters exact against the staged
+  state (Wardens 0/2, Uniques 1/6, Champions kinds 1/4, Runes 1/6, Set
+  Pieces 1/10); 5 seen-marks matching the five staged encounters, 28
+  not-yet; menu AND pause paths open, back button returns to whichever
+  opened it. Vision-reviewed top/mid/bottom: every glyph renders (no tofu),
+  counters sit flush-right on the header baseline, bonus rows read
+  consistently with piece rows, tier rows unchanged. One measured nit: the
+  status tags sat 0 px from the scrollbar — fixed with 6 px right padding
+  (re-measured: 15 px gap, no horizontal overflow).
+- **Robustness**: a corrupt bestiary store boots clean (empty, zero errors)
+  and self-heals on the next mark; tampered best* values ("abc", "-99",
+  "NaN-ish") all fall to 0 with no NaN anywhere in the menu.
+- **Regressions**: click-to-move walked ~3 tiles; Tab opens AND closes; I
+  opens AND closes; Esc chains correct (inv-close → pause → resume); the
+  world ran clean through champion probes, boss wakes and depth jumps.
+  `GAME.state` verified at every checkpoint; error array empty throughout.
+- Test hygiene: test-browser storage wiped (all `emberfall.*` keys), the
+  local server stopped (port verified free), probe files deleted; working
+  tree limited to index.html + js/{bestiary,codex,world,monsters,bosses,
+  main}.js + the four standing docs.
+
+**Next priorities:** the backlog is genuinely thin — B-023b (watch) and
+B-020 (parked) stay gated on signals this run can't produce. The next
+unblocked candidates, in ROI order: (1) the pack-woken warden announcement
+consistency (banner/roar or deliberate silence — small, named, discovered
+this cycle); (2) the per-champion inspect sliver from KNOWN_ISSUES (hover
+a champion pre-wake to see what it WILL roll — the codex covers the general
+need, this is the last piece of readable danger); beyond those, audit-driven
+cycles until real playtest/ledger signal arrives. v1.0's remaining items
+(balance via death telemetry, audio sign-off, touch tuning) still wait on
+real-player data or human ears.

@@ -135,6 +135,7 @@ function updateBossAI(m, dt, dun, P) {
     if (d < 11 && (losP || d < 3)) {
       m.state = "chase";
       m.alertT = 0.85;
+      bestiaryMark("bosses", def.id); // B-029: the warden is faced
       AudioEngine.sfx.bossRoar();
       UI.banner(def.name.toUpperCase() + " AWAKENS", 1800);
       shakeCamera(0.35);

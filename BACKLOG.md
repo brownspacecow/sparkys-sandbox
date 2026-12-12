@@ -5,11 +5,31 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-029 | **Codex seen/unseen bestiary layer** (candidate) — track which champions, runes, set pieces and uniques the player has actually encountered (persist across runs) and mark them in the Codex | The static Codex (B-028, cycle 29) answers "what does it do"; the seen/unseen layer adds the collection pull and the "what haven't I faced yet" dread a real bestiary gives. Needs a small encounter-tracking hook + persistence; rank above B-023b only once Codex playtest feedback says players want more. | todo (candidate — awaiting Codex playtest signal) |
+| 1 | B-030 | **Pack-woken warden announcement** (candidate) — a warden woken by the pack-alert loop (monsters.js, the `else if (o.boss)` branch added cycle 30) gets no AWAKENS banner/roar/shake — it just starts chasing. Decide: mirror the announcement (readable danger) or keep it deliberately silent (the B-010 convention says pack-woken monsters stay quiet; the B-026 arrival hint + the boss bar already cover the teaching moment) | Found by cycle 30's stack capture; rare path (needs a regular monster to spot the player near the stair first), small either way — the judgment is the work, the code is a few lines in the pack-alert branch | todo (candidate — small, unblocked) |
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 3 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
+| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-029 (cycle 30): the Codex's seen/unseen layer — the bestiary.** A
+  persistent encounter store (js/bestiary.js, six collections keyed to the
+  live tables: runes/set pieces/uniques/champion kinds/affixes/wardens)
+  marked across every encounter path — rune pickup, identify (sets +
+  uniques), all three champion wakes (sight/pack-alert/hurt-aggro) and both
+  warden wakes (the boss's own AI AND the pack-alert loop — the latter
+  found by stack capture this cycle: the warden spawns last in the monster
+  array and can wake before its own AI runs). The codex gained section
+  counters, ✓/· not-yet row tags, two new sections (The Wardens, The
+  Uniques) and per-piece set rows; bonus glyphs moved ✓→◆ so ✓ only ever
+  means "encountered". Judgment: no ??? hiding — unseen entries stay
+  readable (the codex's mid-run value is pre-fight reference). Audit
+  piggyback: `storeNum` guard — a tampered best* value used to read NaN and
+  stick forever. Verified: 16/16 node logic probes, 34/34 static probes,
+  every hook live, 6/6 wake-path seeds marked, corrupt-store self-heal,
+  tampered-best fallback, codex vision-reviewed (no tofu, counters exact),
+  menu + pause paths, full key/move regressions, 0 JS errors. See
+  DEVELOPMENT_LOG cycle 30.
 
 - **B-028 (cycle 29): the Codex — a data-driven reference screen.** Six
   sections (The Descent, Rarity Ladder, Champions, Runes, Set Pieces, The

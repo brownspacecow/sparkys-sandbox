@@ -3,6 +3,11 @@
    EMBERFALL — main: game states, loop, input, run lifecycle
    ============================================================ */
 
+// B-029 audit guard: a tampered or corrupt best* value used to read as NaN
+// and stick forever (5 > NaN is false — no record could ever beat it again,
+// and the menu printed "NaN"). Non-finite or negative values fall to 0.
+function storeNum(k) { const v = +localStorage.getItem(k); return Number.isFinite(v) && v >= 0 ? v : 0; }
+
 const GAME = {
   state: "menu", // menu | playing | inv | paused | dead | victory
   seed: 0, depth: 1, runTime: 0,
@@ -20,10 +25,10 @@ const GAME = {
   fade: null, // {phase:"out"|"in", t, to}
   hitStop: 0, // freeze-frame timer for combat impact
   best: {
-    depth: +(localStorage.getItem("emberfall.bestDepth") || 0),
-    gold: +(localStorage.getItem("emberfall.bestGold") || 0),
-    runs: +(localStorage.getItem("emberfall.runs") || 0),
-    kings: +(localStorage.getItem("emberfall.kings") || 0), // B-005: Ashen Kings felled
+    depth: storeNum("emberfall.bestDepth"),
+    gold: storeNum("emberfall.bestGold"),
+    runs: storeNum("emberfall.runs"),
+    kings: storeNum("emberfall.kings"), // B-005: Ashen Kings felled
   },
   onPlayerDeath(cause) {
     GAME.state = "dead";

@@ -228,6 +228,12 @@
   .cx-glyph{width:18px;text-align:center;flex:none;font-size:.9rem}
   .cx-name{flex:none;min-width:132px;font-weight:700}
   .cx-row .cx-desc{color:var(--dim)}
+  /* B-029: the seen/unseen layer — section counters + per-row encounter tags */
+  .cx-count{float:right;color:var(--dim);font-weight:400;letter-spacing:.08em}
+  .cx-count.cx-full{color:#8fd694}
+  .cx-status{margin-left:auto;flex:none;padding:0 6px 0 14px;font-size:.66rem;letter-spacing:.05em}
+  .cx-got{color:#8fd694}
+  .cx-no{color:#57506a}
   #chronicle-body{width:min(780px,94vw);max-height:58vh;overflow-y:auto;text-align:left}
   .hof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
   .hof-card{background:rgba(14,11,20,.8);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
@@ -508,6 +514,7 @@
 <script src="js/ui.js"></script>
 <script src="js/telemetry.js"></script>
 <script src="js/chronicle.js"></script>
+<script src="js/bestiary.js"></script>
 <script src="js/codex.js"></script>
 <script src="js/main.js"></script>
 </body>

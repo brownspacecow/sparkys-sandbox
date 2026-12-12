@@ -5,6 +5,22 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] A warden woken by the pack-alert loop (cycle 30 discovery) gets no
+  announcement — no AWAKENS banner, roar or shake; it just starts chasing
+  (the announcement lives in updateBossAI's idle branch, and the pack alert
+  at monsters.js:322 sets state directly). Pre-existing; rare path (a
+  regular monster must spot the player near the stair first). The teaching
+  moment is still covered (the B-026 arrival hint + the boss bar appear on
+  wake) and the cycle-30 bestiary mark fires there. Decide deliberately:
+  mirror the announcement or keep it silent per the B-010 "pack-woken
+  monsters stay quiet" convention — backlog B-030.
+- [low] The Codex's seen/unseen layer (cycle 30, B-029) is probe- and
+  vision-verified but unplaytested — counters, ✓/· tags, the Wardens and
+  Uniques sections and every mark path are exact, but the *feel* needs live
+  play: does the collection pull read, does "· not yet" feel like an
+  invitation or noise, is the Wardens section the right home for the two
+  bosses? Knobs: renderCodex in js/codex.js, the hook call sites, the
+  bestiary store in js/bestiary.js.
 - [low] Duskshot (cycle 28, B-025) is probe-verified but unplaytested — every
   number is exact (gates, ×1.2/×1.8/×2.2 bands, pierce 2, dash 2.4/3.6 +
   0.25 s invuln, knockback 3.4/5.2/6.5, drain 30%, Keenshot 25% vs 9% base
@@ -154,9 +170,10 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 - [low] Champion affixes are random per spawn — there is still no in-run
   per-champion preview of what THIS champion's affixes mean before it wakes;
   the cycle-29 Codex (B-028) covers the general "what does each affix do"
-  need (menu + pause), and a hover/inspect surface for a specific champion
-  is the remaining sliver. A seen/unseen bestiary layer is backlog B-029
-  (candidate, awaiting Codex playtest signal).
+  need (menu + pause), and the cycle-30 seen/unseen layer (B-029) tracks
+  which champion kinds, affixes, wardens, runes, sets and uniques have been
+  faced — a hover/inspect surface for a specific champion is the remaining
+  sliver (backlog B-031, candidate — thin win, needs playtest signal).
 - [low] Bone Choir's Corpse Explosion needs a corpse within 5.5 tiles — on a
   fresh depth with nothing dead yet the skill is unusable until the first
   kill. By design (necromancer loop), but a "bone shard" fallback could be

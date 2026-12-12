@@ -1,13 +1,23 @@
 "use strict";
 /* ============================================================
-   EMBERFALL — the Codex (B-028, cycle 29)
+   EMBERFALL — the Codex (B-028, cycle 29; seen/unseen layer
+   B-029, cycle 30)
    A data-driven reference screen: every number and name here is
    rendered from the LIVE game tables (RARITY_COLOR, CHAMP_AFFIXES,
-   RUNES, SETS, TIERS, zoneName), so the codex can never drift from
-   the game it describes. The few effect texts that quote inline
-   constants (stoneskin ×1.9 hp, swift ×1.32 speed, frost ×0.55 slow,
-   storm zap cadence) are deliberately qualitative — the comment at
-   each row names the source constant.
+   RUNES, SETS, TIERS, zoneName, BOSS_DEFS, UNIQUES, MTYPES), so
+   the codex can never drift from the game it describes. The few
+   effect texts that quote inline constants (stoneskin ×1.9 hp,
+   swift ×1.32 speed, frost ×0.55 slow, storm zap cadence) are
+   deliberately qualitative — the comment at each row names the
+   source constant.
+   Since B-029 the codex is also a COLLECTION: every encounter
+   trackable from the live tables (runes, set pieces, uniques,
+   champion kinds + affixes, wardens) carries a ✓ seen / · not
+   yet mark fed by js/bestiary.js, and each section header counts
+   progress. Judgment call (cycle 30): unseen entries stay fully
+   readable — no ??? hiding — because the codex's mid-run value is
+   reading up BEFORE a fight; the collection state rides the marks
+   and counters, not concealment.
    Opened from the menu (btn-codex) or mid-run from the pause screen
    (btn-codex-pause); the back button returns to whichever opened it,
    and Esc closes it while a run is paused (handleGlobalKeys).
@@ -34,23 +44,62 @@ function closeCodex() {
   AudioEngine.sfx.uiClick();
 }
 
+// ---------- B-029: seen/unseen rendering helpers ----------
+
+// A section header with an optional progress counter. `suffix` names the
+// unit when the bare fraction would read wrong ("2 / 4 kinds"). Complete
+// sections light up jade — the collection pays you back for checking.
+function cxHead(title, seen, total, suffix) {
+  let cnt = "";
+  if (total > 0 && seen !== undefined) {
+    const full = seen >= total;
+    cnt = ' <span class="cx-count' + (full ? " cx-full" : "") + '">' +
+      (suffix ? suffix + " " : "") + seen + " / " + total + "</span>";
+  }
+  return '<div class="cx-h">' + title + cnt + "</div>";
+}
+
+// The per-row encounter tag. Seen = jade ✓ (the codex's "you have this"
+// color, same as the set-bonus marks used to wear); unseen = a dim tag —
+// present, readable, and honest about what has not been faced yet.
+function cxSeen(seen) {
+  return seen
+    ? '<span class="cx-status cx-got">✓ seen</span>'
+    : '<span class="cx-status cx-no">· not yet</span>';
+}
+
+const cxSlot = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
 function renderCodex() {
   const body = document.getElementById("codex-body");
   if (!body) return;
+  const B = bestiaryLoad(); // B-029: the seen/unseen layer (js/bestiary.js)
   let h = "";
 
   // ---------- the descent ----------
-  h += '<div class="cx-h">The Descent</div>';
-  h += '<div class="cx-p">Ten depths down, the Ashen King waits. The dungeon runs in four bands — ';
-  h += zoneName(2) + " (1–3), " + zoneName(5) + " (4–6), " + zoneName(8) + " (7–9), " + zoneName(10) + ". ";
-  h += "Two wardens seal the stair: The Whisperer Below at depth 5, The Ashen King at depth 10 — ";
-  h += "the stairs stay warded until a warden falls. Death ends the run: gear, gold and levels do not carry out. ";
+  h += cxHead("The Descent");
+  h += '<div class="cx-p">Ten depths down, the Ashen King waits. The dungeon runs in four bands — ' +
+    zoneName(2) + " (1–3), " + zoneName(5) + " (4–6), " + zoneName(8) + " (7–9), " + zoneName(10) + ". ";
+  h += "Two wardens seal the stair — see below. Death ends the run: gear, gold and levels do not carry out. ";
   h += "Only the Chronicle remembers.</div>";
+
+  // ---------- the wardens (B-029: faced-or-not) ----------
+  // Depths + names + titles all come from BOSS_DEFS / BOSS_DEPTH.
+  const wardenIds = [BOSS_DEPTH[5], BOSS_DEPTH[10]];
+  h += cxHead("The Wardens", bestiaryProgress("bosses", wardenIds), wardenIds.length);
+  for (const dn of [5, 10]) {
+    const def = BOSS_DEFS[BOSS_DEPTH[dn]];
+    h += '<div class="cx-row"><span class="cx-glyph" style="color:' + def.glow + '">⚔</span>' +
+      '<span class="cx-name" style="color:' + def.glow + '">' + def.name + "</span>" +
+      '<span class="cx-desc">depth ' + dn + " — " + def.title +
+      (def.id === "king" ? "; the run ends where he falls" : "") + "</span>" +
+      cxSeen(!!B.bosses[def.id]) + "</div>";
+  }
 
   // ---------- the rarity ladder ----------
   // affix counts from rollItem (js/items.js): common 0, magic randInt(1,2),
   // rare randInt(3,4), unique fixed + 1 bonus affix at depth ≥ 4, set fixed.
-  h += '<div class="cx-h">The Rarity Ladder</div>';
+  h += cxHead("The Rarity Ladder");
   const rarityRows = [
     ["common", "No affixes — the measure of all things."],
     ["magic", "1–2 random affixes."],
@@ -66,13 +115,28 @@ function renderCodex() {
   h += '<div class="cx-p">Anything beyond common drops <b>unidentified</b> — click it with a scroll of ' +
     "identification read to reveal its stats. Gear can carry sockets (◊): seat runes into them (below).</div>";
 
+  // ---------- the uniques (B-029: a collection of six) ----------
+  // Names, slots and flavors all come from the UNIQUES table; the mark
+  // keys on the name (identifyItem stamps exactly what the table holds).
+  h += cxHead("The Uniques", bestiaryProgress("uniques", UNIQUES.map((u) => u.n)), UNIQUES.length);
+  h += '<div class="cx-p">Six fixed fates — one for every kind of greed. They fall under their base type ' +
+    "until a scroll reads the name.</div>";
+  for (const u of UNIQUES) {
+    h += '<div class="cx-row"><span class="cx-glyph" style="color:' + RARITY_COLOR.unique + '">◆</span>' +
+      '<span class="cx-name" style="color:' + RARITY_COLOR.unique + '">' + u.n + "</span>" +
+      '<span class="cx-desc">' + cxSlot(u.slot) + " — " + u.flavor + "</span>" +
+      cxSeen(!!B.uniques[u.n]) + "</div>";
+  }
+
   // ---------- champions ----------
   // Ring radii come from CHAMP_AFFIXES.radius (js/monsters.js). The effect
   // texts quote inline constants: burn dps (2 + depth×0.6)×tier and the 1.4 s
   // linger (aura tick), frost slow ×0.55 (movePlayer, js/world.js), storm zap
   // every 2.4 s for randInt(3,5)+depth with LoS, stoneskin hp ×1.9 and swift
   // speed ×1.32 (spawnMonsters) — kept qualitative on purpose.
-  h += '<div class="cx-h">Champions</div>';
+  const champKinds = Object.keys(MTYPES);
+  const champAffixIds = CHAMP_AFFIXES.map((a) => a.id);
+  h += cxHead("Champions", bestiaryProgress("champs", champKinds), champKinds.length, "kinds");
   h += '<div class="cx-p">A champion wears its power on the outside: its name floats above the health bar and ' +
     "its aura draws a colored ring on the ground — danger you can read before it reads you. " +
     "One affix in the shallow depths, two from depth 4. Champions always drop better loot.</div>";
@@ -87,12 +151,21 @@ function renderCodex() {
     const ring = af.radius ? " aura reach ~" + af.radius + " tiles" : "";
     h += '<div class="cx-row"><span class="cx-glyph" style="color:' + af.color + '">✧</span>' +
       '<span class="cx-name" style="color:' + af.color + '">' + af.label + "</span>" +
-      '<span class="cx-desc">' + champEffects[af.id] + (ring ? " (" + ring.trim() + ")" : "") + "</span></div>";
+      '<span class="cx-desc">' + champEffects[af.id] + (ring ? " (" + ring.trim() + ")" : "") + "</span>" +
+      cxSeen(!!B.affixes[af.id]) + "</div>";
   }
+  // B-029: the kinds line + the affix tally — any of the four kinds can wear
+  // the crowns above; which ones you have actually faced is the collection.
+  h += '<div class="cx-p">Kinds faced as champion: ' +
+    champKinds.map((k) => {
+      const seen = !!B.champs[k];
+      return MTYPES[k].n + ' <span class="' + (seen ? "cx-got" : "cx-no") + '">' + (seen ? "✓" : "·") + "</span>";
+    }).join(" · ") +
+    " &nbsp;·&nbsp; affixes faced " + bestiaryProgress("affixes", champAffixIds) + " / " + champAffixIds.length + ".</div>";
 
   // ---------- runes ----------
   // Names, glyphs, colors and stat descs all come from the RUNES table.
-  h += '<div class="cx-h">Runes</div>';
+  h += cxHead("Runes", bestiaryProgress("runes", RUNE_IDS), RUNE_IDS.length);
   h += '<div class="cx-p">Runes fall from the dead — more often from champions, and every warden\u2019s hoard ' +
     "carries one. Click a rune chip in your pouch to hold it, then click identified gear with an open socket " +
     "to seat it. A rune seated in your <b>weapon</b> attunes your skills: each skill hides a stronger attuned " +
@@ -101,28 +174,41 @@ function renderCodex() {
     const r = RUNES[rid];
     h += '<div class="cx-row"><span class="cx-glyph" style="color:' + r.color + '">' + r.glyph + "</span>" +
       '<span class="cx-name" style="color:' + r.color + '">' + r.n + "</span>" +
-      '<span class="cx-desc">' + r.desc + " when seated</span></div>";
+      '<span class="cx-desc">' + r.desc + " when seated</span>" +
+      cxSeen(!!B.runes[rid]) + "</div>";
   }
 
   // ---------- set pieces ----------
-  // Set names, piece counts and bonus tiers all come from the SETS table.
-  h += '<div class="cx-h">Set Pieces</div>';
+  // Set names, piece lists and bonus tiers all come from the SETS table.
+  // B-029: every piece now has its own row (the hunt is per-piece), keyed
+  // "setid:piece name" — the same key identifyItem stamps into the store.
+  const setPieceIds = [];
+  for (const sid of SET_IDS) for (const p of SETS[sid].pieces) setPieceIds.push(sid + ":" + p.n);
+  h += cxHead("Set Pieces", bestiaryProgress("sets", setPieceIds), setPieceIds.length);
   h += '<div class="cx-p">Jade is the color of the set pieces — fixed gear from three lost orders. Wear pieces ' +
     "of one set to wake its bonuses (the tooltip on a worn piece counts them). Champions favor sets, and a " +
     "warden\u2019s hoard sometimes carries one.</div>";
-  for (const sid of Object.keys(SETS)) {
+  for (const sid of SET_IDS) {
     const s = SETS[sid];
+    const found = s.pieces.filter((p) => B.sets[sid + ":" + p.n]).length;
     h += '<div class="cx-row" style="margin-top:6px"><span class="cx-name" style="color:' + RARITY_COLOR.set + '">' + s.n + "</span>" +
-      '<span class="cx-desc">' + s.pieces.length + " pieces</span></div>";
+      '<span class="cx-desc">' + s.pieces.length + " pieces · " + found + " found</span></div>";
+    for (const p of s.pieces) {
+      h += '<div class="cx-row"><span class="cx-glyph" style="color:' + RARITY_COLOR.set + '">◆</span>' +
+        '<span class="cx-name" style="color:' + RARITY_COLOR.set + '">' + p.n + "</span>" +
+        '<span class="cx-desc">' + cxSlot(p.slot) + "</span>" +
+        cxSeen(!!B.sets[sid + ":" + p.n]) + "</div>";
+    }
     for (const b of s.bonuses) {
-      h += '<div class="cx-row"><span class="cx-glyph" style="color:' + RARITY_COLOR.set + '">✓</span>' +
+      // the glyph was ✓ pre-B-029 — moved to ◆ so ✓ only ever means "encountered"
+      h += '<div class="cx-row"><span class="cx-glyph" style="color:' + RARITY_COLOR.set + '">◆</span>' +
         '<span class="cx-desc" style="padding-left:28px">' + b.at + " pieces — " + b.desc + "</span></div>";
     }
   }
 
   // ---------- the tiers ----------
   // Names, multipliers and unlock hints all come from the TIERS table.
-  h += '<div class="cx-h">The Tiers</div>';
+  h += cxHead("The Tiers");
   h += '<div class="cx-p">Choose your cruelty at the menu. Slaying a warden unlocks the next tier — and the ' +
     "crueller the tier, the richer the xp and gold it pays.</div>";
   for (const tid of TIER_IDS) {

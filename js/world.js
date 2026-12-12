@@ -814,6 +814,7 @@ function updateGround(dt) {
       // B-007b: runes ride along on walk-over too — the pouch lives in the inventory
       if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
         P.runes[g.rune] = (P.runes[g.rune] || 0) + 1;
+        bestiaryMark("runes", g.rune); // B-029: the pouch teaches the codex what the dead have yielded
         AudioEngine.sfx.rune();
         UI.toast(RUNES[g.rune].n + " — " + RUNES[g.rune].desc, RUNES[g.rune].color);
         // B-024: the first rune is when the socket system becomes real —
@@ -881,6 +882,10 @@ function identifyItem(i) {
   }
   P.scrolls--;
   it.unid = false;
+  // B-029: identification is the true reveal — the bestiary learns the piece.
+  // Sets mark as "setid:piece name", uniques by name (both match the codex keys).
+  if (it.rarity === "set" && it.set) bestiaryMark("sets", it.set + ":" + it.name);
+  else if (it.rarity === "unique") bestiaryMark("uniques", it.name);
   AudioEngine.sfx.identify();
   burstParticles(P.x, P.y - 0.4, "#d8d2b8", 16, 2.2);
   UI.toast("Identified: " + it.name, RARITY_COLOR[it.rarity]);

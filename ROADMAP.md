@@ -74,7 +74,10 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       difficulty tiers, the automap); cycle 29 (B-028) added the Codex, a
       data-driven reference screen for every hidden system (rarities,
       champion auras, runes, sets, tiers), from the menu and mid-run from
-      the pause screen. Remaining: balance via
+      the pause screen; cycle 30 (B-029) added the Codex's seen/unseen
+      layer — a persistent bestiary marking which runes, set pieces,
+      uniques, champion kinds/affixes and wardens the player has actually
+      faced, with per-section collection counters. Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

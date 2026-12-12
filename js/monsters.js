@@ -311,7 +311,7 @@ function updateMonsters(dt, dun, P) {
         m.alertT = 0.85;
         m.loseT = 0; // B-016: fresh aggro, fresh de-aggro budget
         if (pulled && !sees) m.focusMinion = pulled;
-        if (m.champion) { AudioEngine.sfx.champion(); hint("champ", CHAMP_HINT, "#e8c34d"); } // B-026
+        if (m.champion) { AudioEngine.sfx.champion(); hint("champ", CHAMP_HINT, "#e8c34d"); bestiaryChampion(m); } // B-026 / B-029
         // B-010: the horde stirs — only the seer calls out (pack-woken
         // monsters stay silent), distance- and coin-gated so a waking room
         // doesn't become a growl storm. Math.random, not the seeded RNG.
@@ -319,7 +319,7 @@ function updateMonsters(dt, dun, P) {
         // pack alert: monsters near an awakened one wake too
         for (const o of monsters) {
           if (o === m || o.dead || o.state !== "idle") continue;
-          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; if (o.champion) hint("champ", CHAMP_HINT, "#e8c34d"); } // B-026: a pack-woken champion still teaches
+          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; if (o.champion) { hint("champ", CHAMP_HINT, "#e8c34d"); bestiaryChampion(o); } else if (o.boss) bestiaryMark("bosses", o.boss.id); } // B-026 / B-029: a pack-woken champion or warden still teaches — and is still faced (the warden can wake HERE, before its own AI runs — it spawns last in the array)
         }
       }
       moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);
@@ -469,7 +469,10 @@ function damageMonster(m, dmg, opts) {
   m.hp -= dmg;
   m.hitFlash = 0.15;
   shakeCamera(0.05); // micro-shake per hit
-  if (m.state === "idle") { m.state = "chase"; m.alertT = 0.85; m.loseT = 0; } // hurt = always aggro, even blind
+  if (m.state === "idle") { m.state = "chase"; m.alertT = 0.85; m.loseT = 0; // hurt = always aggro, even blind
+    // B-029: struck from the dark still counts as faced — the bestiary learns
+    // the champion (kind + affixes) or the warden even when the wake skips sight.
+    if (m.champion) bestiaryChampion(m); else if (m.boss) bestiaryMark("bosses", m.boss.id); }
   // B-016: the choir draws a fight — a monster struck by a skeleton turns on
   // the skeleton. First-comer keeps focus (no flip-flop mid-brawl); a live
   // focus is never yanked away. B-022: wardens take focus from strikes too —
