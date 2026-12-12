@@ -12,6 +12,24 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-038 (cycle 35): the choir fights — USER REPORT.** "the summoned skeletons
+  are useless, they dont really attack monsters or follow close enough. they
+  should be a little stronger." Diagnosis + fixes: (1) target acquisition
+  latched onto the NEAREST monster even through walls — skeletons ground into
+  geometry instead of fighting; acquisition is now LoS-first (visible prey
+  beats pathable prey), 10-tile acquire / 13-tile keep. (2) Speed 2.7 vs the
+  player's 4.3 meant the choir fell behind — now 3.5 (bulwark 3.0), hover
+  radius tightened 3.2 → 2.4. (3) Strength: base bump (hp 16+5/lvl → 22+6/lvl,
+  dmg 2-5 → 3-6, swings 0.9s → 0.7s) PLUS the depth/tier scaling the choir
+  never had (cycle 34's NG+ scaled everything else): `retuneMinion()`
+  recomputes hp/dmg/speed from current depth + tier (soft sqrt on the tier
+  multipliers) at summon AND on every depth change — the choir descends and
+  hardens with the run. Verified: Lv1 skeleton 30hp / 3-6 dmg / speed 3.5;
+  husk killed in ~2.5s (trajectory 17→12→9→3→dead, skeleton tanked 4 back);
+  follow closes 7 tiles in <3s; depth-5 retune 39hp / ×1.3 dmg (damage kept,
+  bonus gained); torment retune 54hp / ×1.57; 0 errors. See DEVELOPMENT_LOG
+  cycle 35.
+
 - **B-037 (cycle 34): the King promotes — runs are no longer finite — USER REQUEST.**
   "instead of ending the run after the final boss is defeated let the player
   progress to the next difficulty and start back on floor one. Difficulty ramps

@@ -187,6 +187,7 @@ function loadDepth(d) {
     s.y = P.y + Math.sin(a) * mrand(0.6, 1.2);
     if (isSolid(GAME.dun, s.x, s.y)) { s.x = P.x; s.y = P.y; }
     s.vx = s.vy = 0; s.path = null; s.target = null;
+    retuneMinion(s); // B-038: the choir descends — and hardens with the depth/tier
     burstParticles(s.x, s.y, "#d8d2b8", 8, 1.6);
   }
   projectiles = []; groundItems = []; groundGold = [];

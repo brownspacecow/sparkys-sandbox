@@ -45,22 +45,37 @@ function castSummon(aimX, aimY) {
 }
 
 function spawnMinion(x, y, v) {
-  // B-019 Grave Bulwark: the Bone rune raises tanks — double life, slower feet.
-  // B-019 Keen Dead: the Eye rune raises snipers — the dead learn to hit vital
-  // spots (20% crit at ×1.8, the same multiplier the player crits for).
-  const bulwark = v && v.id === "graveBulwark";
-  const keen = v && v.id === "keenDead";
-  const hp = Math.round((16 + P.level * 5) * (bulwark ? 2.1 : 1));
-  minions.push({
+  const s = {
     x, y, vx: 0, vy: 0, r: 0.32,
-    hp, maxHp: hp,
-    dmgMin: 2 + Math.floor(P.level * 0.7), dmgMax: 4 + P.level,
-    speed: bulwark ? 2.3 : 2.7,
-    critChance: keen ? 0.2 : 0, // B-019
+    variant: v ? v.id : null, // B-019: Grave Bulwark tanks / Keen Dead crit
+    hp: 1, maxHp: 1, dmgMin: 1, dmgMax: 2, dmgScale: 1, speed: 3.5,
+    critChance: v && v.id === "keenDead" ? 0.2 : 0, // B-019
     attackCd: 0.4, hitFlash: 0, dead: false,
     wobble: mrand(0, 10), target: null, path: null, repathT: 0,
     faceX: 1, faceY: 0,
-  });
+  };
+  retuneMinion(s);
+  minions.push(s);
+}
+
+// B-038: the choir scales with the depths — and the tiers. User report:
+// "the summoned skeletons are useless… they should be a little stronger."
+// Bones raised at depth 8 hit like depth-8 bones; NG+ tiers harden them too
+// (soft sqrt on the tier multipliers — the choir is a screen of skeletons,
+// not a raid boss). Called at summon AND on every depth change: the choir
+// descends with you (loadDepth) and hardens as it goes.
+function retuneMinion(s) {
+  const bulwark = s.variant === "graveBulwark";
+  const t = tierOf(GAME.tier);
+  const newMax = Math.round(
+    (22 + P.level * 6) * (1 + GAME.depth * 0.08) * (bulwark ? 2.1 : 1) * Math.sqrt(t.hp));
+  s.hp += Math.max(0, newMax - s.maxHp); // gain the bonus, keep the damage
+  s.maxHp = newMax;
+  s.hp = Math.min(s.hp, s.maxHp);
+  s.dmgMin = 3 + Math.floor(P.level * 0.8);
+  s.dmgMax = 5 + Math.floor(P.level * 1.2);
+  s.dmgScale = (1 + GAME.depth * 0.06) * Math.sqrt(t.dmg);
+  s.speed = bulwark ? 3.0 : 3.5; // B-038: was 2.3/2.7 — the player runs at 4.3; the choir must keep pace
 }
 
 function hurtMinion(s, dmg) {
@@ -125,15 +140,20 @@ function updateMinions(dt, dun) {
     s.hitFlash = Math.max(0, s.hitFlash - dt);
     s.attackCd -= dt;
     s.wobble += dt * 3;
-    // pick/keep a target: nearest living monster within 9 tiles
-    if (s.target && (s.target.dead || dist2(s.target.x, s.target.y, s.x, s.y) > 144)) s.target = null;
+    // pick/keep a target (B-038): acquire 10 tiles, keep 13 — and LoS-first.
+    // User report: "they dont really attack monsters." The old scan latched
+    // onto the nearest monster even through walls, then ground into the
+    // geometry; visible prey now wins over pathable prey.
+    if (s.target && (s.target.dead || dist2(s.target.x, s.target.y, s.x, s.y) > 169)) s.target = null;
     if (!s.target) {
-      let bd = 81;
+      let bd = 100, bestLos = null, bdLos = 100;
       for (const m of monsters) {
         if (m.dead) continue;
         const d2 = dist2(m.x, m.y, s.x, s.y);
         if (d2 < bd) { bd = d2; s.target = m; }
+        if (d2 < bdLos && hasLineOfSight(dun, s.x, s.y, m.x, m.y)) { bdLos = d2; bestLos = m; }
       }
+      if (bestLos) s.target = bestLos;
     }
     if (s.target) {
       const m = s.target;
@@ -147,8 +167,8 @@ function updateMinions(dt, dun) {
         s.vx *= Math.exp(-8 * dt); s.vy *= Math.exp(-8 * dt);
         moveWithCollision(s, s.vx * dt, s.vy * dt, s.r, dun);
         if (s.attackCd <= 0) {
-          s.attackCd = 0.9;
-          let dmg = randInt(s.dmgMin, s.dmgMax);
+          s.attackCd = 0.7; // B-038: was 0.9 — quicker swings read as "actually fighting"
+          let dmg = Math.max(1, Math.round(randInt(s.dmgMin, s.dmgMax) * (s.dmgScale || 1))); // B-038: depth/tier scaling
           let crit = false;
           if (s.critChance && chance(s.critChance)) { // B-019 Keen Dead
             dmg = Math.round(dmg * 1.8);
@@ -163,9 +183,10 @@ function updateMinions(dt, dun) {
       }
     } else {
       // no work: hover near the player so the choir never gets left behind
+      // (B-038: 3.2 -> 2.4 — user report: "they dont follow close enough")
       const dx = P.x - s.x, dy = P.y - s.y;
       const d = Math.hypot(dx, dy) || 0.001;
-      if (d > 3.2) {
+      if (d > 2.4) {
         s.faceX = dx / d; s.faceY = dy / d;
         minionSeek(s, dt, dun, P.x, P.y);
       } else {

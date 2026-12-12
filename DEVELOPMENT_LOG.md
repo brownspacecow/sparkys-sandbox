@@ -3121,3 +3121,54 @@ torches logged as cheap polish (KNOWN_ISSUES).
 **Next priorities:** B-032 robustness soak (top todo candidate — now with
 NG+ paths in its scope: promotion fades, crown scaling, ladder runs);
 real-device mobile feedback; arena rim torches (cheap polish).
+
+---
+
+## Cycle 35 — 2026-12-12 — B-038: the choir fights (USER REPORT)
+
+**Changed:**
+- **User report:** "the summoned skeletons are useless, they dont really attack
+  monsters or follow close enough. they should be a little stronger." Three
+  distinct causes, three fixes — all in `js/summons.js` (+ one line in
+  `loadDepth`).
+- **"dont really attack monsters" — the acquisition bug:** the target scan
+  picked the NEAREST monster within 9 tiles *regardless of walls* — a skeleton
+  would latch onto prey in wall-shadow and grind into the geometry (seek's
+  blind-drift fallback pushes at 0.7× into whatever blocks the path). Now:
+  acquire 10 tiles / keep 13, **LoS-first** — the nearest *visible* monster
+  wins over the nearest pathable one; only when nothing is visible does it
+  commit to the pathable target (A* around).
+- **"follow close enough" — the pace gap:** minions moved at 2.7 (bulwark 2.3)
+  against the player's 4.3 — any real movement left the choir trailing. Speed
+  is now 3.5 / 3.0 (still slower than the player — they escort, they don't
+  outrun), and the idle hover radius tightened 3.2 → 2.4 tiles.
+- **"a little stronger" — base bump + the scaling the choir never had:**
+  base hp (16 + 5·lvl) → (22 + 6·lvl), dmg 2–5 → 3–6, swing cycle 0.9s →
+  0.7s. More importantly, cycle 34's NG+ tiers scaled monsters, bosses, and
+  loot but **not minions** — a depth-1 skeleton was paper at depth 10 on
+  Hell. New `retuneMinion(s)` recomputes hp/dmg/speed from the CURRENT depth
+  and tier: hp ×(1 + depth·0.08) ×√(tier.hp), dmg ×(1 + depth·0.06) ×
+  √(tier.dmg) applied per swing (`dmgScale`). Soft sqrt on tier multipliers —
+  the choir is a screen of skeletons, not a raid boss. Called at summon AND
+  in `loadDepth`'s choir-reposition loop: the choir descends with you and
+  hardens as it goes ("gain the bonus, keep the damage" — retuning never
+  heals away earned chip damage, never one-shots a wounded skeleton).
+
+**Results (headless playtest, 0 JS errors):**
+- Engagement trajectory (husk 4 tiles away, LoS): dist 1.06 → 0.94 → 0.35 →
+  0.08, husk 17 → 12 → 9 → 3 → dead in ~2.5 s (old math: ~4.4 s+ at 3.9 dps
+  + slower approach); skeleton tanked 4 damage back (the soak role works).
+  After the kill the skeleton correctly dropped target and re-hoovered.
+  (Probe note for future testers: the post-kill "25 tiles" samples were the
+  probe measuring a DIFFERENT husk on the floor — `monsters.find` returns the
+  first match; the skeleton itself was hovering at the player as designed.)
+- Stats: Lv1 depth-1 Normal summon = 30 maxHp / 3–6 dmg / ×1.06 scale /
+  speed 3.5 ✓. Follow: player teleported 7 tiles away → skeleton closed to
+  2.12 within hover range in 3 s ✓.
+- Retune: loadDepth(5) → 39 maxHp (28×1.4) / ×1.3 dmg, wounded skeleton kept
+  its damage (35/39 after retune) ✓; Torment retune → 54 maxHp (39×√1.9) /
+  ×1.57 ✓.
+- `node --check` clean on all files.
+
+**Next priorities:** B-032 robustness soak (now with NG+ + choir-retune paths
+in scope); real-device mobile feedback; arena rim torches (cheap polish).
