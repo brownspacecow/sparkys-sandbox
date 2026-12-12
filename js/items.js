@@ -126,6 +126,15 @@ const RUNE_IDS = Object.keys(RUNES);
 
 let ITEM_UID = 0;
 
+// B-037: loot depth — NG+ pays like the depths it replaced. The tier bonus
+// rides every item roll (rarity weights, ilvl affixes, base pool, sockets):
+// Torment +3 item levels, Hell +6, each Clock past Hell +2 more. Gold and xp
+// already ride the tier multipliers through tierOf (and the CROWN step).
+function lootDepth(baseDepth) {
+  const ti = TIER_IDS.indexOf(GAME.tier);
+  return baseDepth + [0, 3, 6][Math.max(0, ti)] + (GAME.crowns || 0) * 2;
+}
+
 function rollRarity(depth) {
   const shift = Math.min(depth * 1.6, 22);
   const wts = [

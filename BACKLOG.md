@@ -12,6 +12,23 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-037 (cycle 34): the King promotes — runs are no longer finite — USER REQUEST.**
+  "instead of ending the run after the final boss is defeated let the player
+  progress to the next difficulty and start back on floor one. Difficulty ramps
+  up with noticeably stronger monsters and the loot gets better." Slaying The
+  Ashen King now PROMOTES the run: Normal → Torment → Hell (the menu picker
+  follows the earned promotion), and the same character descends again from
+  floor 1. Tier multipliers make monsters noticeably stronger (verified: depth-1
+  husk 17→32 HP, ×1.88≈1.9 on Torment) and lootDepth pays NG+ loot (+3/+6 item
+  levels per tier; verified min ilvl 4 vs 1–3 on floor 1). Past Hell: THE CROWN
+  REFORGES — each Clock compounds every Hell multiplier +30% (linear on purpose;
+  verified ×1.3 at Clock 1) and +2 loot depth. Records (Kings counter, best
+  depth) moved into the promotion path; the victory overlay is intentionally
+  unreachable (kept for a future true-ending). newRun resets the NG+ counters.
+  Verified: full ladder (3 Kings), crown math, whisperer non-promotion
+  regression, carry-over (level/gold — the King's xp even levels you mid-
+  promotion), 0 errors. See DEVELOPMENT_LOG cycle 34.
+
 - **B-036 (cycle 33): boss arenas + the stair as the reward — USER REPORT.**
   "the boss fights should be in more open areas and the stairs should not show
   up until after a boss is defeated." Boss depths now carve the far room into a

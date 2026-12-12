@@ -15,6 +15,7 @@ const GAME = {
   // B-012b: difficulty tier — persisted, validated against the unlock flags
   // on load (a stale flag can never resurrect a locked tier)
   tier: (() => { const t = localStorage.getItem("emberfall.tier"); return t && tierUnlocked(t) ? t : "normal"; })(),
+  clears: 0, crowns: 0, // B-037: NG+ counters — Kings felled / Crowns reforged this run
   classId: (() => { const c = localStorage.getItem("emberfall.class"); return c && CLASSES[c] ? c : "ember"; })(), // B-003/B-025: any class in the table
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
@@ -46,7 +47,8 @@ const GAME = {
     GAME.lastRunRec = logRunEnd("death", cause || { how: "unknown", src: P.lastHurtBy });
     setTimeout(() => UI.showDeath(depthRec || goldRec, GAME.lastRunRec), 1000);
   },
-  // B-005: slaying The Ashen King ends the run in victory — runs are finite
+  // B-005/B-037: UNREACHABLE since B-037 — the King's fall promotes the run
+  // (promoteDifficulty) instead of ending it. Kept for a future true-ending.
   onVictory() {
     GAME.state = "victory";
     GAME.mapOpen = false; // B-008
@@ -76,6 +78,7 @@ function newRun(classId, mode) {
     : (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
   GAME.depth = 1;
   GAME.runTime = 0;
+  GAME.clears = 0; GAME.crowns = 0; // B-037: NG+ counters start fresh with every run
   P.level = 1; P.xp = 0; P.xpNeed = 40;
   P.gold = 0; P.kills = 0;
   P.potions = { hp: 3, mp: 2 };

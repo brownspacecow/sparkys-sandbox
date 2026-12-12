@@ -68,6 +68,10 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   (a depth-2 drop is as strong as a depth-9 one; D2-faithful, recorded
   judgment). If early sets trivialize the mid-game, per-depth stat scaling
   is the lever — but it would deviate from the D2 fixed-set model.
+- [low] The victory overlay/state (GAME.onVictory, UI.showVictory) is
+  unreachable since B-037 — the King's fall promotes the run instead of
+  ending it. Kept intentionally for a future true-ending/achievement; the
+  Kings counter + best-depth records moved into promoteDifficulty.
 - [low] The warden's arena carries no torches of its own — torch placement is
   room-edge-bound and the arena ring sits outside the room rect, so the lair is
   lit by the player's light + the warden's glow. Reads as intentional darkness;

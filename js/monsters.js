@@ -69,7 +69,23 @@ const TIERS = {
   },
 };
 const TIER_IDS = ["normal", "torment", "hell"];
-const tierOf = (id) => TIERS[id] || TIERS.normal;
+// B-037: CROWN OF CINDERS — past Hell there is no higher tier; each King
+// felled on Hell REFORGES the crown (GAME.crowns, per run). Every tier
+// multiplier compounds +30% per Clock — linear on purpose (compounding
+// would run away past clock 3-4). Crowns live on the RUN: a fresh run is
+// always crowns 0, so the tuned baseline stays byte-identical.
+const CROWN_STEP = 0.30;
+const tierOf = (id) => {
+  const t = TIERS[id] || TIERS.normal;
+  const c = GAME.crowns || 0;
+  if (!c) return t; // fast path: no crowns, no allocation, baseline untouched
+  const m = 1 + c * CROWN_STEP;
+  return {
+    id: t.id, n: t.n, unlock: t.unlock, hint: t.hint,
+    hp: t.hp * m, dmg: t.dmg * m, xp: t.xp * m, gold: t.gold * m,
+    desc: t.desc + " · Clock " + c,
+  };
+};
 
 function tierUnlocked(id) {
   if (id === "normal") return true;

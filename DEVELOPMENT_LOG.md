@@ -3058,3 +3058,66 @@ here so the next cycle implements fast:
 **Next priorities:** real-device mobile feedback still the tuning signal (B-013
 reminders); B-032 robustness soak remains the top todo candidate; arena rim
 torches logged as cheap polish (KNOWN_ISSUES).
+
+---
+
+## Cycle 34 — 2026-12-12 — B-037: the King promotes — runs are no longer finite (USER REQUEST)
+
+**Changed:**
+- **User request:** "instead of ending the run after the final boss is defeated
+  let the player progress to the next difficulty and start back on floor one.
+  Difficulty ramps up with noticeably stronger monsters and the loot gets
+  better." The victory ending is gone: `onBossDeath`'s King branch now calls
+  `promoteDifficulty()` instead of `GAME.onVictory()`.
+- **The promotion ladder (bosses.js `promoteDifficulty`):** King falls →
+  `GAME.clears++` → next tier on `TIER_IDS` (Normal → Torment → Hell), with
+  `unlockTier` + a `localStorage "emberfall.tier"` write so the menu picker
+  follows the earned promotion → banner "THE DEPTHS REBORN — <TIER>" + toast →
+  `GAME.fade {to: 1}`: the SAME character (level, gear, gold, runes, choir)
+  rebirths at floor 1. Past Hell there is no higher tier: **THE CROWN REFORGES**
+  — `GAME.crowns++`, banner "THE CROWN REFORGES — CLOCK N", the same fade.
+- **Stronger monsters:** `tierOf` now folds the run's crowns into every
+  multiplier (hp/dmg/xp/gold ×(1 + 0.30·crowns)) with an allocation-free fast
+  path at crowns 0 (the tuned baseline stays byte-identical). Linear on
+  purpose — compounding would run away past clock 3-4. Everything downstream
+  (spawn scaling, boss stats, burn/rain damage, xp/gold payouts) rides it
+  automatically.
+- **Better loot:** new `lootDepth(base)` in items.js — Torment +3, Hell +6,
+  each Clock +2 item levels — hooked into all three `rollItem` call sites
+  (dropLoot, boss unique, boss set). Rarity weights, ilvl affix scaling, base
+  pools and socket odds all follow the boosted depth; gold/xp already rode the
+  tier multipliers.
+- **Records migrated:** `GAME.best.kings` + best-depth recording moved from
+  `onVictory` into `promoteDifficulty` (the run continues — no logRunEnd, no
+  overlay). `GAME.clears`/`GAME.crowns` added to the GAME literal + reset in
+  `newRun`. `onVictory`/`showVictory` kept but intentionally unreachable
+  (KNOWN_ISSUES note; future true-ending candidate).
+- **Docs:** ROADMAP pillar 4 rewritten ("Death is informative; the King
+  promotes"), bosses.js header + B-036 comment updated, KNOWN_ISSUES note.
+
+**Results (headless playtest, 0 JS errors):**
+- Full ladder verified: King #1 on Normal → Torment (depth 1, clears 1, kings
+  1, localStorage follows); King #2 → Hell (clears 2); King #3 on Hell →
+  **Clock 1** (crowns 1, tierOf("hell").hp 3.1→4.03, lootDepth(1) 1→9).
+- Strength: depth-1 husk maxHp 17 (Normal) → 32 (Torment) = ×1.88 ≈ the ×1.9
+  tier multiplier (rounding).
+- Loot: lootDepth(1) = 4 on Torment floor 1; min ilvl over 30 rolls = 4
+  (Normal floor 1 rolls 1–3).
+- Carry-over: level 7 → **8** across the first promotion (the King's 620 xp
+  levels the character mid-promotion — the NG+ power curve works), gold 500
+  intact, state "playing" after the fade.
+- Regressions: Whisperer kill does NOT promote (depth 5, stair reveals, run
+  continues); `newRun` resets clears/crowns/level; victory state unreachable.
+
+**Design notes (recorded judgment):**
+- The menu tier picker follows the earned promotion (localStorage write) —
+  quitting after a promotion starts the next run on the earned tier; the
+  player can always re-select lower in the menu.
+- Crowns are per-run (newRun resets) — a fresh run is always the baseline;
+  the endless spiral lives inside one run, D2-NG+ style.
+- The promotion fade reuses the descent mechanism (`GAME.fade {to: 1}`) —
+  no new transition code, and the ward/victory guards never see floor 1.
+
+**Next priorities:** B-032 robustness soak (top todo candidate — now with
+NG+ paths in its scope: promotion fades, crown scaling, ladder runs);
+real-device mobile feedback; arena rim torches (cheap polish).

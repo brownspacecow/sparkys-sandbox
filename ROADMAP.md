@@ -17,8 +17,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
 2. **Loot is the loop** — rarity + affixes must make every drop interesting.
 3. **Readable danger** — wind-up telegraphs, champion auras, depth scaling
    you can feel before it kills you.
-4. **Runs are finite, death is informative** — permadeath with a full run
-   summary and seed display; the next run is one click away.
+4. **Death is informative; the King promotes** — permadeath with a full run
+   summary and seed display; the next run is one click away. Slaying The
+   Ashen King no longer ends the run (B-037): it promotes to the next
+   difficulty — floor 1 again, stronger monsters, richer loot — and past
+   Hell the Crown reforges per Clock (endless NG+).
 
 ## Milestones
 

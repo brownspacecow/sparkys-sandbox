@@ -775,7 +775,7 @@ function dropLoot(m) {
     let rarity = null;
     // B-002: better odds · B-023: champions also favor set pieces
     if (m.champion) rarity = chance(0.32) ? "unique" : chance(0.2) ? "set" : chance(0.6) ? "rare" : "magic";
-    groundItems.push({ x: m.x, y: m.y, kind: "item", item: rollItem(GAME.depth, rarity), bob: rand(0, 6), noPickup: 0 });
+    groundItems.push({ x: m.x, y: m.y, kind: "item", item: rollItem(lootDepth(GAME.depth), rarity), bob: rand(0, 6), noPickup: 0 }); // B-037: NG+ loot
   }
   // B-007: identify scrolls — the fuel for the identify loop
   if (chance(m.champion ? 0.3 : 0.06)) {

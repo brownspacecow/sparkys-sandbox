@@ -1,9 +1,10 @@
 "use strict";
 /* ============================================================
    EMBERFALL — bosses (B-005): The Whisperer Below (depth 5),
-   The Ashen King (depth 10). A boss stands upon the stair of
-   its depth and the stair is WARDed until the warden falls.
-   The King's death ends the run in victory — runs are finite.
+   The Ashen King (depth 10). A boss guards its depth's arena and
+   the stair is WARDed until the warden falls (B-036: the stair
+   surfaces as the reward). The King's death PROMOTES the run —
+   next difficulty, floor 1 again (B-037); runs end only in death.
    Bosses are regular monsters with an extra AI layer: they ride
    the monster entity system (damage, separation, targeting,
    corpses) and add cast/windup telegraphs, summon waves, an
@@ -393,14 +394,14 @@ function onBossDeath(m) {
   if (def.id === "king") {
     unlockTier("hell"); // B-012b: felling the King opens the final tier
     UI.toast("Hell unlocked — the court remembers your name", "#ff6b4d");
-    GAME.onVictory(); // the run ends in triumph — runs are finite
+    promoteDifficulty(); // B-037: the run is PROMOTED, not ended
   } else {
     unlockTier("torment"); // B-012b: the warden's fall opens the crueler depths
     UI.toast("Torment unlocked — the depths grow crueler", "#e8c34d");
     GAME.warded = false;
     // B-036: the stair SURFACES as the reward — the sealed tile becomes a
-    // real stair now that the arena is clear. (The King's depth ends the run
-    // in victory, so it never needs the reveal.)
+    // real stair now that the arena is clear. (The King's depth promotes the
+    // run, so it never needs the reveal.)
     if (GAME.dun && GAME.dun.arena && !GAME.dun.stairsRevealed) {
       GAME.dun.tiles[GAME.dun.stairs.y * GAME.dun.w + GAME.dun.stairs.x] = T.STAIRS_DOWN;
       GAME.dun.stairsRevealed = true;
@@ -412,13 +413,48 @@ function onBossDeath(m) {
   }
 }
 
+// ---------- B-037: the King's fall PROMOTES the run ----------
+// Runs are no longer finite: slaying The Ashen King opens the next
+// difficulty (Normal → Torment → Hell) and the SAME character descends
+// again from floor 1 — stronger monsters (tier multipliers ride
+// scaleForDepth + the boss spawn), richer loot (lootDepth + tier gold/xp).
+// Past Hell the crown itself reforges: each Clock compounds the Hell
+// multipliers endlessly. The run ends only in death.
+function promoteDifficulty() {
+  GAME.clears = (GAME.clears || 0) + 1;
+  const i = TIER_IDS.indexOf(GAME.tier);
+  if (i >= 0 && i < TIER_IDS.length - 1) {
+    GAME.tier = TIER_IDS[i + 1];
+    unlockTier(GAME.tier);
+    // the menu picker follows the earned promotion (selectTier's write)
+    localStorage.setItem("emberfall.tier", GAME.tier);
+    const t = TIERS[GAME.tier];
+    UI.banner("THE DEPTHS REBORN — " + t.n.toUpperCase(), 2400);
+    UI.toast(t.n + " awaits — floor 1: stronger foes, richer loot", "#ff6b4d");
+  } else {
+    GAME.crowns = (GAME.crowns || 0) + 1;
+    UI.banner("THE CROWN REFORGES — CLOCK " + GAME.crowns, 2400);
+    UI.toast("Clock " + GAME.crowns + " — the Hell multipliers compound. Descend again.", "#ff6b4d");
+  }
+  // records survive the promotion: the Kings counter + best depth (the run
+  // CONTINUES — no logRunEnd, no victory overlay)
+  GAME.best.kings++;
+  localStorage.setItem("emberfall.kings", String(GAME.best.kings));
+  if (GAME.depth > GAME.best.depth) {
+    GAME.best.depth = GAME.depth;
+    localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth));
+  }
+  AudioEngine.sfx.victory(); // the triumph chord still fires — the run just isn't over
+  GAME.fade = { phase: "out", t: 0, to: 1 }; // rebirth at floor 1, same character
+}
+
 function bossLoot(m) {
   const def = m.boss;
   // B-012b: the crueler the tier, the heavier the hoard
   dropGoldStack(m.x + 0.4, m.y, Math.round((def.gold + GAME.depth * 25) * tierOf(GAME.tier).gold));
   groundItems.push({
     x: m.x - 0.4, y: m.y + 0.2, kind: "item",
-    item: rollItem(GAME.depth + 2, "unique"), bob: rand(0, 6), noPickup: 0.4,
+    item: rollItem(lootDepth(GAME.depth + 2), "unique"), bob: rand(0, 6), noPickup: 0.4, // B-037
   });
   groundItems.push({ x: m.x, y: m.y + 0.6, kind: "potion", potionType: "hp", bob: rand(0, 6), noPickup: 0 });
   groundItems.push({ x: m.x + 0.6, y: m.y - 0.3, kind: "potion", potionType: "mp", bob: rand(0, 6), noPickup: 0 });
@@ -429,7 +465,7 @@ function bossLoot(m) {
   groundItems.push({ x: m.x + 0.45, y: m.y + 0.5, kind: "rune", rune: pick(RUNE_IDS), bob: rand(0, 6), noPickup: 0.4 });
   // B-023: wardens sometimes carry a set piece — the hoard is a hunt, twice over
   if (chance(0.35)) {
-    groundItems.push({ x: m.x + 0.75, y: m.y + 0.35, kind: "item", item: rollItem(GAME.depth + 2, "set"), bob: rand(0, 6), noPickup: 0.4 });
+    groundItems.push({ x: m.x + 0.75, y: m.y + 0.35, kind: "item", item: rollItem(lootDepth(GAME.depth + 2), "set"), bob: rand(0, 6), noPickup: 0.4 }); // B-037
   }
 }
 
