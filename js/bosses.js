@@ -63,7 +63,10 @@ function spawnBoss(dun, defId, depth) {
   const tier = tierOf(GAME.tier); // B-012b: wardens feel the tier too
   const m = {
     type: "boss", boss: def,
-    x: dun.stairs.x + 0.5, y: dun.stairs.y + 0.5, // the warden stands on the stair
+    // B-036: the warden holds the centre of its arena (the sealed stair sits
+    // at the same spot until the warden falls — same throne, now in the open)
+    x: (dun.arena ? dun.arena.cx : dun.stairs.x) + 0.5,
+    y: (dun.arena ? dun.arena.cy : dun.stairs.y) + 0.5,
     vx: 0, vy: 0, r: def.r,
     hp: Math.round(def.hp * tier.hp), maxHp: Math.round(def.hp * tier.hp),
     dmg: [def.dmg[0] * tier.dmg, def.dmg[1] * tier.dmg], // B-012b: fresh array
@@ -395,6 +398,14 @@ function onBossDeath(m) {
     unlockTier("torment"); // B-012b: the warden's fall opens the crueler depths
     UI.toast("Torment unlocked — the depths grow crueler", "#e8c34d");
     GAME.warded = false;
+    // B-036: the stair SURFACES as the reward — the sealed tile becomes a
+    // real stair now that the arena is clear. (The King's depth ends the run
+    // in victory, so it never needs the reveal.)
+    if (GAME.dun && GAME.dun.arena && !GAME.dun.stairsRevealed) {
+      GAME.dun.tiles[GAME.dun.stairs.y * GAME.dun.w + GAME.dun.stairs.x] = T.STAIRS_DOWN;
+      GAME.dun.stairsRevealed = true;
+      GAME.dun.explored[GAME.dun.stairs.y * GAME.dun.w + GAME.dun.stairs.x] = 1;
+    }
     UI.banner("THE WARD SHATTERS", 2200);
     UI.toast("The stair is open — descend", "#e8c34d");
     AudioEngine.sfx.wardShatter();

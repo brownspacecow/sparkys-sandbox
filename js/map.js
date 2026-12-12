@@ -61,7 +61,7 @@ function drawMapTerrain(c, dun, ox, oy, s) {
 // player (pulsing ember dot).
 function drawMapMarkers(c, dun, ox, oy, s) {
   const st = dun.stairs;
-  if (dun.explored[st.y * dun.w + st.x]) {
+  if (dun.stairsRevealed !== false && dun.explored[st.y * dun.w + st.x]) { // B-036: sealed stair stays off the map
     const mx = ox + (st.x + 0.5) * s, my = oy + (st.y + 0.5) * s;
     const r = Math.max(2.4, s * 0.44);
     c.fillStyle = "#e8c34d";

@@ -459,6 +459,22 @@ function updateMonsters(dt, dun, P) {
       moveWithCollision(b, px, py, b.r, dun);
     }
   }
+  // B-035: monsters respect the player's space — hard, wall-safe push-out so
+  // nothing stands ON the player (attacks whiffing from inside the sprite was
+  // the symptom). The player still passes THROUGH monsters: kiting stays legal.
+  // Exact overlaps nudge deterministically (wobble phase — never the seeded
+  // RNG stream, so dungeon rolls stay reproducible).
+  for (const m of monsters) {
+    if (m.dead) continue;
+    const pdx = m.x - P.x, pdy = m.y - P.y;
+    const minD = m.r + P.r;
+    const pd2 = pdx * pdx + pdy * pdy;
+    if (pd2 >= minD * minD) continue;
+    let pnx, pny, pd;
+    if (pd2 < 1e-9) { const a = (m.wobble * 7) % TAU; pnx = Math.cos(a); pny = Math.sin(a); pd = 0; }
+    else { pd = Math.sqrt(pd2); pnx = pdx / pd; pny = pdy / pd; }
+    moveWithCollision(m, pnx * (minD - pd + 0.01), pny * (minD - pd + 0.01), m.r, dun);
+  }
   // remove dead
   monsters = monsters.filter((m) => !m.dead);
 }

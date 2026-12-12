@@ -9,6 +9,7 @@ const P = {
   gold: 0, kills: 0,
   potions: { hp: 3, mp: 2 }, potionCd: 0,
   scrolls: 0, pickupItem: null,           // B-007: identify scrolls + walk-to-pickup target
+  descendOnArrival: false,                // B-034: walk-to-stair order — arrival descends
   runes: {},                              // B-007b: held runes by id (rune pouch)
   setCounts: {},                          // B-023: worn pieces per set id (recalcStats-owned)
   equip: null, inv: [],
@@ -495,7 +496,14 @@ function drinkPotion(which) {
 }
 
 function hurtPlayer(dmg, src) {
-  if (!P.alive || P.invulnT > 0) return;
+  if (!P.alive) return;
+  if (P.invulnT > 0) {
+    // B-035: an absorbed blow still READS as a blow — pale spark + clank so
+    // swarm pressure is felt instead of looking like a silent whiff
+    sparkBurst(P.x, P.y - 0.4, "#c9d4ff");
+    AudioEngine.sfx.boneBlock();
+    return;
+  }
   const reduced = Math.max(1, Math.round(dmg * (1 - P.stats.def / (P.stats.def + 60))));
   // B-003: Bone Armor plates absorb damage before life does
   let absorbed = 0;
@@ -993,7 +1001,7 @@ function updatePlayer(dt, dun) {
   // B-013: touch joystick — screen-space drag steers directly (iso-corrected)
   const jm = Math.hypot(Input.joystick.x, Input.joystick.y);
   if (jm > 0.15) {
-    P.path = []; P.target = null; P.pickupItem = null;
+    P.path = []; P.target = null; P.pickupItem = null; P.descendOnArrival = false; // B-034: steering cancels the stair walk
     let wx = (Input.joystick.x / TW2 + Input.joystick.y / TH2) / 2;
     let wy = (Input.joystick.y / TH2 - Input.joystick.x / TW2) / 2;
     const wm = Math.hypot(wx, wy) || 1;

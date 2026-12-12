@@ -99,6 +99,7 @@ function newRun(classId, mode) {
   P.armorT = 0; P.armorAbsorb = 0; P.armorVariant = null; // B-019
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
+  P.descendOnArrival = false; // B-034: a fresh run starts at the entry, not on a stair order
   GAME.shrineSeen = false; GAME.lastRunRec = null; // B-011/B-018
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
@@ -174,6 +175,7 @@ function loadDepth(d) {
   P.pickupItem = null; // B-007: the choir descends; so does the loot order — reset
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
+  P.descendOnArrival = false; // B-034: every floor's stair waits for a click
   GAME.combatHeat = 0; // B-010: tension resets with the floor
   // B-003: the choir descends with you — reposition minions around the entry
   for (const s of minions) {
@@ -199,6 +201,19 @@ function loadDepth(d) {
 function descend() {
   if (GAME.fade) return;
   GAME.fade = { phase: "out", t: 0, to: GAME.depth + 1 };
+}
+
+// B-034/B-005: the one door through the stair — the warden's ward seals it
+// until the warden falls (toast throttled); otherwise descend.
+function tryDescend() {
+  if (GAME.warded) {
+    if (GAME.wardToastT <= 0) {
+      UI.toast("A ward seals the stair — slay the warden upon it", "#b8ffb0");
+      GAME.wardToastT = 3;
+    }
+    return;
+  }
+  descend();
 }
 
 function quitToMenu() {
@@ -356,7 +371,7 @@ function handleInput() {
       if (ddx * ddx + ddy * ddy < 46 * 46) {
         Input.leftClick = null;
         if (dist2(sh.x, sh.y, P.x, P.y) <= 2.6 * 2.6) { openShop(); return; }
-        P.target = null; P.pickupItem = null;
+        P.target = null; P.pickupItem = null; P.descendOnArrival = false; // B-034
         const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(sh.x), Math.floor(sh.y));
         if (path.length) { P.path = path; P.shopWalk = true; }
         return;
@@ -379,6 +394,7 @@ function handleInput() {
       } else {
         // out of reach — walk over and claim it on arrival
         P.target = null;
+        P.descendOnArrival = false; // B-034: a new path order replaces the stair walk
         const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
         if (path.length) { P.pickupItem = bestG; P.path = path; }
         else if (dist2(bestG.x, bestG.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE) pickupGroundItem(bestG);
@@ -401,11 +417,25 @@ function handleInput() {
       P.target = bestM;
       P.path = [];
       P.pickupItem = null; // B-007: a new order cancels any walk-to-pickup
+      P.descendOnArrival = false; // B-034: ...and any walk-to-stair
+    } else if (GAME.dun && tileTypeAt(GAME.dun, Math.floor(w.x), Math.floor(w.y)) === T.STAIRS_DOWN) {
+      // B-034: the stair is a CLICK order now — walk over and descend on
+      // arrival; standing on it while already there acts at once.
+      P.target = null;
+      P.pickupItem = null;
+      P.descendOnArrival = false;
+      if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
+        tryDescend();
+      } else {
+        const spath = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(w.x), Math.floor(w.y));
+        if (spath.length) { P.path = spath; P.descendOnArrival = true; }
+      }
     } else if (GAME.dun) {
       // B-013: wall/void clicks walk you to the nearest reachable floor tile
       // near the click — clicking scenery is a move order now, not a dead click.
       P.target = null;
       P.pickupItem = null; // B-007
+      P.descendOnArrival = false; // B-034: a plain move order replaces the stair walk
       let dest = { x: Math.floor(w.x), y: Math.floor(w.y) };
       if (isSolid(GAME.dun, dest.x, dest.y)) {
         const near = nearestWalkable(GAME.dun, dest.x, dest.y, 8);
@@ -536,15 +566,13 @@ function frame(now) {
       let liveBoss = null;
       for (const m of monsters) { if (m.boss && !m.dead) { liveBoss = m; break; } }
       UI.updateBossbar(liveBoss && liveBoss.state !== "idle" ? liveBoss : null);
-      // B-005: on boss depths the stair stays warded until the warden falls
-      // (state guard: slaying the King flips us to "victory" mid-frame — no descending past the win)
-      if (GAME.state === "playing" && tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN && P.alive) {
-        if (GAME.warded) {
-          if (GAME.wardToastT <= 0) {
-            UI.toast("A ward seals the stair — slay the warden upon it", "#b8ffb0");
-            GAME.wardToastT = 3;
-          }
-        } else descend();
+      // B-034: the stair answers a CLICK, not a footprint — standing on it does
+      // nothing; only a descend order (you clicked the stair and arrived) acts.
+      // Ward + victory guards carried over from the old step-on trigger (B-005).
+      if (GAME.state === "playing" && P.alive && P.descendOnArrival && !P.path.length &&
+          tileTypeAt(GAME.dun, P.x, P.y) === T.STAIRS_DOWN) {
+        P.descendOnArrival = false;
+        tryDescend();
       }
     }
   } else if (GAME.state === "dead" || GAME.state === "victory") {

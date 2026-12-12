@@ -271,7 +271,9 @@ function drawFloor(c, dun, baseOx, baseOy) {
       if (sx + baseOx < -80 || sx + baseOx > Render.W + 80 ||
           sy + baseOy < -120 || sy + baseOy > Render.H + 120) continue;
       floorTileStatic(c, dun, x, y, sx, sy, false);
-      if (t === T.STAIRS_DOWN) drawStairsDown(c, sx, sy);
+      // B-036: a sealed stair (warden's arena) reads as plain floor until the
+      // warden falls; only a revealed stair draws the pit + glow
+      if (t === T.STAIRS_DOWN && dun.stairsRevealed !== false) drawStairsDown(c, sx, sy);
       else if (t === T.STAIRS_UP) drawStairsUp(c, sx, sy);
     }
   }
@@ -1429,6 +1431,7 @@ function drawCursor(c) {
 
 function drawStairsHint(c) {
   if (!GAME.dun) return;
+  if (GAME.dun.stairsRevealed === false) return; // B-036: no hint while the stair is sealed
   const st = GAME.dun.stairs;
   if (dist2(P.x, P.y, st.x + 0.5, st.y + 0.5) < 10) {
     const sx = isoX(st.x + 0.5, st.y + 0.5), sy = isoY(st.x + 0.5, st.y + 0.5);
@@ -1439,7 +1442,7 @@ function drawStairsHint(c) {
     c.fillStyle = "rgba(255,170,80," + pu + ")";
     c.shadowColor = "rgba(0,0,0,0.9)";
     c.shadowBlur = 4;
-    c.fillText("\u25BC DESCEND \u25BC", sx, sy - 44);
+    c.fillText("\u25BC CLICK TO DESCEND \u25BC", sx, sy - 44);
     c.restore();
   }
 }

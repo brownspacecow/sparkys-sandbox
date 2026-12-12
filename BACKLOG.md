@@ -12,6 +12,40 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-036 (cycle 33): boss arenas + the stair as the reward — USER REPORT.**
+  "the boss fights should be in more open areas and the stairs should not show
+  up until after a boss is defeated." Boss depths now carve the far room into a
+  wide open circular arena (R = clamp(7..11), ~99% open floor; boundary-clipped
+  rim tiles read as wall) with the warden holding the centre. The stair is
+  SEALED — a plain floor tile, off the map, no hint, no draw — until the warden
+  falls, when it surfaces (tile flips to STAIRS_DOWN, marked explored, banner +
+  toast) as the reward for the kill. The King's depth ends in victory, so it
+  never needs the reveal. Verified: arena gen (openFrac 0.99, boss centred,
+  sealed tile FLOOR), reveal-on-kill, click-to-descend after reveal, depth-10
+  victory path, 0 errors. See DEVELOPMENT_LOG cycle 33.
+
+- **B-035 (cycle 33): monsters respect the player's space — USER REPORT.**
+  "it's possible for the monster to get ontop of the player and then attacks
+  miss." Separation was monster-vs-monster only, so monsters stood inside the
+  player sprite — and the 0.5 s i-frame window then silently absorbed the
+  swarm's swings, which read as whiffs. Fix: hard wall-safe push-out keeps
+  every monster at contact distance (m.r + P.r); the player still passes
+  THROUGH monsters (kiting stays legal); exact overlaps nudge deterministically
+  (wobble phase — seeded RNG untouched). Absorbed hits now READ as hits: pale
+  spark + clank on i-frame/bone-block absorbs. Verified: exact-overlap push-out
+  (0.935 ≥ minD 0.7, not in wall), attack from contact lands (55→48), absorb
+  holds (48→43 then flat), 0 errors.
+
+- **B-034 (cycle 33): the stair answers a click, not a footprint — USER REPORT.**
+  "walking over a stairway should not activate it you should need to click it."
+  The step-on auto-descend (frame-loop check, B-005 era) is gone; clicking the
+  stair is now an order — walk over and descend on arrival (P.descendOnArrival,
+  cancelled by any newer order: move/attack/pickup/shop/joystick), or act at
+  once if already standing on it. Ward + victory guards moved verbatim into
+  tryDescend(). Hint now reads "▼ CLICK TO DESCEND ▼". Verified: standing
+  1.5 s = no descend; click-while-standing descends; click-from-2-tiles walks
+  then descends; 0 errors.
+
 - **B-033 (cycle 32): the mouse cursor, made visible — USER REPORT.** The
   canvas carried `cursor:none` since v0.1 and nothing replaced it — `drawCursor`
   only paints hover aids (the faint tile diamond + the red monster ellipse),

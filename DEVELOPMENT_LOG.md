@@ -2999,3 +2999,62 @@ here so the next cycle implements fast:
   count. 3 classes × 2 seeds ≈ 5 min wall time.
 - Beyond that: audit-driven cycles until real playtest or ledger signal;
   v1.0's remaining items still wait on real-player data or human ears.
+
+---
+
+## Cycle 33 — 2026-12-12 — B-034/B-035/B-036: three USER REPORTS in one pass
+
+**Changed (all three were direct user feedback, shipped in one cycle):**
+
+- **B-034 — "walking over a stairway should not activate it you should need to
+  click it."** The step-on auto-descend (the frame-loop `tileTypeAt ===
+  STAIRS_DOWN` check, B-005 era) is gone. Clicking the stair is now an order:
+  `P.descendOnArrival` walks you over and descends on arrival; clicking while
+  standing on it acts at once. Any newer order cancels the walk (move / attack /
+  pickup / shop / joystick steering). The ward + victory guards moved verbatim
+  into a new `tryDescend()`; `loadDepth`/`newRun` reset the flag. Canvas hint
+  now reads "▼ CLICK TO DESCEND ▼".
+- **B-035 — "it's possible for the monster to get ontop of the player and then
+  attacks miss."** Root cause: separation was monster-vs-monster only, so
+  monsters stood INSIDE the player sprite; the 0.5 s i-frame window then
+  silently absorbed the swarm's swings (the melee range check itself always
+  passed at contact — the whiff was invisible absorption + overlap chaos).
+  Fix: a hard, wall-safe push-out pass after separation keeps every monster at
+  contact distance (m.r + P.r); exact overlaps nudge deterministically (wobble
+  phase — the seeded RNG stream is untouched). The player still passes THROUGH
+  monsters (D2-style kiting stays legal — deliberate asymmetry). Absorbed hits
+  now READ as hits: pale spark + clank when i-frames/bone-block eat a blow.
+- **B-036 — "the boss fights should be in more open areas and the stairs should
+  not show up until after a boss is defeated."** Boss depths (5, 10) now carve
+  the far room into a wide open circular arena (R = clamp(7..11) around the
+  room centre; ~99% open floor — the one clipped tile is always the map border,
+  which reads as rim wall). The warden spawns at the arena centre. The stair is
+  SEALED: its tile is plain FLOOR, `stairsRevealed: false` gates the draw, the
+  map marker, and the canvas hint. `onBossDeath` reveals it — tile flips to
+  STAIRS_DOWN, marked explored, "THE WARD SHATTERS" + toast — the stair is the
+  reward for the kill. The King's depth ends in victory, so it never reveals.
+  `GAME.warded` and the B-026 warden hint carry over unchanged (now doubly
+  true: the tile itself isn't a stair until the reveal).
+
+**Results (headless playtest, 0 JS errors throughout):**
+- B-034: standing on the stair 1.5 s → depth unchanged, no descend; click
+  while standing → descends; click from 2 tiles → walk order (descendOnArrival
+  true, path set) → arrives → descends. Depth 1→2→3 verified.
+- B-035: exact-overlap monster pushed to 0.935 ≥ minD 0.70, not inside a wall;
+  attack from contact distance lands (55→48 hp); i-frame absorb holds
+  (48→43 then flat across two more swings) with spark+clank feedback.
+- B-036: depth-5 gen — arena openFrac 0.99 (voidInside 1 = border tile),
+  bossAtCenter [0,0], sealed stairTile FLOOR, warded true; kill → revealed
+  true, stairTile STAIRS_DOWN, corpse at centre; click revealed stair → depth 6.
+  Depth-10 King floor: arena + sealed + king centred; king falls → victory
+  state, no crash, no reveal needed. Screenshots: sealed arena shows the open
+  lair with NO stair pit; revealed shot shows the ember-glow stair + "THE WARD
+  SHATTERS" + hoard + level-up (Lv 3, hp 73 — boss xp, correct).
+- Test-hygiene note (not a bug): an earlier probe run showed "YOU DIED — Slain
+  by Husk" because a chased husk was left next to an idle player ACROSS browser
+  calls (wall-clock gap ≫ game time); the clean re-run above is the real
+  verification. Future soak scripts: clear aggroed monsters between phases.
+
+**Next priorities:** real-device mobile feedback still the tuning signal (B-013
+reminders); B-032 robustness soak remains the top todo candidate; arena rim
+torches logged as cheap polish (KNOWN_ISSUES).

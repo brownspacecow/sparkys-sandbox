@@ -62,6 +62,27 @@ function generateDungeon(depth, seed) {
   const stairs = { x: far.cx, y: far.cy };
   tiles[stairs.y * w + stairs.x] = T.STAIRS_DOWN;
 
+  // --- B-036: the warden's arena. On a boss depth the far room is carved
+  // into a wide open circle (no interior walls to fight around, room to
+  // dodge novas/ember-rain/dashes) and the stair is SEALED — it surfaces
+  // only when the warden falls (onBossDeath reveals it). arena = the room
+  // rect + radius, kept for the boss spawn and the render gate. ---
+  let arena = null;
+  if (BOSS_DEPTH[depth]) {
+    const R = Math.min(11, Math.max(7, Math.floor(Math.min(far.w, far.h) / 2) + 3));
+    const cx = far.cx, cy = far.cy;
+    for (let dy = -R; dy <= R; dy++) {
+      for (let dx = -R; dx <= R; dx++) {
+        if (dx * dx + dy * dy > R * R) continue;
+        const tx = cx + dx, ty = cy + dy;
+        if (tx <= 0 || ty <= 0 || tx >= w - 1 || ty >= h - 1) continue;
+        tiles[ty * w + tx] = T.FLOOR; // carve the arena (overwrites any wall)
+      }
+    }
+    arena = { cx, cy, r: R };
+    tiles[stairs.y * w + stairs.x] = T.FLOOR; // sealed until the warden falls
+  }
+
   // --- renderable wall blocks: VOID tiles touching floor (8-way) ---
   const walls = [];
   for (let y = 1; y < h - 1; y++) {
@@ -127,7 +148,7 @@ function generateDungeon(depth, seed) {
 
   return {
     w, h, tiles, rooms, entry, stairs, walls, torches, depth,
-    floorTiles, frames,
+    floorTiles, frames, arena, stairsRevealed: !arena,
     explored: new Uint8Array(w * h),
   };
 }
