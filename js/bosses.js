@@ -69,6 +69,13 @@ function spawnBoss(dun, defId, depth) {
     x: (dun.arena ? dun.arena.cx : dun.stairs.x) + 0.5,
     y: (dun.arena ? dun.arena.cy : dun.stairs.y) + 0.5,
     vx: 0, vy: 0, r: def.r,
+    // B-039: the warden's MOVE radius fits 1-tile doorways (visual/combat r
+    // stays big — rendering, push-out, attack reach). User report: "the floor 5
+    // boss can't get through doorways to attack you" — r 0.6/0.68 > corridor
+    // half-width 0.5 meant moveWithCollision blocked them at every threshold,
+    // even though A* found the path. Brutes (0.52) and champion brutes (0.65)
+    // had the same stuck-at-doorways bug — fixed at the shared spawn sites.
+    moveR: 0.42,
     hp: Math.round(def.hp * tier.hp), maxHp: Math.round(def.hp * tier.hp),
     dmg: [def.dmg[0] * tier.dmg, def.dmg[1] * tier.dmg], // B-012b: fresh array
     xp: Math.round(def.xp * tier.xp), speed: def.speed,
@@ -156,7 +163,7 @@ function updateBossAI(m, dt, dun, P) {
     } else {
       m.vx = Math.cos(m.wobble * 0.35) * 0.25;
       m.vy = Math.sin(m.wobble * 0.3) * 0.25;
-      moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);
+      moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.moveR || m.r, dun);
       return;
     }
   }
@@ -181,7 +188,7 @@ function updateBossAI(m, dt, dun, P) {
   if (m.state === "cast") {
     m.castT -= dt;
     m.vx *= Math.exp(-8 * dt); m.vy *= Math.exp(-8 * dt);
-    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
     if (m.castT <= 0) {
       m.state = "chase";
       bossReleaseCast(m, dun, P);
@@ -197,7 +204,7 @@ function updateBossAI(m, dt, dun, P) {
   if (m.state === "windup") {
     m.windupT -= dt;
     m.vx *= Math.exp(-8 * dt); m.vy *= Math.exp(-8 * dt);
-    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
     if (m.windupT <= 0) {
       m.state = "chase";
       m.attackCd = def.atkCd * (m.phase2 ? 0.75 : 1) * rand(0.85, 1.2);
@@ -226,7 +233,7 @@ function updateBossAI(m, dt, dun, P) {
   // dash burst (King) — committed movement, no steering mid-dash
   if (m.dashT > 0) {
     m.dashT -= dt;
-    moveWithCollision(m, m.dashVX * dt, m.dashVY * dt, m.r, dun);
+    moveWithCollision(m, m.dashVX * dt, m.dashVY * dt, m.moveR || m.r, dun);
     if (Math.random() < dt * 24 && particles.length < 650) {
       particles.push({
         x: m.x + mrand(-0.3, 0.3), y: m.y + mrand(-0.3, 0.3),
@@ -243,7 +250,7 @@ function updateBossAI(m, dt, dun, P) {
     m.path = null;
     m.vx = lerp(m.vx, nx * m.speed, 1 - Math.exp(-4 * dt));
     m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
-    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
   } else {
     followMonsterPath(m, dt, dun, tgt); // shares the global repath budget
   }

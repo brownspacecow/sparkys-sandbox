@@ -3172,3 +3172,51 @@ real-device mobile feedback; arena rim torches (cheap polish).
 
 **Next priorities:** B-032 robustness soak (now with NG+ + choir-retune paths
 in scope); real-device mobile feedback; arena rim torches (cheap polish).
+
+---
+
+## Cycle 36 — 2026-12-12 — B-039: doorways fit the wardens (USER REPORT)
+
+**Changed:**
+- **User report:** "the floor 5 boss can't get through doorways to attack you."
+  Root cause: `moveWithCollision` blocks movement whose 4-corner AABB (radius
+  r) touches a solid tile. Corridors are 1 tile wide (half-width 0.5); the
+  Whisperer's r is 0.6 and the King's 0.68 — so a warden's corners landed in
+  the wall tiles at EVERY doorway threshold. A* found the path; the body
+  couldn't follow. The boss vibrated at the threshold forever.
+- **Same bug, silently, elsewhere:** Gravebound Brutes (r 0.52 — 1.04 across,
+  wider than a corridor) and champion brutes (0.52 × 1.25 = 0.65) also could
+  not fit 1-tile doorways. Husks/rattlers/imps (0.28–0.36) always fit.
+- **Fix — separate MOVE radius from visual/combat radius:** every monster
+  spawns with `moveR = Math.min(r, 0.42)` (fits a 1-tile doorway with margin);
+  bosses get `moveR: 0.42` at spawn. All 13 movement call sites (monsters.js
+  chase/windup/dash/strafe/retreat/idle/followMonsterPath ×2, bosses.js
+  chase/windup/cast/dash/idle) now pass `m.moveR || m.r`. The visual/combat
+  `r` is untouched everywhere it matters: rendering (shadow/telegraph rings),
+  B-035 player push-out (combat space), attack reach, minion spacing.
+  Small monsters are byte-identical (moveR === r for 0.28–0.36).
+
+**Results (headless playtest, 0 JS errors):**
+- Doorway physics unit (1-tile corridor segment): pushed with r 0.6 → moved
+  0.00 (BLOCKED, the old bug); pushed with moveR 0.42 → moved 0.50 (PASSES).
+- E2E #1: Whisperer at arena centre, player teleported 38.6 tiles away
+  (stragglers cleared): monotonic close 38.6 → 4.1 over 25 s with NO stalls
+  (pre-fix: stuck at the first doorway forever); one whisper-nova cast en
+  route (d≈7, player-gated set piece firing as designed).
+- E2E #2 (arrival proof): 15.4 → 2.4 tiles in 12 s — reached and engaged at
+  melee range. Trajectory: [15.4, 13.8, 11.9, 10.3, 8.4, 6.6, 4.9, 3.5, 3,
+  2.9, 2.9, 2.4].
+- Radii: boss {r 0.6, moveR 0.42}, King {r 0.68, moveR 0.42}, brute {0.52 →
+  0.42}, husk {0.36 → 0.36 unchanged}. Grep audit: the only remaining bare
+  `m.r` movement call is the B-035 push-out (intentional — combat space).
+- `node --check` clean on all files.
+
+**Design note (recorded judgment):** moveR is a spawn-time constant per
+entity — champions keep moveR 0.42 even when their visual r grows to 0.65
+(the bigger sprite still reads as a threat; the body slips through doorways).
+If doorway-clipping visuals ever bother players, the alternative is widening
+corridors on boss depths — rejected: it changes dungeon feel, while moveR is
+invisible except where it matters (doorways).
+
+**Next priorities:** B-032 robustness soak (NG+ + choir + doorway-chase paths
+now in scope); real-device mobile feedback; arena rim torches (cheap polish).

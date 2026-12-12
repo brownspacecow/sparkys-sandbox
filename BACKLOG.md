@@ -12,6 +12,20 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-039 (cycle 36): doorways fit the wardens — USER REPORT.** "the floor 5
+  boss can't get through doorways to attack you." Root cause: moveWithCollision
+  checks a 4-corner AABB of radius r — boss r 0.6/0.68 exceeds the 1-tile
+  corridor half-width (0.5), so wardens were physically blocked at every
+  threshold even though A* found the path. Same bug, silently: Gravebound
+  Brutes (0.52) and champion brutes (0.65) also couldn't fit doorways. Fix:
+  separate MOVE radius — every monster/boss spawns with moveR = min(r, 0.42)
+  (fits 1-tile doorways with margin); all 13 movement call sites use
+  `moveR || r`; visual/combat r unchanged (rendering, B-035 push-out, attack
+  reach). Verified: doorway physics unit (r 0.6 blocked / 0.42 passes the same
+  gap), 38-tile boss traverse with no stalls, 15-tile reach + melee engagement,
+  husk radius unchanged (0.36), King floor ✓, 0 errors. See DEVELOPMENT_LOG
+  cycle 36.
+
 - **B-038 (cycle 35): the choir fights — USER REPORT.** "the summoned skeletons
   are useless, they dont really attack monsters or follow close enough. they
   should be a little stronger." Diagnosis + fixes: (1) target acquisition

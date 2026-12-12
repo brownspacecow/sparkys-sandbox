@@ -127,6 +127,7 @@ function spawnMonsters(dun, depth) {
     const m = {
       type, x, y, vx: 0, vy: 0,
       r: t.r,
+      moveR: Math.min(t.r, 0.42), // B-039: corridor-fitting MOVE radius — visual/combat r stays for rendering, push-out, attack reach (see spawnBoss)
       hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
       dmg: [t.dmg[0] * tierDmg, t.dmg[1] * tierDmg], // B-012b: fresh array — never share the base
       xp: t.xp, speed: t.speed * rand(0.9, 1.1),
@@ -221,7 +222,7 @@ function followMonsterPath(m, dt, dun, tgt) {
       const vx = (dx / d) * m.speed, vy = (dy / d) * m.speed;
       m.vx = lerp(m.vx, vx, 1 - Math.exp(-6 * dt));
       m.vy = lerp(m.vy, vy, 1 - Math.exp(-6 * dt));
-      moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+      moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
     }
   } else {
     // no path (blocked or budget spent): drift directly as a last resort
@@ -229,7 +230,7 @@ function followMonsterPath(m, dt, dun, tgt) {
     const d = Math.hypot(dx, dy) || 1;
     m.vx = lerp(m.vx, (dx / d) * m.speed * 0.7, 1 - Math.exp(-4 * dt));
     m.vy = lerp(m.vy, (dy / d) * m.speed * 0.7, 1 - Math.exp(-4 * dt));
-    moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+    moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
   }
 }
 
@@ -338,7 +339,7 @@ function updateMonsters(dt, dun, P) {
           if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; if (o.champion) { hint("champ", CHAMP_HINT, "#e8c34d"); bestiaryChampion(o); } else if (o.boss) { bestiaryMark("bosses", o.boss.id); announceWardenWake(o); } } // B-026 / B-029 / B-030: a pack-woken champion or warden still teaches — and is still faced (the warden can wake HERE, before its own AI runs — it spawns last in the array). B-030: the warden announces itself here too — a silent boss wake was unreadable danger; the announcement is the shared one-shot channel, not the horde's growl chain.
         }
       }
-      moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);
+      moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.moveR || m.r, dun);
       continue;
     }
 
@@ -365,7 +366,7 @@ function updateMonsters(dt, dun, P) {
     if (m.state === "windup") {
       m.windupT -= dt;
       m.vx *= Math.exp(-8 * dt); m.vy *= Math.exp(-8 * dt);
-      moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+      moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
       if (m.windupT <= 0) {
         m.state = "chase";
         m.attackCd = t.atkCd * rand(0.85, 1.2);
@@ -407,7 +408,7 @@ function updateMonsters(dt, dun, P) {
     if (m.dashT > 0) {
       // imp dash burst
       m.dashT -= dt;
-      moveWithCollision(m, m.dashVX * dt, m.dashVY * dt, m.r, dun);
+      moveWithCollision(m, m.dashVX * dt, m.dashVY * dt, m.moveR || m.r, dun);
     } else if (t.ranged) {
       if (los) {
         // keep distance, strafe
@@ -416,13 +417,13 @@ function updateMonsters(dt, dun, P) {
         const tang = Math.sin(m.wobble * 0.7) * 0.55;
         m.vx = lerp(m.vx, (nx * want - ny * tang) * m.speed, 1 - Math.exp(-4 * dt));
         m.vy = lerp(m.vy, (ny * want + nx * tang) * m.speed, 1 - Math.exp(-4 * dt));
-        moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+        moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
       } else if (d < t.minRange) {
         // blind and too close: back away
         m.path = null;
         m.vx = lerp(m.vx, -nx * m.speed, 1 - Math.exp(-4 * dt));
         m.vy = lerp(m.vy, -ny * m.speed, 1 - Math.exp(-4 * dt));
-        moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+        moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
       } else {
         // blind: path around walls toward the target
         followMonsterPath(m, dt, dun, tgt);
@@ -444,7 +445,7 @@ function updateMonsters(dt, dun, P) {
         m.path = null;
         m.vx = lerp(m.vx, nx * m.speed, 1 - Math.exp(-4 * dt));
         m.vy = lerp(m.vy, ny * m.speed, 1 - Math.exp(-4 * dt));
-        moveWithCollision(m, m.vx * dt, m.vy * dt, m.r, dun);
+        moveWithCollision(m, m.vx * dt, m.vy * dt, m.moveR || m.r, dun);
       } else {
         followMonsterPath(m, dt, dun, tgt);
       }
