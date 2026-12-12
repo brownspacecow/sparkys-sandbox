@@ -57,19 +57,45 @@ const Input = {
   rightClick: null,
   joystick: { x: 0, y: 0 },     // B-013: touch drag → direct steering (screen space, -1..1)
   init(canvas) {
+    // B-041 (user report: "click and drag controls should work"): mouse
+    // drag-steer mirrors the touch joystick. The click order still fires on
+    // mousedown (instant response — the character starts walking at once);
+    // crossing the 12px drag threshold activates steering, which cancels the
+    // walk (world.js joystick branch) and takes over; mouseup ends it. A
+    // press that never crosses the threshold is just the click it already was.
+    const MouseDrag = { down: false, sx: 0, sy: 0 };
+    const endMouseDrag = () => {
+      if (!MouseDrag.down) return;
+      MouseDrag.down = false;
+      Input.joystick.x = 0; Input.joystick.y = 0;
+    };
     canvas.addEventListener("mousemove", (e) => {
       const r = canvas.getBoundingClientRect();
       Input.mouse.x = e.clientX - r.left;
       Input.mouse.y = e.clientY - r.top;
+      if (MouseDrag.down) {
+        const dx = Input.mouse.x - MouseDrag.sx, dy = Input.mouse.y - MouseDrag.sy;
+        const d = Math.hypot(dx, dy);
+        if (d > 12) { // same threshold + 60px cap as the touch joystick
+          const m = Math.min(d, 60) / 60;
+          Input.joystick.x = (dx / (d || 1)) * m;
+          Input.joystick.y = (dy / (d || 1)) * m;
+        }
+      }
     });
     canvas.addEventListener("mousedown", (e) => {
       const r = canvas.getBoundingClientRect();
       Input.mouse.x = e.clientX - r.left;
       Input.mouse.y = e.clientY - r.top;
-      if (e.button === 0) Input.leftClick = { px: Input.mouse.x, py: Input.mouse.y };
+      if (e.button === 0) {
+        Input.leftClick = { px: Input.mouse.x, py: Input.mouse.y };
+        MouseDrag.down = true; MouseDrag.sx = Input.mouse.x; MouseDrag.sy = Input.mouse.y;
+      }
       else if (e.button === 2) Input.rightClick = { px: Input.mouse.x, py: Input.mouse.y };
     });
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener("mouseup", (e) => { if (e.button === 0) endMouseDrag(); });
+    window.addEventListener("blur", endMouseDrag); // a release outside the window can't strand the stick
     // B-013 touch: tap = left-click (move / attack / pick up); drag = virtual joystick
     const Touch = { active: null };
     canvas.addEventListener("touchstart", (e) => {

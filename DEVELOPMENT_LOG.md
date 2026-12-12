@@ -3262,3 +3262,41 @@ now in scope); real-device mobile feedback; arena rim torches (cheap polish).
 **Next priorities:** B-032 robustness soak; real-device mobile feedback; arena
 rim torches; possible follow-up — surface sockets on GROUND drops (alt-text /
 glint) if players still miss them.
+
+---
+
+## Cycle 38 — 2026-12-12 — B-041: click-and-drag steering (USER REPORT)
+
+**Changed:**
+- **User report:** "click and drag controls should work." The mouse had no
+  drag handling whatsoever — mousedown fired the click order and nothing
+  happened after (the B-013 touch drag-steer existed, but the mouse was
+  second-class: no way to steer with it at all).
+- **Fix (core.js): mouse drag-steer mirrors the touch joystick.** The click
+  order still fires on mousedown (instant response — the character starts
+  walking at once); crossing the 12px drag threshold activates the same
+  steering (world.js's joystick branch cancels the walk and takes over; same
+  60px magnitude cap); mouseup or window blur ends it (a release outside the
+  window can't strand the stick). The right button stays skill-only (right-
+  drags don't steer). A press that never crosses the threshold is just the
+  click it already was.
+- No world.js change (the joystick steering branch is shared) and no touch
+  handler change — the B-013 path stays untouched, already real-device-hard
+  (preventDefault + passive:false on all three handlers; touch-action:none +
+  user-select:none in CSS).
+
+**Results (headless playtest with REAL CDP input events, 0 JS errors):**
+- Right-drag: joystick [1,0], path cleared (0 — steering cancels the walk),
+  player moved +3.14/−3.0 tiles (screen-right, the exact iso projection of a
+  rightward drag); release → joystick [0,0], movement stopped.
+- 5px wiggle: no steering (joystick [0,0]); the press's click order survived
+  (path 7).
+- Plain click: path set — click-to-move unharmed.
+- Right press + drag: bolt cast (mp 50→30), joystick stayed [0,0] — right
+  button is skill-only.
+- Touch smoke: drag → joystick [1,0] + touch-device class; end → [0,0].
+- `node --check` clean.
+
+**Next priorities:** B-032 robustness soak; real-device mobile + mouse
+feedback; arena rim torches; possible follow-up — surface sockets on ground
+drops if players still miss them.

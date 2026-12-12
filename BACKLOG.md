@@ -12,6 +12,18 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-041 (cycle 38): click-and-drag steering — USER REPORT.** "click and drag
+  controls should work." The mouse had no drag handling at all — a press fired
+  the click order and nothing more (touch drag-steering existed since B-013,
+  but the mouse was second-class). Fix: mouse drag-steer mirrors the touch
+  joystick — the click order still fires on mousedown (instant response),
+  crossing the 12px drag threshold activates the same steering (cancels the
+  walk), mouseup/blur ends it; right button stays skill-only. Verified with
+  real CDP events: right-drag → joy [1,0], path cleared, player moved screen-
+  right (+3.14/−3.0 tiles), release resets; 5px wiggle doesn't steer; plain
+  click still paths; right press+drag cast the bolt (mp 50→30) with no
+  steering; touch smoke intact; 0 errors. See DEVELOPMENT_LOG cycle 38.
+
 - **B-040 (cycle 37): sockets you can actually find — USER REPORT.** "I played
   a few runs and never found an item with sockets." Diagnosis: the rolls were
   working fine (28% + 2%/depth, seeded RNG, preserved through identify) — but
