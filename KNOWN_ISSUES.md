@@ -232,6 +232,16 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [med] **No visible mouse cursor on desktop** — the canvas set `cursor:none`
+  (since v0.1) and nothing drew a pointer to replace it (`drawCursor` only
+  paints hover aids: the faint tile diamond and the monster ellipse), so the
+  play area had no cursor at all while click-to-move, click-to-pickup and
+  shrine trading are pointer-driven; the `body.touch-device` override had
+  restored it on touch only. Reported by the user, fixed cycle 32 (B-033):
+  `#game` now uses `cursor:default` and the redundant touch override is gone.
+  Judgment: system cursor over a custom glyph (one cursor system, D2-faithful);
+  hover aids kept as the aiming layer. Verified: computed cursor `default` in
+  menu + in-run, both hover branches live-exercised, 0 JS errors.
 - [low] A warden woken by the pack-alert loop got no announcement — no
   AWAKENS banner, roar or shake; it just started chasing (the announcement
   lived in updateBossAI's idle branch; the pack alert at monsters.js:322 set

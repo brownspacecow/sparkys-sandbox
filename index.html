@@ -15,7 +15,12 @@
   html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
     user-select:none;-webkit-user-select:none;touch-action:none}
-  #game{position:fixed;inset:0;display:block;cursor:none}
+  /* B-033 (user report, cycle 32): the canvas used to set cursor:none with no
+     pointer glyph drawn to replace it — on desktop the play area had NO visible
+     cursor at all (drawCursor only paints hover aids: the faint tile diamond and
+     the monster ellipse). D2 shows the system cursor, so this restores it; the
+     hover aids stay as the aiming layer on top. */
+  #game{position:fixed;inset:0;display:block;cursor:default}
   .hidden{display:none !important}
   .serif{font-family:Georgia,"Times New Roman",serif}
 
@@ -338,7 +343,10 @@
   .sysbtn.muted{color:#57506a;text-decoration:line-through}
   .skill,.slot{pointer-events:auto;cursor:pointer}
   .skill:active,.slot:active{transform:translateY(1px)}
-  body.touch-device #game{cursor:default}
+  /* B-033: the old `body.touch-device #game{cursor:default}` override existed
+     only to undo `cursor:none` on touch devices; the base rule now shows the
+     cursor everywhere, so the override is gone (the .key-hiding rule below is
+     the touch-device rule that remains). */
   body.touch-device .skill .key,body.touch-device .slot .key{display:none}
   @media (max-width:900px),(max-height:520px){
     .orb{width:74px;height:74px}

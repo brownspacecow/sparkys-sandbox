@@ -12,6 +12,19 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-033 (cycle 32): the mouse cursor, made visible — USER REPORT.** The
+  canvas carried `cursor:none` since v0.1 and nothing replaced it — `drawCursor`
+  only paints hover aids (the faint tile diamond + the red monster ellipse),
+  so on desktop the play area had NO visible cursor at all; the touch-device
+  override had been papering over it on touch only. Fixed by restoring the
+  system cursor (`cursor:default` on `#game`) and deleting the now-redundant
+  touch override. Judgment: restore the OS cursor rather than draw a custom
+  pointer glyph (a second cursor system over canvas + DOM UI for the same
+  outcome); the hover aids stay as the aiming layer on top. Verified: computed
+  cursor `default` in menu AND in-run, both `drawCursor` branches exercised by
+  real mousemove events, touch-device toggle safe, screenshot vision-clean,
+  0 JS errors. See DEVELOPMENT_LOG cycle 32.
+
 - **B-030 (cycle 31): the pack-woken warden announces itself.** The warden's
   wake announcement (roar + "NAME AWAKENS" banner + shake) extracted into one
   shared channel, `announceWardenWake(m)` in bosses.js, called by BOTH wake

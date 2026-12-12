@@ -2922,3 +2922,80 @@ probes keep finding, and a soak would surface them systematically while
 seeding the ledger. Beyond that, audit-driven cycles until real playtest or
 ledger signal arrives; v1.0's remaining items (balance via death telemetry,
 audio sign-off, touch tuning) still wait on real-player data or human ears.
+
+---
+
+## Cycle 32 — 2026-12-12 — B-033: the mouse cursor, made visible (USER REPORT)
+
+**Changed:**
+- **index.html** — `#game{...cursor:none}` → `cursor:default`. The canvas hid
+  the OS pointer and nothing replaced it: `drawCursor` (js/render.js) only
+  paints hover AIDS — the faint tile diamond (alpha 0.22) and the red monster
+  ellipse — neither of which is a pointer at the mouse position. On desktop
+  the play area therefore had NO visible cursor at all.
+- **index.html** — removed the now-redundant `body.touch-device #game{cursor:default}`
+  override; it existed solely to undo `cursor:none` on touch devices, and the
+  base rule now shows the cursor everywhere. The `.key`-hiding touch rule is
+  untouched. No JS changed.
+
+**Why:** mid-cycle user report: "On desktop I don't see a mouse cursor."
+A user-reported playability defect outranks the backlog — click-to-move,
+click-to-pickup and shrine trading are all pointer-driven, and a player who
+cannot see the pointer cannot aim, loot, or trade. **Recorded judgment:
+restore the system cursor rather than draw a custom pointer glyph.** A
+visible cursor is what D2-class ARPGs ship (the cursor is always visible);
+a hand-drawn glyph would add a second cursor system (canvas glyph + DOM UI
+overlays), freeze/stale-tracking risks over HUD elements, and new rendering
+surface — all for the same user-visible outcome. The in-world hover aids
+(tile diamond, monster ellipse, take-me rings, hover labels) stay exactly as
+they are: they are the aiming layer ON TOP of the cursor, not a replacement.
+This was the audit finding that reshaped the cycle — B-032 (the soak) stays
+ranked #1 for the next cycle.
+
+**Results (all green):**
+- `node --check js/*.js` clean (no JS touched).
+- Browser (local server, `Page.bringToFront`, window error hook):
+  - Menu AND in-run: `getComputedStyle(#game).cursor === "default"` (was
+    `"none"`); the menu overlay keeps its own visible cursor.
+  - Real `mousemove` events over the player's tile (diamond branch) and over
+    a live imp (red-ellipse branch) — `drawCursor` exercised both paths,
+    `Input.mouse`/`Input.world` tracking intact, error array EMPTY.
+  - `touch-device` class toggle still safe (cursor `default` either way —
+    the removed override was a no-op, as recorded).
+  - Screenshot vision-reviewed: scene, HUD, orbs, minimap all render clean;
+    no corruption. (Note: the OS cursor itself never appears in CDP
+    screenshots — it is an OS-level overlay; the computed style + live
+    event probes are the mechanism-level verification.)
+- Deployed to Pages and verified live (curl + grep marker).
+
+**Next priorities:** B-032 (automated robustness soak) stays the top-ranked
+unblocked item — this cycle did the full API reconnaissance for it, recorded
+here so the next cycle implements fast:
+- Harness shape: `tests/soak.js` loaded via `<script>` tag from the local
+  server (classic script → sees all global lexical bindings: GAME, P,
+  monsters, minions, groundItems, the cast functions, UI, AudioEngine).
+  Exposes `window.__emberSoak.run({classes, seeds, wipe})`, an async phase
+  runner with a `progress` object for polling, window error/unhandledrejection/
+  console.error capture, and per-phase invariant checks (finite P/monster
+  coords, entity caps, dungeon-present-while-playing).
+- Phase plan per (class × seed): start run (override `GAME.seed` +
+  `loadDepth(1)` for a deterministic dungeon) → natural wake + melee
+  (`P.target = m`, keepAlive hp top-up every ~80 ms tick) → promote a monster
+  to a full-affix champion (fire/frost/storm/stoneskin/swift) and let it
+  wake naturally → level-8 skill sweep per class (ember: bolt/nova; bone:
+  summon/armor/explosion-after-a-kill; ranger: shot/volley/windstep/impale)
+  → loot loop (champion pinata drops, walk-over consumables, synthetic
+  canvas-mousedown click-pickup with direct-pickup fallback, identify,
+  socket, set-piece equip, equip/drop/unequip churn) → shrine (openShop,
+  buy, salvage, rune-bound refusal, closeShop) → `loadDepth(2..10)` with the
+  Whisperer fought at 5 (wake by sight, enrage + summon waves at low hp,
+  kill → ward shatter + torment unlock) and the King at 10 (ember-rain zones
+  seen, kill → victory overlay → newRun) → death paths (hurtPlayer hit-death
+  + burn-death, ledger assertions, Rise Again) → UI flows (real KeyboardEvent
+  Tab/I/Esc, codex from pause, synthetic click-to-move through the mousedown
+  pipeline with monster/item/shrine-avoiding destination filter) → telemetry/
+  bestiary/chronicle read-only sweeps. End: `quitToMenu()`, optional storage
+  wipe. Budget guard (abort after N minutes) + hard-fail threshold on error
+  count. 3 classes × 2 seeds ≈ 5 min wall time.
+- Beyond that: audit-driven cycles until real playtest or ledger signal;
+  v1.0's remaining items still wait on real-player data or human ears.
