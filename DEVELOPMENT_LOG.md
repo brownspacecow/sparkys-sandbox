@@ -2593,3 +2593,105 @@ window) rides the ledger once real runs accumulate — the telemetry already
 tracks its class + variant loadouts. v1.0's remaining items (balance via
 death telemetry, audio sign-off, touch tuning) all wait on real-player
 data or human ears.
+
+---
+
+## Cycle 29 — 2026-12-12 — B-027 + B-028: HUD level freshness + the Codex
+
+**Changed:**
+- **B-027 implemented (the five-minute fix)** — `killMonster` (js/monsters.js)
+  now calls `UI.updateTop()` AFTER `gainXp` instead of before, so a kill that
+  levels the player shows the new "Lv N" this very frame. Pre-existing wart
+  logged cycle 28 and tracked as backlog B-027; one-line reorder, zero risk.
+  The banner ("LEVEL 2") and unlock toasts already fired on time — only the
+  HUD label lagged until the next kill/gold/depth refresh.
+- **B-028 implemented — the Codex, a data-driven reference screen.** The
+  KNOWN_ISSUES gap ("no player-facing bestiary preview of what a champion's
+  affixes mean; a codex could ride a later UI cycle") is now filled. New file
+  js/codex.js renders six sections — The Descent, The Rarity Ladder,
+  Champions, Runes, Set Pieces, The Tiers — every number and name pulled from
+  the LIVE game tables (RARITY_COLOR, CHAMP_AFFIXES, RUNES/RUNE_IDS, SETS,
+  TIERS/TIER_IDS, zoneName, tierUnlocked), so the codex can never drift from
+  the game it describes. Files touched: js/codex.js (new), js/ui.js (element
+  ref + showScreen toggle + three button wires), js/main.js (handleGlobalKeys
+  guard: Esc/P closes the codex, M mutes, I/Tab/skills swallowed), index.html
+  (codex overlay + CSS + menu button + pause button + script tag).
+  - **Reachability**: a "The Codex" button on the menu (below The Chronicle)
+    AND a "Codex" button on the pause screen — so a player can read up on a
+    champion mid-run without dying to it first. The back button returns to
+    whichever screen opened it ("Back to the menu" / "Back to the pause"),
+    and opening it from pause keeps the run frozen (state stays "paused").
+  - **Effect texts are deliberately qualitative** where they quote inline
+    constants (frost ×0.55 slow, stoneskin ×1.9 hp, swift ×1.32 speed, storm
+    zap cadence) — a comment at each row names the source constant, so the
+    prose can't silently contradict a future rebalance. Ring radii, rune
+    stats, set bonuses and tier multipliers are read straight from the tables.
+
+**Why:** The backlog re-ranked after cycle 28 put B-027 (the cheapest live
+improvement) at #1. B-023b (set pity) and B-020 (floor cache) stayed parked —
+one needs a playtest/ledger signal that hasn't arrived, the other needs
+GPU-verified hardware. With two ranked items blocked, the cycle took the
+one-line fix plus the highest-value unblocked gap: the codex, which the
+onboarding cycles (26/27) had been circling and KNOWN_ISSUES had explicitly
+deferred to "a later UI cycle." It is the single highest-ROI teaching surface
+left — it turns every hidden system (rarities, champion auras, runes, sets,
+tiers) into readable reference without touching balance.
+
+**Results (node + headless browser playtest, all green, 0 JS errors):**
+- `node --check js/*.js` clean (16 files, codex.js included). Static probe
+  PASS: every global codex.js references is defined in the game files, no
+  undefined globals used, all five new DOM ids present, codex.js loaded by
+  index.html, and the B-027 reorder verified (gainXp before updateTop inside
+  killMonster).
+- **B-027 live**: a real level-up kill through `damageMonster` flipped the
+  HUD "Lv 1" → "Lv 2" in the same frame (labelBefore "Lv 1", labelAfter
+  "Lv 2"), banner "LEVEL 2" fired, kills 0→1, xp bar reset — the stale-label
+  window is gone.
+- **Codex, menu path**: opened, all six section headers present, body 7.8 KB;
+  vision-reviewed top (rarity ladder + champions), middle (runes) and bottom
+  (sets + tiers) — every rune glyph renders as a distinct filled shape in its
+  color (◆▲●✦■✚ — **no tofu**), aura ring radii read from the table
+  (~1.9/2.3/4.5 tiles), set bonus tiers and tier multipliers + locked hints
+  all correct, back button returns to the menu.
+- **Codex, pause path + key guard**: Esc→pause, open codex (back label flips
+  to "Back to the pause"), press I → inventory stays closed, press Tab →
+  automap stays closed (state stays "paused"), Esc → codex closes back to the
+  pause screen (run still frozen), Esc → resume to playing. All transitions
+  exact, overlays never stack.
+- **Regressions**: Tab automap opens/closes, I inventory opens/closes,
+  click-to-move walked the player 0.93 tiles to the click point, Cinder Bolt
+  spends mana (35→27.5), Immolate Nova correctly refuses at Lv2 with its
+  "unlocks at level 4" toast, Chronicle still opens/closes, menu fits at
+  1440×741 (scrollable, Codex button stacked cleanly under Chronicle) and at
+  an 812×375 emulated viewport, a fresh run boots to depth 1 at full hp.
+  `GAME.state` "playing" throughout the combat probes; error array empty at
+  every checkpoint and at the final sweep.
+- Test hygiene: local server (port 8741) started + killed, probe file removed
+  from scratch, no stray browser storage touched; working tree limited to
+  index.html + js/{monsters,ui,main,codex}.js + the four standing docs.
+
+**Judgment calls (recorded):**
+- **Codex is reference, not a bestiary** — it explains what each system does
+  (what an Ember Aura does, what a rune attunes) but does not track which
+  specific champions/runes/sets the player has *seen*. A seen/unseen codex
+  would need per-run persistence and is new scope; the static reference is
+  the ROI-positive core and ships now. Noted as a possible follow-up.
+- **Qualitative effect prose over exact constants** — quoting "×1.9 life" or
+  the zap cadence verbatim would make the codex a second source of truth that
+  can drift on the next balance pass. The prose names the behaviour and the
+  source constant lives in a code comment; the table-driven numbers (rings,
+  runes, sets, tiers) are the only exact figures shown, and those read live.
+- **Reachable from pause, not just menu** — the whole point of reading up on
+  a champion is before fighting it, and a menu-only codex can't be opened
+  mid-run. The pause entry reuses the existing frozen state (no new game
+  state), so it cost one button + one branch in handleGlobalKeys.
+
+**Next priorities:** the backlog is thin after this cycle — B-023b (set
+pity/missing-piece bias) and B-020 (floor cache) remain parked pending a
+playtest/ledger signal and GPU hardware respectively. The codex opens a new
+question worth ranking next cycle: whether a **seen/unseen bestiary layer**
+(track which champions, runes, sets and uniques the player has actually
+encountered, persist across runs) is worth building on top of the static
+reference, or whether the static codex already covers the teaching need.
+v1.0's remaining items (balance via death telemetry, audio sign-off, touch
+tuning) still wait on real-player data or human ears.

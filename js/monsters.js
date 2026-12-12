@@ -510,9 +510,12 @@ function killMonster(m) {
   bloodBurst(m.x, m.y, m.champion ? 40 : 20);
   burstParticles(m.x, m.y, MTYPES[m.type] ? MTYPES[m.type].color : "#8a5a3a", 10, 2.2);
   P.kills++;
-  UI.updateTop(); // keep the kills/level HUD fresh (was stale until next gold pickup)
   // B-012b: the crueler the tier, the richer the xp
   gainXp(Math.round((m.xp + (m.champion ? m.champion.xpBonus || 0 : 0)) * tierOf(GAME.tier).xp), m.x, m.y);
+  // B-027: refresh the HUD AFTER gainXp — a kill that levels the player must
+  // show the new "Lv N" this very frame (before, the label went stale until
+  // the next kill/gold/depth refresh; the banner and unlock toasts were fine)
+  UI.updateTop();
   // B-005: bosses have their own death beat + loot; regulars drop normally
   if (m.boss) { bossLoot(m); onBossDeath(m); } else dropLoot(m);
 }

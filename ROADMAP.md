@@ -71,7 +71,10 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       (B-013). Onboarding landed cycle 26 (B-024) — contextual first-run
       hints for the post-cycle-9 loot systems — and cycle 27 (B-026)
       extended it to the combat/depth half (champion wakes, warden floors,
-      difficulty tiers, the automap). Remaining: balance via
+      difficulty tiers, the automap); cycle 29 (B-028) added the Codex, a
+      data-driven reference screen for every hidden system (rarities,
+      champion auras, runes, sets, tiers), from the menu and mid-run from
+      the pause screen. Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

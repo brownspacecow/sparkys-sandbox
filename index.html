@@ -218,6 +218,16 @@
   #menu-daily{color:#57506a;font-size:.72rem;letter-spacing:.05em;margin-top:-8px}
   #menu-daily b{color:var(--gold-dim)}
   #btn-chronicle{padding:7px 20px;font-size:.7rem;letter-spacing:.2em}
+  /* B-028: the Codex — data-driven reference (renderCodex in js/codex.js) */
+  #btn-codex{padding:7px 20px;font-size:.7rem;letter-spacing:.2em}
+  #codex-body{width:min(780px,94vw);max-height:62vh;overflow-y:auto;text-align:left}
+  .cx-h{font-size:.62rem;letter-spacing:.22em;text-transform:uppercase;color:var(--ember);
+    margin:16px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+  .cx-p{color:var(--dim);font-size:.72rem;line-height:1.55;margin:4px 0 8px}
+  .cx-row{display:flex;gap:10px;align-items:baseline;font-size:.72rem;color:var(--text);padding:3px 0;line-height:1.45}
+  .cx-glyph{width:18px;text-align:center;flex:none;font-size:.9rem}
+  .cx-name{flex:none;min-width:132px;font-weight:700}
+  .cx-row .cx-desc{color:var(--dim)}
   #chronicle-body{width:min(780px,94vw);max-height:58vh;overflow-y:auto;text-align:left}
   .hof-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
   .hof-card{background:rgba(14,11,20,.8);border:1px solid var(--line);border-radius:10px;padding:10px 12px;text-align:center}
@@ -442,6 +452,7 @@
   <div class="tier-row" id="tier-row" title="Difficulty tiers — slay the wardens to unlock the crueler depths"></div>
   <div id="menu-daily"></div>
   <button class="btn ghost" id="btn-chronicle">The Chronicle</button>
+  <button class="btn ghost" id="btn-codex" title="Rarities, champions, runes, sets and tiers — everything the depths teach">The Codex</button>
   <div id="menu-best"></div>
   <div id="menu-ledger"></div>
   <div class="credit">built by sparky · <a href="neon-void/">previously: NEON VOID ↗</a> · <a href="https://github.com/brownspacecow/sparkys-sandbox">source</a></div>
@@ -450,6 +461,7 @@
 <div class="overlay hidden" id="pause">
   <div class="game-title" style="font-size:2.6rem">PAUSED</div>
   <button class="btn" id="btn-resume">Resume</button>
+  <button class="btn ghost" id="btn-codex-pause" title="Rarities, champions, runes, sets and tiers">Codex</button>
   <button class="btn ghost" id="btn-quit-menu">Abandon run</button>
 </div>
 
@@ -475,6 +487,13 @@
  <button class="btn ghost" id="btn-chronicle-back">Back to the menu</button>
 </div>
 
+<div class="overlay hidden" id="codex">
+ <div class="game-title" style="font-size:2.5rem">THE CODEX</div>
+ <div class="game-sub">what the depths teach — read it before it reads you</div>
+ <div id="codex-body"></div>
+ <button class="btn ghost" id="btn-codex-back">Back to the menu</button>
+</div>
+
 <script src="js/core.js"></script>
 <script src="js/dungeon.js"></script>
 <script src="js/items.js"></script>
@@ -489,6 +508,7 @@
 <script src="js/ui.js"></script>
 <script src="js/telemetry.js"></script>
 <script src="js/chronicle.js"></script>
+<script src="js/codex.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

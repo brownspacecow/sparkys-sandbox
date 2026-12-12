@@ -36,6 +36,7 @@ const UI = {
       deadTitle: $("dead-title"), btnAgain: $("btn-again"),
       dCause: $("d-cause"), menuLedger: $("menu-ledger"), // B-011
       chronicle: $("chronicle"), menuDaily: $("menu-daily"), // B-012
+      codex: $("codex"), // B-028: the codex reference screen
       tierRow: $("tier-row"), // B-012b: difficulty tier picker
       shopPanel: $("shop-panel"), shopGold: $("shop-gold"), shopRows: $("shop-rows"), // B-018
       salvageList: $("salvage-list"), // B-021: the salvage bench
@@ -46,6 +47,10 @@ const UI = {
     $("btn-daily").addEventListener("click", () => { AudioEngine.init(); newRun(null, "daily"); }); // B-012: the day's fixed seed
     $("btn-chronicle").addEventListener("click", () => { renderChronicle(); UI.showScreen("chronicle"); AudioEngine.sfx.uiClick(); }); // B-012
     $("btn-chronicle-back").addEventListener("click", () => { UI.showScreen("menu"); UI.updateBest(); AudioEngine.sfx.uiClick(); }); // B-012
+    // B-028: the Codex — menu reference + mid-run reference from the pause screen
+    $("btn-codex").addEventListener("click", () => openCodex("menu"));
+    $("btn-codex-pause").addEventListener("click", () => openCodex("pause"));
+    $("btn-codex-back").addEventListener("click", () => closeCodex());
     // B-013 system buttons — touch-first, handy on desktop too
     $("btn-sys-pause").addEventListener("click", () => {
       if (GAME.state === "playing") pauseGame();
@@ -494,6 +499,7 @@ const UI = {
     this.el.pause.classList.toggle("hidden", name !== "pause");
     this.el.dead.classList.toggle("hidden", name !== "dead");
     this.el.chronicle.classList.toggle("hidden", name !== "chronicle"); // B-012
+    this.el.codex.classList.toggle("hidden", name !== "codex"); // B-028
     // B-018: the shop keeps the HUD visible, like the inventory does
     this.el.hud.style.display = name === "none" || name === "inv" || name === "shop" ? "block" : "none";
     if (name === "none" || name === "inv" || name === "shop") this.el.hud.style.display = "block";

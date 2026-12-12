@@ -5,11 +5,32 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-027 | **HUD level-label freshness** — move the `UI.updateTop()` call in `killMonster` AFTER `gainXp` (js/monsters.js) | The five-minute fix cycle 28 logged: a level-up kill currently shows the stale "Lv N" until the next kill/gold/depth refresh. One-line reorder, zero risk, real polish (Pillar 1: the HUD should tell the truth the moment it changes). | todo |
+| 1 | B-029 | **Codex seen/unseen bestiary layer** (candidate) — track which champions, runes, set pieces and uniques the player has actually encountered (persist across runs) and mark them in the Codex | The static Codex (B-028, cycle 29) answers "what does it do"; the seen/unseen layer adds the collection pull and the "what haven't I faced yet" dread a real bestiary gives. Needs a small encounter-tracking hook + persistence; rank above B-023b only once Codex playtest feedback says players want more. | todo (candidate — awaiting Codex playtest signal) |
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-028 (cycle 29): the Codex — a data-driven reference screen.** Six
+  sections (The Descent, Rarity Ladder, Champions, Runes, Set Pieces, The
+  Tiers) rendered from the LIVE game tables (RARITY_COLOR, CHAMP_AFFIXES,
+  RUNES, SETS, TIERS, zoneName) so it can never drift from the game; effect
+  prose stays qualitative where it would quote inline constants (source
+  named in code comments). Reachable from the menu AND the pause screen (run
+  stays frozen; back button returns to whichever opened it; Esc closes, I/Tab
+  swallowed while open). Fills the KNOWN_ISSUES "no player-facing bestiary
+  preview" gap. Verified: static probe (refs/DOM ids/load order/B-027 order),
+  all six sections + glyphs vision-reviewed (no tofu), menu + pause paths,
+  key-guard transitions exact, Tab/I/click-to-move/bolt/nova-gate/Chronicle
+  regressions, menu fit at 1440×741 + 812×375, 0 JS errors. See
+  DEVELOPMENT_LOG cycle 29.
+
+- **B-027 (cycle 29): HUD level-label freshness.** `killMonster` now refreshes
+  the HUD AFTER `gainXp`, so a level-up kill shows the new "Lv N" the same
+  frame instead of waiting for the next kill/gold/depth refresh (the banner
+  and unlock toasts were never affected). One-line reorder. Verified live:
+  a real level-up kill flipped "Lv 1" → "Lv 2" instantly. See DEVELOPMENT_LOG
+  cycle 29.
 
 - **B-025 (cycle 28): the third original class — Duskshot, precision/ranged.**
   The roster's first ranged archetype: a frail, high-crit huntress whose

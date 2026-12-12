@@ -15,12 +15,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   `ARROW_RANGE` + the cast-function constants in js/world.js, the variant
   table in js/classes.js; the ledger tracks the class + variant loadouts, so
   real tuning data accumulates from the first Duskshot run.
-- [low] The HUD level label can go stale after a level-up kill — `killMonster`
-  calls `UI.updateTop()` BEFORE `gainXp` (js/monsters.js), so a kill that
-  levels the player shows the old "Lv N" until the next kill/gold pickup/depth
-  change (pre-existing since cycle 6; cosmetic, self-healing; the banner and
-  unlock toasts still fire on time). One-line lever: move the `updateTop()`
-  call after `gainXp`. Tracked as backlog B-027.
+- [low] The Codex (cycle 29, B-028) is probe- and vision-verified but
+  unplaytested — every rendered number comes from the live game tables and
+  the menu/pause paths are exact, but the *feel* needs live play: does the
+  menu button findable below the fold on short viewports hurt discoverability
+  (the menu scrolls at 741 px height), is the pause entry the right mid-run
+  moment, does the reference actually get read? Knobs: the `btn-codex`
+  placement in index.html, the `renderCodex` sections in js/codex.js.
 - [low] The B-026 combat/depth hints are probe-verified but unplaytested
   (cycle 27) — the four new hints (champion wake / warden-floor arrival /
   tier run-start / first Tab open) fire at the right moments, dedupe
@@ -150,9 +151,12 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   overlapping zaps from multiple storm champions partially absorb each other.
   Deliberate (prevents zap-lock); the cycle-15 ledger can now weigh it —
   revisit if death causes show storm champions over-represented.
-- [low] Champion affixes are random per spawn — no player-facing "bestiary"
-  preview of what a champion's affixes mean yet. Rings/labels teach it
-  implicitly; a codex could ride a later UI cycle.
+- [low] Champion affixes are random per spawn — there is still no in-run
+  per-champion preview of what THIS champion's affixes mean before it wakes;
+  the cycle-29 Codex (B-028) covers the general "what does each affix do"
+  need (menu + pause), and a hover/inspect surface for a specific champion
+  is the remaining sliver. A seen/unseen bestiary layer is backlog B-029
+  (candidate, awaiting Codex playtest signal).
 - [low] Bone Choir's Corpse Explosion needs a corpse within 5.5 tiles — on a
   fresh depth with nothing dead yet the skill is unusable until the first
   kill. By design (necromancer loop), but a "bone shard" fallback could be
@@ -220,6 +224,19 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] The HUD level label could go stale after a level-up kill — `killMonster`
+  called `UI.updateTop()` BEFORE `gainXp` (js/monsters.js), so a kill that
+  leveled the player showed the old "Lv N" until the next kill/gold/depth
+  refresh (pre-existing since cycle 6; cosmetic, self-healing; the banner and
+  unlock toasts always fired on time). Fixed cycle 29 (B-027): the `updateTop()`
+  call moved AFTER `gainXp`, so the label is truthful the same frame. Verified:
+  a real level-up kill flipped "Lv 1" → "Lv 2" instantly (cycle-29 probe).
+- [low] No player-facing reference for what the game's hidden systems do —
+  fixed cycle 29 (B-028): the Codex, a six-section reference screen (descent,
+  rarity ladder, champions, runes, set pieces, tiers) rendered from the live
+  game tables, reachable from the menu and the pause screen. See the
+  champion-affixes entry above for the sliver that remains (per-champion
+  preview) and backlog B-029 for the seen/unseen bestiary candidate.
 - [low] Attunement was invisible to fresh players — starter weapons have
   0 sockets, so a first rune in the pouch taught nothing — fixed cycle 26
   (B-024): the first-rune guidance toast (the exact cheap lever this entry

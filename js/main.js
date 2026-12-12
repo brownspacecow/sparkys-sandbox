@@ -441,6 +441,15 @@ function handleInput() {
 // keys that must work outside the "playing" state (inventory, pause, mute)
 function handleGlobalKeys() {
   const k = Input.keys;
+  // B-028: the codex owns the screen while open — Esc/P closes it (back to
+  // the pause screen, the run stays frozen), M still mutes, everything else
+  // (I/Tab/skills) is swallowed so nothing opens behind the overlay
+  if (codexIsOpen()) {
+    if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); }
+    if (k.Escape || k.KeyP) { k.Escape = false; k.KeyP = false; closeCodex(); }
+    k.KeyI = k.Tab = false;
+    return;
+  }
   // B-018: the shop panel owns the screen — I/esc/P/Tab all close it
   if (GAME.state === "shop") {
     if (k.KeyI || k.Escape || k.KeyP || k.Tab) {
