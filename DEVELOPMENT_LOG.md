@@ -3300,3 +3300,40 @@ glint) if players still miss them.
 **Next priorities:** B-032 robustness soak; real-device mobile + mouse
 feedback; arena rim torches; possible follow-up — surface sockets on ground
 drops if players still miss them.
+
+---
+
+## Cycle 39 — 2026-12-12 — B-042: hover comparison (USER REPORT)
+
+**Changed:**
+- **User report:** "hovering an item in the inventory should compare it to
+  the currently equiped item."
+- **ui.js `showTooltip`:** identified inventory gear now gets a
+  "vs <worn item>" section between the socket strip and the flavor line:
+  per-stat-group deltas — Damage and Fire as combined min/max ranges
+  ("+2 / +4"), plus Defense, Life, Mana, Critical, Movement, Life steal —
+  colored green (+) / red (−) D2-style, with a grey "Stats identical" line
+  when nothing differs (the swap is set/cosmetic-driven).
+- **Guardrails:** the worn item itself never compares (identity check vs
+  `P.equip` — it IS the baseline); an empty slot shows nothing (equipping
+  into it is a pure gain); unidentified gear never compares (the unid branch
+  returns before the section — no stat leaks); rings compare against the worn
+  ring (ringA preferred, else ringB).
+- **index.html:** `.tt-compare` / `.tt-cmp-*` styles mirror the `.tt-set`
+  block (border-top separator, Georgia header; green #8fd694 matches the set
+  bonus green; muted red #e0645a; dim grey for identical).
+
+**Results (headless playtest, 0 JS errors):**
+- Better weapon vs starter: "vs Worn Sword" + Damage "+2 / +4", Defense
+  "+2", Critical "+3%" — all green, exact delta math ✓.
+- Equipped-item hover: no section ✓. Unidentified: no section ✓. Empty slot:
+  no section ✓.
+- Ring maps to the worn ringA: "vs Old Band", Life "+6", Critical "+2%" ✓.
+- Identical stats: "Stats identical" ✓.
+- Real hover (CDP mousemove onto an inventory cell): the tooltip renders the
+  section at the cursor ✓ (screenshot reviewed: clean layout, green rows).
+- `node --check` clean.
+
+**Next priorities:** B-032 robustness soak; real-device mobile + mouse
+feedback; arena rim torches; possible follow-ups — sockets on ground drops,
+comparison for salvage previews at the shrine.

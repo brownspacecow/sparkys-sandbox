@@ -451,6 +451,47 @@ const UI = {
       }
       html += "</div>";
     }
+    // B-042 (user report): hover comparison — an inventory item is measured
+    // against the gear currently wearing that slot (D2's green/red read).
+    // The worn item itself doesn't compare (it IS the baseline); an empty
+    // slot shows nothing (equipping into it is a pure gain); unidentified
+    // gear never compares (the unid branch returned above — no stat leaks).
+    if (!EQUIP_SLOTS.some((sl) => P.equip[sl] === it)) {
+      const cmpKey = it.slot === "ring" ? (P.equip.ringA ? "ringA" : "ringB") : it.slot;
+      const cur = P.equip[cmpKey];
+      if (cur && !cur.unid) {
+        const rows = [];
+        const range = (label, mn, mx) => {
+          const a = Math.round(it.stats[mn] || 0), b = Math.round(cur.stats[mn] || 0);
+          const c = Math.round(it.stats[mx] || 0), e = Math.round(cur.stats[mx] || 0);
+          if (a === b && c === e) return;
+          const da = a - b, dc = c - e, s = (v) => (v > 0 ? "+" : "") + v;
+          rows.push({ label, v: da === dc ? s(da) : s(da) + " / " + s(dc), up: da + dc > 0 });
+        };
+        range("Damage", "dmgMin", "dmgMax");
+        range("Fire damage", "fireMin", "fireMax");
+        const add = (label, key, suf) => {
+          const dv = Math.round(((it.stats[key] || 0) - (cur.stats[key] || 0)) * 10) / 10;
+          if (dv !== 0) rows.push({ label, v: (dv > 0 ? "+" : "") + dv + (suf || ""), up: dv > 0 });
+        };
+        add("Defense", "def");
+        add("Life", "hp");
+        add("Mana", "mp");
+        add("Critical", "crit", "%");
+        add("Movement", "spd", "%");
+        add("Life steal", "lifesteal", "%");
+        html += '<div class="tt-compare"><div class="tt-cmp-head">vs ' + dispName(cur) + "</div>";
+        if (rows.length) {
+          for (const r of rows) {
+            html += '<div class="tt-cmp-row"><span>' + r.label + '</span><b class="' +
+              (r.up ? "up" : "down") + '">' + r.v + "</b></div>";
+          }
+        } else {
+          html += '<div class="tt-cmp-row"><span>Stats identical</span><b class="even">—</b></div>';
+        }
+        html += "</div>";
+      }
+    }
     if (it.flavor) html += '<div class="tt-flavor">"' + it.flavor + '"</div>';
     t.innerHTML = html;
     t.classList.remove("hidden");

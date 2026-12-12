@@ -12,6 +12,20 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 ## Done (this file's history)
 
+- **B-042 (cycle 39): hover comparison — USER REPORT.** "hovering an item in
+  the inventory should compare it to the currently equiped item." Inventory
+  tooltips now carry a "vs <worn item>" section between the socket strip and
+  the flavor line: per-stat-group deltas (Damage & Fire as combined min/max
+  ranges, plus Defense, Life, Mana, Critical, Movement, Life steal), green
+  (+) / red (−) D2-style, with a grey "Stats identical" line when nothing
+  differs. Guardrails: the worn item never compares (it IS the baseline —
+  identity check vs P.equip); an empty slot shows nothing (equipping is a
+  pure gain); unidentified gear never compares (no stat leaks — the unid
+  branch returns first); rings compare against the worn ring (ringA first,
+  else ringB). Verified: exact delta math, all four guardrails, real CDP
+  hover renders the section at the cursor, 0 errors. See DEVELOPMENT_LOG
+  cycle 39.
+
 - **B-041 (cycle 38): click-and-drag steering — USER REPORT.** "click and drag
   controls should work." The mouse had no drag handling at all — a press fired
   the click order and nothing more (touch drag-steering existed since B-013,
