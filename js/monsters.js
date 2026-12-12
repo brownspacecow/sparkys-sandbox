@@ -319,7 +319,7 @@ function updateMonsters(dt, dun, P) {
         // pack alert: monsters near an awakened one wake too
         for (const o of monsters) {
           if (o === m || o.dead || o.state !== "idle") continue;
-          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; if (o.champion) { hint("champ", CHAMP_HINT, "#e8c34d"); bestiaryChampion(o); } else if (o.boss) bestiaryMark("bosses", o.boss.id); } // B-026 / B-029: a pack-woken champion or warden still teaches — and is still faced (the warden can wake HERE, before its own AI runs — it spawns last in the array)
+          if (dist2(o.x, o.y, m.x, m.y) < 12.25) { o.state = "chase"; o.alertT = 0.85; o.loseT = 0; if (o.champion) { hint("champ", CHAMP_HINT, "#e8c34d"); bestiaryChampion(o); } else if (o.boss) { bestiaryMark("bosses", o.boss.id); announceWardenWake(o); } } // B-026 / B-029 / B-030: a pack-woken champion or warden still teaches — and is still faced (the warden can wake HERE, before its own AI runs — it spawns last in the array). B-030: the warden announces itself here too — a silent boss wake was unreadable danger; the announcement is the shared one-shot channel, not the horde's growl chain.
         }
       }
       moveWithCollision(m, m.vx * dt * 0.4, m.vy * dt * 0.4, m.r, dun);

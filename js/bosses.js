@@ -45,6 +45,18 @@ const BOSS_DEPTH = { 5: "whisperer", 10: "king" };
 
 let bossZones = []; // ember-rain telegraphs (The Ashen King)
 
+// B-030: the warden's wake announcement — roar + banner + shake, ONE channel
+// shared by both wake paths (the boss's own idle branch below AND the
+// pack-alert loop in monsters.js), so a warden announces itself no matter
+// who spotted the player first. (The B-010 "pack-woken monsters stay
+// silent" convention governs the horde's growl chain; a warden's wake is a
+// one-shot, unique event on its own channel — readable danger, pillar 3.)
+function announceWardenWake(m) {
+  AudioEngine.sfx.bossRoar();
+  UI.banner(m.boss.name.toUpperCase() + " AWAKENS", 1800);
+  shakeCamera(0.35);
+}
+
 // ---------- spawning ----------
 function spawnBoss(dun, defId, depth) {
   const def = BOSS_DEFS[defId];
@@ -136,9 +148,7 @@ function updateBossAI(m, dt, dun, P) {
       m.state = "chase";
       m.alertT = 0.85;
       bestiaryMark("bosses", def.id); // B-029: the warden is faced
-      AudioEngine.sfx.bossRoar();
-      UI.banner(def.name.toUpperCase() + " AWAKENS", 1800);
-      shakeCamera(0.35);
+      announceWardenWake(m); // B-030: roar + banner + shake (shared with the pack-alert wake)
     } else {
       m.vx = Math.cos(m.wobble * 0.35) * 0.25;
       m.vy = Math.sin(m.wobble * 0.3) * 0.25;

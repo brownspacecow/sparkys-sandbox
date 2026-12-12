@@ -2836,3 +2836,89 @@ need, this is the last piece of readable danger); beyond those, audit-driven
 cycles until real playtest/ledger signal arrives. v1.0's remaining items
 (balance via death telemetry, audio sign-off, touch tuning) still wait on
 real-player data or human ears.
+
+---
+
+## Cycle 31 — 2026-12-12 — B-030: the pack-woken warden announces itself
+
+**Changed:**
+- **js/bosses.js** — extracted `announceWardenWake(m)`: the warden's wake
+  announcement (bossRoar + "NAME AWAKENS" banner 1800 ms + shakeCamera 0.35)
+  as ONE shared channel. The boss's own idle-branch wake now calls it —
+  byte-identical behavior, one source of truth.
+- **js/monsters.js** — the pack-alert loop (the cycle-30 stack-capture
+  discovery: a warden spawns last in the monster array and can wake HERE,
+  before its own AI runs) now calls `announceWardenWake(o)` alongside the
+  bestiary mark. A pack-woken warden gets the full presentation.
+
+**Why:** B-030 — the backlog's top-ranked unblocked item, named by cycle 30.
+A warden woken by the pack-alert loop got no banner/roar/shake; it just
+started chasing. **Judgment: mirror the announcement.** Pillar 3 (readable
+danger): the warden is the deadliest entity on its depth and its wake is the
+depth's biggest event — a player mid-pack-fight gets no signal from the boss
+bar alone while attention is on the brawl. The B-010 "pack-woken monsters
+stay silent" convention governs the horde's GROWL chain (distance- and
+coin-gated so a waking room doesn't become a growl storm); the warden's
+announcement is a one-shot unique event on a different channel — mirroring it
+adds zero noise to the horde chain. Consistency: the same warden woken by the
+same player action should feel the same no matter which code path fires
+first — an implementation detail was leaking into player experience.
+- **Recorded judgment — the hurt-aggro path (`damageMonster`) stays SILENT.**
+  Striking an idle warden wakes it with no announcement: the attacker already
+  has attention on the warden (they are hitting it, or watching their skeleton
+  hit it), D2 does not banner on first strike, and the pack alert is the only
+  wake path where the threat activates with zero player signal. Verified live:
+  a strike on an idle warden wakes + marks the bestiary, zero roar/banner.
+- **Recorded judgment — refactor over duplication.** The three announcement
+  calls were extracted into a helper rather than copy-pasted into the
+  pack-alert branch, so the two presentation paths can never drift apart.
+
+**Results (node + headless browser, all green, 0 JS errors at every step):**
+- `node --check js/*.js` clean. **Node probes 12/12**: helper defined and
+  wired at both call sites, the old inline roar/banner/shake removed from the
+  idle branch, the damage-aggro path textually untouched, helper behavior
+  through stubs (roar → banner → shake order exact; banner text exact for
+  both wardens: "THE WHISPERER BELOW AWAKENS" / "THE ASHEN KING AWAKENS").
+- **Browser — both wake paths, stack-attributed** (wrapper captures the call
+  stack inside `announceWardenWake`; cache disabled per the cycle-30 lesson,
+  live `fn.toString()` checked before probing):
+  - **Pack-alert path**: staged a seer imp 1.3 tiles from the warden with the
+    player in its LoS → warden flipped to chase; stack proves
+    `updateMonsters (monsters.js:322)`; roar ×1, banner
+    "THE WHISPERER BELOW AWAKENS (1800ms)", shake 0.35; boss bar visible with
+    the right name; bestiary marked. Counters stayed at 1 across 1.6 s more
+    of live chase — no double-fire (the loop skips non-idle monsters, and the
+    warden's own idle branch never re-runs).
+  - **Boss's own path**: all 23 idle regulars moved outside the 3.5-tile pack
+    radius, player placed 5 tiles from the warden with LoS → wake via
+    `updateBossAI (bosses.js:151)`, announcement exactly once. Regression
+    green — the refactor changed no behavior.
+  - **Hurt-aggro path**: strike an idle warden → chase + mark, zero
+    announcement (the deliberate silence above, verified).
+- **Screenshot** taken inside the banner window and vision-reviewed: banner,
+  boss bar, warden name/title label and the B-026 arrival toast all render
+  clean; no tofu, no overlap.
+- **Regressions**: click-to-move walked 4.82 tiles of a ~5-tile order through
+  the real mousedown pipeline (path completed, pathLen 0); Tab opens AND
+  closes; I opens AND closes (UI.invOpen); Esc chains pause → resume;
+  GAME.state "playing" at every checkpoint; error array empty throughout.
+- **Test-environment note (probe bug, recorded):** the first staging attempt
+  set `P.path = null` and froze the world with a per-frame
+  `updatePlayer` TypeError — `P.path` is an ARRAY invariant (idle = `[]`;
+  `findPath` always returns `[]`, never null, so the invariant holds in
+  game). Probes must use `[]`. Cycle-30's cache-disabled + stack-capture
+  workflow proved itself again: both wake paths were attributed to their
+  exact source lines without guessing.
+- Test hygiene: test-browser `emberfall.*` storage wiped, local server
+  stopped, probe files deleted; working tree limited to js/{bosses,monsters}.js
+  + the standing docs.
+
+**Next priorities:** the backlog is thin again — B-023b (watch), B-031
+(candidate, needs playtest signal) and B-020 (GPU-blocked) all stay gated.
+Added candidate B-032: an automated robustness soak (long headless sessions,
+several classes, depth jumps, champion/boss encounters) — rare-path errors
+are exactly what cycle 30's stack capture and this cycle's path-attribution
+probes keep finding, and a soak would surface them systematically while
+seeding the ledger. Beyond that, audit-driven cycles until real playtest or
+ledger signal arrives; v1.0's remaining items (balance via death telemetry,
+audio sign-off, touch tuning) still wait on real-player data or human ears.

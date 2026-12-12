@@ -5,15 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] A warden woken by the pack-alert loop (cycle 30 discovery) gets no
-  announcement — no AWAKENS banner, roar or shake; it just starts chasing
-  (the announcement lives in updateBossAI's idle branch, and the pack alert
-  at monsters.js:322 sets state directly). Pre-existing; rare path (a
-  regular monster must spot the player near the stair first). The teaching
-  moment is still covered (the B-026 arrival hint + the boss bar appear on
-  wake) and the cycle-30 bestiary mark fires there. Decide deliberately:
-  mirror the announcement or keep it silent per the B-010 "pack-woken
-  monsters stay quiet" convention — backlog B-030.
 - [low] The Codex's seen/unseen layer (cycle 30, B-029) is probe- and
   vision-verified but unplaytested — counters, ✓/· tags, the Wardens and
   Uniques sections and every mark path are exact, but the *feel* needs live
@@ -241,6 +232,20 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] A warden woken by the pack-alert loop got no announcement — no
+  AWAKENS banner, roar or shake; it just started chasing (the announcement
+  lived in updateBossAI's idle branch; the pack alert at monsters.js:322 set
+  state directly). Fixed cycle 31 (B-030): the announcement (roar + banner +
+  shake) extracted into one shared channel, `announceWardenWake(m)`
+  (js/bosses.js), called by BOTH wake paths — the boss's own idle branch
+  (byte-identical behavior) and the pack-alert loop. Judgment: mirror the
+  announcement (pillar 3 — the warden is the depth's biggest event; the
+  B-010 silence convention governs the horde's growl chain, not a one-shot
+  unique boss event); the hurt-aggro path (`damageMonster`) stays deliberately
+  silent (the attacker already has attention on the warden). Verified: both
+  wake paths stack-attributed in-browser with exactly one announcement each,
+  no double-fire, hurt-aggro silent + marked, banner screenshot vision-clean,
+  0 JS errors.
 - [low] The HUD level label could go stale after a level-up kill — `killMonster`
   called `UI.updateTop()` BEFORE `gainXp` (js/monsters.js), so a kill that
   leveled the player showed the old "Lv N" until the next kill/gold/depth

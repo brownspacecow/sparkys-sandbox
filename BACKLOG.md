@@ -5,12 +5,29 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-030 | **Pack-woken warden announcement** (candidate) — a warden woken by the pack-alert loop (monsters.js, the `else if (o.boss)` branch added cycle 30) gets no AWAKENS banner/roar/shake — it just starts chasing. Decide: mirror the announcement (readable danger) or keep it deliberately silent (the B-010 convention says pack-woken monsters stay quiet; the B-026 arrival hint + the boss bar already cover the teaching moment) | Found by cycle 30's stack capture; rare path (needs a regular monster to spot the player near the stair first), small either way — the judgment is the work, the code is a few lines in the pack-alert branch | todo (candidate — small, unblocked) |
+| 1 | B-032 | **Automated robustness soak** (candidate) — long headless play sessions (several classes, depth jumps, champion/boss encounters, inventory/shrine flows) with error sweeps at every step | Rare-path errors are what the stack-capture probes keep finding (cycle 30's pack-alert warden, cycle 31's wake-path audit); a systematic soak surfaces them and seeds the ledger with early outcome data. Unblocked, no signal needed | todo (candidate — new this cycle) |
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
 | 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-030 (cycle 31): the pack-woken warden announces itself.** The warden's
+  wake announcement (roar + "NAME AWAKENS" banner + shake) extracted into one
+  shared channel, `announceWardenWake(m)` in bosses.js, called by BOTH wake
+  paths — the boss's own idle branch (byte-identical behavior) and the
+  pack-alert loop in monsters.js (the cycle-30 discovery: the warden spawns
+  last in the monster array and can wake there, before its own AI runs).
+  Judgment: mirror the announcement — pillar 3 readable danger (the warden is
+  the depth's biggest event; the boss bar alone gives a mid-fight player no
+  signal); the B-010 silence convention governs the horde's growl chain, not
+  a one-shot unique boss event. The hurt-aggro path (`damageMonster`) stays
+  deliberately silent (the attacker already has attention on the warden; D2
+  does not banner on first strike). Verified: 12/12 node probes, both wake
+  paths stack-attributed in-browser (monsters.js:322 / bosses.js:151) with
+  exactly one announcement each, no double-fire, hurt-aggro silent + marked,
+  banner-window screenshot vision-clean, click-to-move/Tab/I/Esc regressions
+  green, 0 JS errors. See DEVELOPMENT_LOG cycle 31.
 
 - **B-029 (cycle 30): the Codex's seen/unseen layer — the bestiary.** A
   persistent encounter store (js/bestiary.js, six collections keyed to the
