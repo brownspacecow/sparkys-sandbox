@@ -8,6 +8,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 1 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
@@ -53,9 +54,45 @@ and the depth-10 moment surfaces even when the run dies shallow later),
 B-060 (the ledger records NG+ clears + a chronicle ×N-kings chip) and B-061
 (the balance report's average time no longer inflates minutes — "2m60s"/
 "2m30s" became possible), gate 3/3 PASS with 2 organic promotions exercising
-the feat path.
+the feat path. Cycle 52 continued it on the render+performance cluster —
+B-062 found and fixed (the frame-time governor burned its most valuable
+steps on no-ops on dpr-1.5 devices — Windows 150% scaling — logging false
+"stepped down" lines while the scale never moved; it now steps against the
+EFFECTIVE scale, one step per real notch, honest logs) and B-063 (off-screen
+light-hole culling) was implemented + pixel-verified but measured
+timing-neutral under position-controlled A/B at DPR=1 and 2× — reverted per
+cycle 17's data discipline, parked as a blocked candidate with the proof
+preserved, gate 3/3 PASS with 2 organic promotions.
 
 ## Done (this file's history)
+
+- **B-062 (cycle 52): the governor's steps are now honest — found by focused
+  review of the B-014/B-020 render+performance cluster.** The frame-time
+  governor's step test (`DPR > 1`) burned its most valuable steps on no-ops:
+  on a device with devicePixelRatio 1.5 (Windows 150% scaling — common), the
+  effective scale is min(1.5, maxDPR), so the first two "step-downs" (2→1.75→
+  1.5) changed nothing on screen, yet each consumed the 6 s cooldown and
+  logged a false "stepped down to 1.75×/1.5×" line — the machine stayed slow
+  for 12+ s while the adaptation "worked". The naive fix (step only if the
+  new maxDPR < DPR) deadlocks the governor on exactly those devices (the
+  ceiling can never start falling) — caught by tracing the arithmetic before
+  the probes ran. Fix: `resize()` records `baseDpr` (the native ratio after
+  the low-end clamp, live-updated on zoom); qualityTick steps against the
+  EFFECTIVE scale — target = max(1, min(baseDpr, maxDPR) − 0.25), applied
+  when slow, with the log reporting the DPR the frame now uses. One step, one
+  cooldown, an honest log on every device class; the dpr=2 ladder is
+  behavior-identical; floor devices still never step. Verified: 20/20 node
+  probes with a HEAD A/B (the no-op wart reproduced: 4 steps / 2 false logs /
+  DPR never leaving 1.5 — WT: traj [1.25, 1], honest logs, ladder parity,
+  floor + cooldown + partial-window + zoom guardrails), live simulated-1.5×-
+  device exercise through the real resize()+qualityTick() (device state
+  restored, 0 errors), click-to-move/Tab/I regressions green, screenshot
+  vision-clean, gate 3/3 PASS with 2 organic NG+ promotions. The same cycle
+  measured and REVERTED B-063 (off-screen light-hole culling: pixel-identity
+  exact at DPR=1 and 2×, timing-neutral under position-controlled A/B — see
+  the backlog row + DEVELOPMENT_LOG cycle 52 for the full measurement record
+  and the four instrumentation pitfalls it exposed). See DEVELOPMENT_LOG
+  cycle 52.
 
 - **B-059 + B-060 + B-061 (cycle 51): the ledger+chronicle cluster — the
   hall of fame comes back from the dead.** The focused review of the

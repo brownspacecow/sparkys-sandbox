@@ -15,6 +15,8 @@ const Render = {
   // B-014: performance pass state
   maxDPR: 2,        // adaptive ceiling — the frame-time governor steps it down
   lowEnd: false,    // weak-device flag (cores/memory heuristic) — clamps to 1×
+  baseDpr: 1,       // B-062: native device ratio (after the low-end clamp) —
+                    // the governor steps against this, not against maxDPR alone
   qAcc: 0, qN: 0, qCooldown: 0, // frame-time governor accumulators
   init(canvas) {
     this.canvas = canvas;
@@ -24,12 +26,14 @@ const Render = {
   },
   resize() {
     // B-014: low-end clamp — machines with few cores / little memory render at
-    // 1× pixels; the frame-time governor may step maxDPR down from there.
+    // 1× pixels. (B-062 note: at that floor the governor has nothing left to
+    // step — it only moves the effective scale, and 1× is its floor too.)
     const hc = navigator.hardwareConcurrency || 8;
     const dm = navigator.deviceMemory || 8;
     this.lowEnd = hc <= 4 || dm <= 4;
     let dpr = window.devicePixelRatio || 1;
     if (this.lowEnd) dpr = Math.min(dpr, 1);
+    this.baseDpr = dpr; // B-062: the native ratio the governor must respect
     this.DPR = Math.max(0.5, Math.min(dpr, this.maxDPR));
     this.W = window.innerWidth;
     this.H = window.innerHeight;
@@ -59,19 +63,36 @@ const Render = {
   },
   // B-014: frame-time governor — sustained slowness steps the render scale
   // down (never up; oscillation is worse than a soft image). 120-frame
-  // window (~2 s), 6 s cooldown between steps, floor at 1×.
+  // window (~2 s), 6 s cooldown between steps, floor at 1×. (B-062: a step
+  // only happens when it ACTUALLY lowers the effective scale — on a device
+  // already at or below the floor there is nothing to step.)
   qualityTick(dt) {
     if (this.qCooldown > 0) { this.qCooldown -= dt; return; }
     this.qAcc += dt; this.qN++;
     if (this.qN < 120) return;
     const avg = this.qAcc / this.qN;
     this.qAcc = 0; this.qN = 0;
-    if (avg > 0.026 && this.DPR > 1) { // ~38 fps sustained
-      this.maxDPR = Math.max(1, this.maxDPR - 0.25);
+    if (avg <= 0.026) return; // ~38 fps sustained
+    // B-062: the old test (DPR > 1) burned its most valuable steps on no-ops:
+    // on a device with devicePixelRatio 1.5 (Windows 150% scaling — common),
+    // the first two "step-downs" logged a change while the effective scale
+    // stayed min(1.5, 1.75) = min(1.5, 2) = 1.5 — nothing moved, and the 6 s
+    // cooldown bought no relief while the frame rate stayed low. The step now
+    // targets the next EFFECTIVE notch directly: cur = min(baseDpr, maxDPR)
+    // is the scale the frame actually uses; drop it one 0.25 notch (floor 1×)
+    // and set maxDPR to that value — one step, one cooldown, an honest log.
+    // (A naive "only step if maxDPR - 0.25 < cur" test would deadlock the
+    // governor on exactly those devices: maxDPR could never start falling.
+    // Devices already at the 1× floor — low-end clamp or stepped down —
+    // never step, same as before, now without the misleading log.)
+    const cur = Math.min(this.baseDpr, this.maxDPR);
+    const target = Math.max(1, cur - 0.25);
+    if (target < cur - 1e-9) {
+      this.maxDPR = target;
       this.qCooldown = 6;
+      this.resize(); // moves DPR to target; log the scale the frame now uses
       console.info("[EMBERFALL] frame rate low (avg " + (avg * 1000).toFixed(1) +
-        " ms/frame) — render scale stepped down to " + this.maxDPR + "×");
-      this.resize();
+        " ms/frame) — render scale stepped down to " + this.DPR + "×");
     }
   },
 };

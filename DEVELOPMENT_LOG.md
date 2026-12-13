@@ -4540,3 +4540,153 @@ arrives; B-023b set pity only if dupe frustration appears; the loot-branch
 stall lever (KNOWN_ISSUES) if the warn class recurs with a repro. Next
 focused-review candidate: the B-014/B-020 render+performance cluster (the
 other cluster cycle 50 named). The gate stays the standing pre-ship practice.
+
+## Cycle 52 — 2026-12-13 — B-062: the governor stops lying about its steps — the render+performance cluster audit; B-063 (light-hole culling) measured and reverted
+
+**Context:** clean tree at cycle 51 (main == origin, live serving the
+cycle-51 build), thin backlog intact (B-031 candidate, B-023b watch, B-020
+hardware-blocked). Per cycle 51's named candidate, this cycle's focused
+review targeted the **B-014/B-020 render+performance cluster** — the Render
+object (resize / DPR / low-end clamp / frame-time governor), the floor
+renderer (drawFloor + floorTileStatic/floorTileSeam), wallVisible, the
+depth-sorted list, drawLighting + lightHole + the additive glow pass, the
+vignette, frame()'s dt handling, renderMenuBg.
+
+**Findings:**
+- **B-062 (fixed):** the governor's step test (`avg > 0.026 && DPR > 1`)
+  burned its most valuable steps on no-ops. On a device with
+  devicePixelRatio 1.5 — Windows 150% scaling, very common — the effective
+  scale is min(1.5, maxDPR): the first two "step-downs" (maxDPR 2→1.75→1.5)
+  changed NOTHING on screen, yet each consumed a 6 s cooldown and logged a
+  false "render scale stepped down to 1.75×/1.5×" line. The machine stayed
+  slow for 12+ s while the adaptation "worked". And the naive fix deadlocks:
+  "step only if maxDPR − 0.25 < DPR" can never fire on such devices (maxDPR
+  never starts falling) — the governor would be DISABLED exactly where it is
+  needed most. Caught by tracing the arithmetic before running the probes.
+- **B-063 (measured, reverted):** drawLighting's light holes were not
+  viewport-culled (the additive glow pass already was). Off-screen explored
+  torches paid radial-gradient fills every frame for holes that contribute
+  ZERO pixels to the composited mask — and the mask pass was measured as the
+  renderer's biggest cost (B-014). Implemented an exact cull (a hole spans R
+  horizontally and R/2 vertically around its center — the scale(1, 0.5)
+  squash — so skip only when fully past an edge, 1 px of slack) and proved
+  pixel-identity — but it measured TIMING-NEUTRAL in every configuration
+  available (see the measurement record). Reverted per cycle 17's data
+  discipline; parked as a blocked candidate with the proof preserved.
+
+**Fix (B-062):** qualityTick now steps against the EFFECTIVE scale:
+`cur = min(baseDpr, maxDPR)` is the scale the frame actually uses; when slow,
+`target = max(1, cur − 0.25)`; if target < cur, set maxDPR = target, resize,
+and log the DPR the frame now uses. `baseDpr` is recorded by resize() (the
+native ratio after the low-end clamp) and follows live ratio changes (zoom /
+monitor). One step, one cooldown, an honest log — on every device class. The
+dpr=2 ladder (1.75/1.5/1.25/1) is behavior-identical; low-end / dpr-1 devices
+still never step (already at the floor — the resize() comment no longer
+promises a step that can never happen there).
+
+**B-063 measurement record (why it was reverted):**
+- **Pixel identity: proven exact.** Same-frame A/B — HEAD drawLighting vs
+  culled, frozen inputs — mask diff = 0 across 267,120 pixels at DPR=1 and
+  0 across 1,067,040 at a forced 2× backing store. Worst-case state (player
+  at the map's far corner, every torch explored): 8–9 of 16 holes culled per
+  frame.
+- **Timing, position-controlled — three instrument artifacts found and
+  removed:** (1) canvas 2D is async — per-call performance.now() brackets
+  measure command QUEUING, not rasterization (the first no-flush A/B showed a
+  phantom +0.3 ms that vanished when call order alternated); (2) a readback
+  flush drains the pending queue — without a pre-drain, the first variant's
+  bracket absorbs the whole scene drain (phantom −1.4 ms); (3) even
+  pre-drained, the FIRST bracket in a frame carries a +0.3–0.5 ms position
+  cost regardless of variant — newFirst 7.4 ms = oldFirst 7.4 ms, newSecond
+  6.9 = oldSecond 6.9 (at 2×: 25.9/25.8/25.6/25.6). The variant delta never
+  exceeded the position noise at DPR=1 or 2× — its sign followed the call
+  position, never the variant.
+- **Interpretation:** in this CPU-rasterized browser the mask's cost is
+  dominated by the full-screen base fill + upscale composite, and Skia's
+  gradient caching keeps individual hole fills cheap — culling 8–9 holes is
+  unresolvable against ±0.3–0.5 ms of noise. On hardware where gradient fills
+  are dearer (low-end mobile — B-014's target) the saving could surface, but
+  there is no instrument here to measure it.
+- **Decision:** revert (working-tree drawLighting verified byte-identical to
+  HEAD by diff). Parked as B-063, blocked candidate, beside B-020 — the
+  pixel-identity proof + the harness notes below are recorded so a
+  re-evaluation starts from a verified-correct state. Shipping a "strictly
+  less work" change the only available instrument cannot measure would break
+  cycle 17's ship-on-data precedent (the floor cache was reverted for being
+  SLOWER; this one measured NEUTRAL — same discipline).
+
+**Instrumentation pitfalls recorded (for future perf probes):**
+1. Per-call brackets around canvas 2D measure queuing, not raster — force a
+   synchronous readback flush (1 px getImageData) inside each bracket.
+2. The flush drains the pending queue — pre-drain BEFORE each bracket, or the
+   first variant pays the scene's drain.
+3. The first bracket in a frame still costs +0.3–0.5 ms (position effect) —
+   alternate variant positions and compare WITHIN position, never across.
+4. The headless test browser reports hardwareConcurrency 4 → Render.lowEnd
+   true → DPR pinned to 1× regardless of devicePixelRatio (this is what made
+   the first DPR overrides look like they "failed" — the clamp was working).
+   To simulate a HiDPI device: override window.devicePixelRatio (own
+   configurable accessor — defineProperty works) AND navigator
+   .hardwareConcurrency; restore both afterwards.
+5. window.devicePixelRatio overrides die on navigation — re-apply after any
+   goto.
+
+**Audit null results (recorded so the cluster is not re-reviewed):** the floor
+renderer (shared painters, viewport-cull margins, fog gating, the stair-reveal
+gate), wallVisible's 5-tile probe, the depth-sorted list construction (the
++0.3 player k-bias is the long-standing KNOWN_ISSUES entry), the additive
+glow pass (already culled, margins ≥ radii), the vignette, resize()'s mask
+sizing (ceil ≥ exact — ≤1 px of imperceptible stretch), frame()'s dt clamps
+(0.05 cap + negative insurance), and renderMenuBg (no governor — menu frames
+are not gameplay cost) all audited clean. `dun.exploredVersion` is written
+but never read — the documented dead hook of the reverted cycle-17 cache ("a
+hook for any future tile-change-aware system"); one integer add per fog
+change, deliberately left in place.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to
+  js/render.js + the doc files.
+- Node probe harness (vm + stubs, A/B against git HEAD): **20/20** — HEAD
+  reproduction of the no-op wart (dpr-1.5: 4 steps, the first two no-ops,
+  logs claiming 1.75×/1.5× while the DPR never left 1.5), WT's single
+  effective step (traj [1.25, 1] with honest logs), dpr=2 ladder parity
+  (1.75/1.5/1.25/1 both builds), low-end + dpr-1 never step, fast frames
+  never step, partial-window evaluation, cooldown block, baseDpr live-update
+  on zoom.
+- Live: a simulated 1.5× non-low-end device driven through the real
+  resize() + qualityTick() — traj [1.25, 1], exactly two honest log lines,
+  device state restored (DPR 1, lowEnd true), 0 errors. Real-device floor
+  behavior (dpr=1): never steps, single honest log under synthetic slow
+  frames, 0 errors.
+- Regressions: click-to-move (real CDP click — player walked 7.5,33.5 →
+  6.6,30.6 onto the clicked tile), Tab automap open/close, I inventory +
+  Esc close, screenshot vision-clean (HUD exact, no tofu), 0 JS errors.
+- Standing gate (B-045 protocol), fresh localStorage per sweep — **3/3 PASS**:
+  A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3 /
+  maxClears 3 (crown branch). B `daily=1&minutes=4`: 14,401 steps, 0 errors,
+  daily knob live. C defaults `minutes=30`: 108,000 steps (195.6 s wall),
+  0 errors, 25 descents, depth 10, **2 organic NG+ promotions** (Torment then
+  Hell — the cycle-51 feat path exercised again), 0 stall warns.
+
+**Judgment calls (recorded):**
+- **B-063 reverted, not shipped on theory** — the only available instrument
+  says neutral at both DPR=1 and a real 2× backing store; the cycle-17 floor
+  cache precedent governs. The proof + harness are preserved (blocked
+  candidate, not deleted) because the change is provably correct and could
+  pay on hardware this browser cannot simulate.
+- **The B-062 log line now reports this.DPR (post-resize)** instead of
+  maxDPR — on a stepped device the two agree (post-step DPR == target), but
+  the frame's truth is what gets logged.
+- **exploredVersion left in place** (documented dead hook, zero cost).
+- **The B-063 number is kept, not reused**, so the measurement record stays
+  canonical.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate (the
+ledger is NG+ aware); B-031 per-champion inspect only if playtest signal
+arrives; B-023b set pity only if dupe frustration appears; B-020/B-063
+re-evaluation on GPU-composited/real hardware; the loot-branch stall lever
+(KNOWN_ISSUES) if the warn class recurs with a repro. Next focused-review
+candidate: the classes+skills+variants cluster (js/classes.js + js/summons.js
++ the cast paths in js/world.js — B-003/B-009/B-019/B-025: the largest
+unreviewed surface). The gate stays the standing pre-ship practice.

@@ -137,6 +137,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       records NG+ clears with a chronicle chip (B-060), and the balance
       report's average time no longer inflates minutes (B-061); gate 3/3
       PASS with 2 organic promotions exercising the feat path.
+      Cycle 52 continued it on the render+performance cluster — B-062
+      landed (the frame-time governor no longer burns its steps on no-ops:
+      on dpr-1.5 devices it steps against the EFFECTIVE scale, one honest
+      step per real notch, instead of logging false "stepped down" lines
+      while the scale never moved), and B-063 (off-screen light-hole
+      culling — pixel-identity exact) was measured timing-neutral under
+      position-controlled A/B and reverted on cycle 17's data discipline,
+      parked as a blocked candidate beside B-020; gate 3/3 PASS with 2
+      organic promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

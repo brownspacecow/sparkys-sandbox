@@ -267,6 +267,24 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The frame-time governor burned its most valuable steps on no-ops**
+  — found + fixed cycle 52 (B-062). On a device with devicePixelRatio 1.5
+  (Windows 150% scaling — common), the effective render scale is
+  min(1.5, maxDPR), so the governor's first two "step-downs" (maxDPR 2→1.75→
+  1.5) changed NOTHING on screen — yet each consumed the 6 s cooldown and
+  logged a false "render scale stepped down" line: the machine stayed slow
+  for 12+ s while the adaptation "worked". The naive fix deadlocks (a
+  "step only if the new maxDPR < DPR" test can never fire on such devices —
+  the ceiling never starts falling). Fix: resize() records baseDpr (the
+  native ratio after the low-end clamp, live-updated on zoom); qualityTick
+  steps against the EFFECTIVE scale — target = max(1, min(baseDpr, maxDPR) −
+  0.25) — and logs the DPR the frame now uses. One step, one cooldown, an
+  honest log on every device class; the dpr=2 ladder is behavior-identical;
+  floor devices still never step. Verified: 20/20 node probes with a HEAD A/B
+  (wart reproduced + fix exact + guardrails), live simulated-1.5×-device
+  exercise through the real resize()+qualityTick() (traj [1.25, 1], two
+  honest logs, state restored), click-to-move/Tab/I regressions green, gate
+  3/3 PASS with 2 organic NG+ promotions. See DEVELOPMENT_LOG cycle 52.
 - [low] **The hall of fame stopped recording feats at B-037** — found + fixed
   cycle 51 (B-059 + B-060 + B-061). The "Swiftest King" card was fed only by
   `outcome: "victory"` records, and the only producer of one (`logRunEnd(
