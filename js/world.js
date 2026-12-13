@@ -1003,8 +1003,12 @@ function updatePlayer(dt, dun) {
   // movement / target chase
   P.moving = false;
   // B-013: touch joystick — screen-space drag steers directly (iso-corrected)
+  // B-051: ...but never behind the open automap. handleInput swallows click
+  // orders while the map covers the screen (B-008); the joystick is a held
+  // STATE, not a click, so it is gated here at the consumer — steering blind
+  // behind the 88% opaque map (monsters still swing) contradicts that intent.
   const jm = Math.hypot(Input.joystick.x, Input.joystick.y);
-  if (jm > 0.15) {
+  if (jm > 0.15 && !GAME.mapOpen) {
     P.path = []; P.target = null; P.pickupItem = null; P.descendOnArrival = false; // B-034: steering cancels the stair walk
     let wx = (Input.joystick.x / TW2 + Input.joystick.y / TH2) / 2;
     let wy = (Input.joystick.y / TH2 - Input.joystick.x / TW2) / 2;

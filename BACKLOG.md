@@ -23,9 +23,35 @@ which found and fixed B-047 (the King's hoard was destroyed by every
 promotion), with the gate re-run 3/3 PASS after the fix. Cycle 45 continued
 the companion practice on the boss-depth generation cluster — found and
 fixed B-048 (phantom door frames in every warden arena) + B-049 (summon-wave
-moveR hygiene), gate 3/3 PASS again.
+moveR hygiene), gate 3/3 PASS again. Cycle 46 continued it on the
+input+tooltip cluster — found and fixed B-050 (clicks queued during
+inventory/shop fired on resume), B-051 (a held drag steered blind behind the
+open automap) and B-052 (the hover comparison omitted +% Damage), gate 3/3
+PASS again.
 
 ## Done (this file's history)
+
+- **B-050 + B-051 + B-052 (cycle 46): the input cluster's state leaks —
+  found by focused review of the B-041/B-042 input+tooltip stack.** B-050:
+  `Input.leftClick` is consumed only by handleInput in the "playing" state,
+  so a click on the exposed canvas around the inventory/shop panels stayed
+  queued and fired as a fresh order the moment the state returned (probe:
+  click during inv → queued 0.3 s+ → close → walk order live; worst case a
+  stair click behind a panel walks-and-descends; touch taps queue the same
+  way). Fix: frame() discards queued clicks every frame the state isn't
+  playing (hit-stop's short buffer deliberately kept). B-051: updatePlayer's
+  joystick branch consumed `Input.joystick` while the automap was open — a
+  held drag steered the player blind behind the 88% opaque map (probe:
+  1.94-tile drift in 0.7 s, monsters still swinging); click orders were
+  already swallowed by B-008, the held STATE was not. Fix: gate the consumer
+  branch on `!GAME.mapOpen`. B-052: the B-042 hover comparison omitted dmgP
+  (+% Damage), so a +15% weapon with equal flat damage read "Stats
+  identical" (probe). Fix: a "Damage %" delta row between the flat Damage
+  range and Fire damage. All three reproduced pre-fix and flipped post-fix;
+  node --check clean; normal-page regressions green (click-to-move/Tab/I +
+  screenshot vision-clean); gate 3/3 PASS with 2 organic King kills
+  exercising the promotion path under the new input fixes. See
+  DEVELOPMENT_LOG cycle 46.
 
 - **B-048 + B-049 (cycle 45): the arena's phantom door frames + the
   summon-radius hygiene stamp — found by focused review of the boss-depth

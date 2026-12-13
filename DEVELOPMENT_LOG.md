@@ -3912,3 +3912,110 @@ per-champion inspect only if playtest signal arrives; B-023b set pity only
 if dupe frustration appears. Next focused-review candidates: the B-029
 bestiary/codex mark paths, or the B-041/B-042 input+tooltip paths. The gate
 stays the standing pre-ship practice.
+
+## Cycle 46 — 2026-12-13 — B-050 + B-051 + B-052: the input cluster's state leaks (stale clicks, blind steering, a lying comparison)
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-45 build), zero open GitHub issues/PRs per the standing record, and the
+thin backlog intact (B-031 candidate, B-023b watch, B-020 hardware-blocked).
+Per the standing guidance (gate + focused review of the newest systems), this
+cycle's focused review targeted the **input + tooltip cluster** — B-041 mouse
+drag-steer, B-042 hover comparison, B-008 automap swallow, B-013 touch
+joystick — the newest user-facing input stack that had never had a
+cross-system review against the game-state machine (cycle 45 named these
+exact candidates; the input half was picked because it is the surface the
+user touches every second and had changed twice on user reports in cycles
+38-39).
+
+**Found — B-050: a click during inventory/shop stayed queued and fired on
+resume.** handleInput is the ONLY consumer of Input.leftClick and runs only
+in the "playing" state. The inventory and shop panels leave the canvas exposed
+around them (DOM panels over a full-screen canvas), so a click landed there
+set Input.leftClick with nothing to consume it — it sat in the queue until
+the state returned to playing, then fired as a fresh order. Probe (pre-fix):
+click a floor tile 2 away while inv open → queued: true persists 0.3 s+ →
+close inv → path 2 + the player walking immediately (x 8.5 → 9.22 within
+0.15 s). The worst case: a click behind a panel on the stair issues a
+walk-and-descend order. Touch taps queue the same way (endTouch synthesizes
+leftClick).
+
+**Fix (B-050, js/main.js frame()):** one line — `if (GAME.state !== "playing")
+{ Input.leftClick = null; Input.rightClick = null; }` — discard every frame a
+click cannot be consumed. Hit-stop is deliberately NOT treated as a different
+state (its ≤0.35 s click buffer is intended — a freeze, not a mode); the
+open-automap swallow stays in handleInput where it has always been. Post-fix
+probe: same click → queued false within 0.3 s → close inv → path 0, no
+movement.
+
+**Found — B-051: a held drag steered the player blind behind the open
+automap.** handleInput swallows click orders while mapOpen (B-008), but
+updatePlayer keeps running and its joystick branch consumes Input.joystick —
+a held STATE that core.js keeps updating on mousemove/touchmove regardless of
+map state. Probe (pre-fix): drag held + Tab open → the player drifted 1.94
+tiles in 0.7 s behind the 88% opaque map (joystick still 0.83) while monsters
+kept swinging. Reachable on mouse (hold drag, press Tab) and touch (first
+finger drags, MAP sys-button tap opens the map).
+
+**Fix (B-051, js/world.js updatePlayer):** gate the joystick branch
+`jm > 0.15 && !GAME.mapOpen`. The consumer is the single right place: the
+vector keeps updating (held-button semantics intact — close the map, still
+dragging, steering resumes), and existing orders (target chase, walk path)
+continue under the map exactly as click-swallow always did. Post-fix probe:
+map closed → drag moves (moving: true); map open (joystick 0.83 held) →
+drift 0.0; map closed again → drift 1.42.
+
+**Found — B-052: the hover comparison could call a +15% weapon "Stats
+identical".** The B-042 comparison covers nine stat groups but omits dmgP
+(+% Damage) — recalcStats multiplies the player's total damage by it, so it
+is a real stat group, and the flat-range rows hide it completely. Probe
+(pre-fix): two identical flat 5-9 weapons, one with dmgP 15 → tooltip said
+"Stats identical". Post-fix: a "Damage %" row — +15% (green/up), -5%
+(red/down); the truly-identical case still reads "Stats identical".
+In-cycle near-miss (caught in review, recorded): the first patch draft put
+the add() call ABOVE the const-arrow declaration — a TDZ ReferenceError
+waiting for the first comparison render; caught before any probe ran, the
+helper definition was moved above all calls.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to the 3
+  changed files (+20/−3).
+- All three probes reproduced pre-fix and flipped post-fix (numbers above).
+- Normal-page regression: click-to-move walked the player to the clicked tile
+  (30.6 → 28.7), Tab open/close, I round-trip playing→inv→playing, screenshot
+  vision-clean (HUD/orbs/skillbar/belt/minimap — no tofu/artifacts).
+- Standing gate (B-045 protocol) — 3/3 PASS, fresh localStorage per sweep:
+  sweep A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns
+  3 / maxClears 3 (crown branch). Sweep B `daily=1&minutes=4`: 14,401 steps,
+  0 errors, 0 warns, daily knob live. Sweep C defaults `minutes=30`: 108,000
+  steps (186 s wall), 0 errors, 25 descents, **2 organic NG+ promotions** —
+  the bot felled the King twice (Normal→Torment→Hell), exercising the B-047
+  hoard path and B-048 boss floors with the new input fixes in place; 668
+  kills, 11,787 gold, Lv 19 alive at depth 8. The only warns are the two
+  promotion events themselves (soft signals, not stalls).
+- Test-browser cache note (not a game bug): the post-fix reload initially
+  served a CACHED ui.js — the pre-fix "Stats identical" result survived a
+  `?cb=` bust because the cache-buster was on index.html, not the script
+  subresource. A hard reload (Page.reload ignoreCache) fixed it; every
+  in-cycle re-verify after a code edit must hard-reload or bust the exact
+  asset URL.
+
+**Judgment calls (recorded):**
+- **Discard-at-consumer for B-050** rather than clearing on every state
+  transition: one line covers inv/shop/paused/dead/menu and any future frozen
+  state; transition-site clearing would need a hook per state and still miss
+  death-mid-walk.
+- **B-051 gates the consumer, not the producer:** the joystick vector is
+  shared input state; gating updatePlayer keeps touch and mouse identical and
+  leaves held-button semantics intact.
+- **B-052 ships as a row, not a relabel:** D2 shows enhanced damage as its
+  own modifier line; "Damage %" sits between the flat Damage range and Fire
+  damage, matching the stat table's own order.
+- **No balance, generation, or loot touched** — pure input-state hygiene plus
+  one comparison row. No telemetry change.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. Next focused-review candidates: the B-029
+bestiary/codex mark paths (the other cycle-45 candidate), or the B-018/B-021
+shrine-economy cluster. The gate stays the standing pre-ship practice.

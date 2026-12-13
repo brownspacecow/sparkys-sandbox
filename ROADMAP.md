@@ -103,6 +103,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       (now skipped; proven inert off boss depths by a 400-floor output
       diff) — plus B-049, the summon-wave moveR hygiene stamp; gate 3/3
       PASS with 2 organic King kills exercising both.
+      Cycle 46 ran the companion practice on the input+tooltip cluster:
+      B-050 — clicks queued during inventory/shop fired as orders on resume;
+      B-051 — a held drag steered the player blind behind the open automap;
+      B-052 — the hover comparison omitted +% Damage (a +15% weapon could
+      read "Stats identical"); all three reproduced pre-fix and flipped
+      post-fix, gate 3/3 PASS.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

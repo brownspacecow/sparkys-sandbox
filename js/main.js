@@ -555,6 +555,15 @@ function frame(now) {
   if (dt > 0.05) dt = 0.05;
   if (dt < 0) dt = 0; // B-032: clock-jump insurance (synthetic clocks / handoffs) — a negative dt would run the world backwards for one frame
 
+  // B-050: a click only means something in the playing state. The inventory
+  // and shop panels leave the canvas exposed around them, so a click landed
+  // there used to stay queued (handleInput never ran) and fire as an order
+  // the moment the state returned — an unexpected walk, or worse, a stair
+  // descent clicked behind a panel. Discard every frame it cannot be
+  // consumed. (Hit-stop is NOT a different state — its short click buffer
+  // is intended; the open automap's swallow stays in handleInput.)
+  if (GAME.state !== "playing") { Input.leftClick = null; Input.rightClick = null; }
+
   const c = Render.ctx;
 
   if (GAME.state === "menu") {

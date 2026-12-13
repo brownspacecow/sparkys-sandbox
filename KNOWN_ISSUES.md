@@ -241,6 +241,36 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **A click during inventory/shop stayed queued and fired as an order
+  on resume** — found + fixed cycle 46 (B-050). `Input.leftClick` is consumed
+  only by handleInput, which runs only in the "playing" state; the inventory
+  and shop panels leave the canvas exposed around them, so a click landed
+  there with nothing to consume it and fired the moment the state returned —
+  an unexpected walk, or worst case a stair click behind a panel issuing a
+  walk-and-descend order (probe: click during inv → queued 0.3 s+ → close →
+  path 2 + walking within 0.15 s; touch taps queue the same way). Fix:
+  frame() discards queued clicks every frame the state isn't playing;
+  hit-stop's short click buffer is deliberately kept (a freeze, not a mode).
+  Post-fix probe: discarded within 0.3 s, no order on close. See
+  DEVELOPMENT_LOG cycle 46.
+- [low] **A held drag steered the player blind behind the open automap** —
+  found + fixed cycle 46 (B-051). handleInput swallows click orders while
+  mapOpen (B-008), but updatePlayer's joystick branch consumed
+  `Input.joystick` regardless — a held STATE the core input handlers keep
+  updating on mousemove/touchmove (probe: drag held + Tab open → 1.94-tile
+  drift in 0.7 s behind the 88% opaque map while monsters still swung;
+  reachable on mouse and touch). Fix: the consumer branch is gated on
+  `!GAME.mapOpen`; held-button semantics intact (close the map mid-drag,
+  steering resumes — post-fix drift 0.0 open / 1.42 after closing). See
+  DEVELOPMENT_LOG cycle 46.
+- [low] **The hover comparison could call a +15% weapon "Stats identical"** —
+  found + fixed cycle 46 (B-052). The B-042 comparison covered nine stat
+  groups but omitted dmgP (+% Damage), which recalcStats applies as a
+  multiplier on total damage — the flat-range rows hid it completely (probe:
+  identical flat 5–9 weapons, one with dmgP 15 → "Stats identical"). Fix: a
+  "Damage %" delta row between the flat Damage range and Fire damage;
+  +15% reads green/up, −5% red/down, truly-identical gear still reads
+  "Stats identical". See DEVELOPMENT_LOG cycle 46.
 - [low] **Every boss floor carried ~34 freestanding door frames in the open
   warden arena** — found + fixed cycle 45 (B-048). B-017's mouth scan marks
   every non-room floor tile touching a room rect as a "genuine opening in the

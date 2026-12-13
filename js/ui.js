@@ -468,12 +468,16 @@ const UI = {
           const da = a - b, dc = c - e, s = (v) => (v > 0 ? "+" : "") + v;
           rows.push({ label, v: da === dc ? s(da) : s(da) + " / " + s(dc), up: da + dc > 0 });
         };
-        range("Damage", "dmgMin", "dmgMax");
-        range("Fire damage", "fireMin", "fireMax");
         const add = (label, key, suf) => {
           const dv = Math.round(((it.stats[key] || 0) - (cur.stats[key] || 0)) * 10) / 10;
           if (dv !== 0) rows.push({ label, v: (dv > 0 ? "+" : "") + dv + (suf || ""), up: dv > 0 });
         };
+        range("Damage", "dmgMin", "dmgMax");
+        // B-052: +% damage is its own stat group (recalcStats multiplies the
+        // total by it) — omitting it let a +15% weapon read "Stats identical"
+        // against a plain one with equal flat damage.
+        add("Damage %", "dmgP", "%");
+        range("Fire damage", "fireMin", "fireMax");
         add("Defense", "def");
         add("Life", "hp");
         add("Mana", "mp");
