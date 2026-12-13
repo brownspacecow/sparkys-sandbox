@@ -45,9 +45,51 @@ organic promotions. Cycle 50 continued it on the minion+boss-focus cluster —
 the focus/de-aggro/leash layer audited clean and B-058 found and fixed (every
 NG+ promotion silently healed the choir — the healthiest members topped off
 to full; the rebirth retune now preserves wounds by fraction), gate 3/3 PASS
-with 2 organic promotions.
+with 2 organic promotions. Cycle 51 continued it on the ledger+chronicle
+cluster — B-059 found and fixed (the hall of fame had been DEAD since B-037:
+the Swiftest King card's only feeder was a victory record, and the promotion
+replaced the victory — the promotion now folds a feat record into the hall,
+and the depth-10 moment surfaces even when the run dies shallow later),
+B-060 (the ledger records NG+ clears + a chronicle ×N-kings chip) and B-061
+(the balance report's average time no longer inflates minutes — "2m60s"/
+"2m30s" became possible), gate 3/3 PASS with 2 organic promotions exercising
+the feat path.
 
 ## Done (this file's history)
+
+- **B-059 + B-060 + B-061 (cycle 51): the ledger+chronicle cluster — the
+  hall of fame comes back from the dead.** The focused review of the
+  B-011/B-012 stores found **B-059**: the hall of fame had been DEAD since
+  B-037 — the "Swiftest King" card is fed only by `outcome: "victory"`
+  records, and the only producer of one (`logRunEnd("victory")` via
+  `GAME.onVictory`) became unreachable when the King's fall turned into the
+  promotion; and the promotion left NO trace in the chronicle at all — a
+  promoted run that died on a shallow NG+ floor reported that shallow depth
+  on the "Deepest descent" card while the menu's own best-depth record showed
+  the true high-water mark (two surfaces, one fact, in disagreement). Fix:
+  `promoteDifficulty` folds a FEAT record (tier as it FELL — captured before
+  the advance — the King's floor, level/kills/gold, the run's clock, the
+  variant loadout, clears) into the hall via `updateHallOfFame`, whose
+  swiftKing branch now accepts `outcome: "promotion"` alongside the legacy
+  `"victory"`; the feat never touches the rolling ledger (the run continues —
+  the ledger stays one-record-per-finished-run), and deepest/mostKills/mostGold
+  fold from it (max semantics — the depth-10 moment now surfaces even when
+  the run dies shallow later). **B-060:** the ledger records
+  `clears: GAME.clears || 0` and the chronicle's seed cell renders a
+  `· ×N king(s)` chip (tier-chip class; hidden for pre-B-037 records).
+  **B-061:** the report rounded min and sec independently — a 119.6 s average
+  read "2m60s" and a 90 s average read "2m30s" (the A/B probe caught the
+  second, worse, case: `Math.round(1.5)` = 2 inflates the minute in roughly
+  half of all cases); it now rounds once, then splits. The cause-of-death
+  wiring, tie-breaks, backfill gate and menu digest audited CLEAN (recorded
+  so the cluster is not re-reviewed). Verified: 42/42 node probes (vm +
+  stubs, A/B vs git HEAD — HEAD reproduction of the dead feeder, the real
+  promoteDifficulty integration, every guardrail), live chronicle/DOM probes
+  (chips exact, Swiftest King card 10:16, Deepest card Depth 10, vision-
+  clean), gate 3/3 PASS with 2 organic NG+ promotions exercising the feat
+  path (the first gate-C run's stall warn was investigated — pre-existing,
+  this cycle's code had zero executions in that sweep, mechanism + lever
+  recorded in KNOWN_ISSUES, clean rerun). See DEVELOPMENT_LOG cycle 51.
 
 - **B-058 (cycle 50): the promotion no longer heals the choir — found by
   focused review of the B-016/B-022/B-038 minion+boss-focus cluster.**

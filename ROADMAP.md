@@ -130,6 +130,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       and fixed (every NG+ promotion silently healed the choir — the
       healthiest members topped off to full; the rebirth retune now preserves
       wounds by fraction), gate 3/3 PASS with 2 organic promotions.
+      Cycle 51 continued it on the ledger+chronicle cluster — B-059: the
+      hall of fame had been dead since B-037 (the Swiftest King card's only
+      feeder was a victory record, and the promotion replaced the victory);
+      the promotion now folds a feat record into the hall, the ledger
+      records NG+ clears with a chronicle chip (B-060), and the balance
+      report's average time no longer inflates minutes (B-061); gate 3/3
+      PASS with 2 organic promotions exercising the feat path.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

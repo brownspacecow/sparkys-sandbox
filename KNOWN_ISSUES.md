@@ -5,6 +5,22 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The soak stall-warn class can still recur through the bot's
+  loot-vs-descend branch conflict — cycle 51's first gate-C run surfaced it
+  once (depth 6, monsters 0, target none, path 24; the bot stopped descending
+  for ~22 sim minutes — the watchdog is one-warn-per-episode, so repeats hid).
+  Mechanism: on a cleared floor the bot's loot branch (deliberately kept by
+  B-046) re-issues pickup orders every 1.2 s, running AFTER the descend branch
+  within the same step — overwriting the stair path with descendOnArrival =
+  false — while the game refuses pickup at a full pack (pickupGroundItem
+  leaves the item on the ground) and the bot's own 25 s declutter drops land
+  at its feet and get re-absorbed: a self-sustaining conflict. Never observed
+  in any other gate run of cycles 43-51, and TWO forced-repro probes escaped
+  the state (chaotic/emergent, not a guaranteed deadlock). Not fixed: no
+  deterministic repro (the repro-or-don't-touch standard). The one-line lever
+  is gating the loot branch in js/soak.js on `P.inv.length < INV_MAX` —
+  provably zero coverage loss, since full-pack pickup orders are always
+  refused — to apply only if the warn class recurs with a repro.
 - [low] The soak bot's survival is NOT balance evidence — a geared bot
   character survived 30 sim-minutes on Hell tier without a death (it
   potions, kites and re-targets every 0.4 s with machine consistency).
@@ -251,6 +267,28 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The hall of fame stopped recording feats at B-037** — found + fixed
+  cycle 51 (B-059 + B-060 + B-061). The "Swiftest King" card was fed only by
+  `outcome: "victory"` records, and the only producer of one (`logRunEnd(
+  "victory")` via `GAME.onVictory`) became unreachable when the King's fall
+  turned into the promotion — the card could never update again. And the
+  promotion left NO trace in the chronicle: a promoted run that died on a
+  shallow NG+ floor reported that shallow depth on the "Deepest descent" card
+  while the menu's own best-depth record showed the true high-water mark.
+  Fix: `promoteDifficulty` folds a FEAT record (tier as it FELL, the King's
+  floor, level/kills/gold, the run's clock, the variant loadout, clears) into
+  the hall via `updateHallOfFame` — whose swiftKing branch now accepts
+  `outcome: "promotion"` alongside the legacy `"victory"` — and the feat never
+  touches the rolling ledger (the run continues; deepest/mostKills/mostGold
+  fold with max semantics, so the depth-10 moment surfaces even when the run
+  dies shallow later). B-060: ledger records carry `clears` (NG+ context for
+  the balance data) and the chronicle renders a `· ×N king(s)` chip. B-061:
+  the report rounded min/sec independently — "2m60s" (119.6 s avg) and, worse,
+  "2m30s" (90 s avg, `Math.round(1.5)` = 2) — it now rounds once, then splits.
+  Verified: 42/42 node probes with a HEAD A/B (dead-feeder reproduction +
+  the real promoteDifficulty integration + every guardrail), live chronicle/
+  DOM probes (chips + cards exact, vision-clean), gate 3/3 PASS with 2 organic
+  NG+ promotions exercising the feat path. See DEVELOPMENT_LOG cycle 51.
 - [low] **Every NG+ promotion silently healed the choir** — found + fixed
   cycle 50 (B-058). retuneMinion's "gain the bonus, keep the damage" rule
   only held when the new max was higher; the one case where it falls is the

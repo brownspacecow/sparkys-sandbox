@@ -430,6 +430,33 @@ function onBossDeath(m) {
 // multipliers endlessly. The run ends only in death.
 function promoteDifficulty() {
   GAME.clears = (GAME.clears || 0) + 1;
+  // B-059: the hall of fame learns of the King's fall HERE. The run
+  // CONTINUES (no logRunEnd — the ledger stays one-record-per-finished-
+  // run), so this is the only moment the feat exists: the tier as it FELL
+  // (captured before the advance below), the King's floor, and the run's
+  // clock. The feat folds into the hall of fame only — swiftest King, and
+  // the depth-10 moment surfacing as deepest descent (a promoted run that
+  // dies on a shallow NG+ floor would otherwise report only the shallow
+  // depth, disagreeing with the menu's own best-depth record).
+  const fellTier = GAME.tier;
+  const feat = {
+    ts: Date.now(),
+    seed: GAME.seed.toString(36),
+    mode: GAME.mode || "random",
+    tier: fellTier,
+    class: GAME.classId,
+    outcome: "promotion",
+    depth: GAME.depth,
+    level: P.level,
+    kills: P.kills,
+    gold: P.gold,
+    time: Math.round(GAME.runTime),
+    how: "promotion",
+    killer: null,
+    killerBase: null,
+    variants: activeVariantLoadout(),
+    clears: GAME.clears,
+  };
   const i = TIER_IDS.indexOf(GAME.tier);
   if (i >= 0 && i < TIER_IDS.length - 1) {
     GAME.tier = TIER_IDS[i + 1];
@@ -458,6 +485,7 @@ function promoteDifficulty() {
     GAME.best.depth = GAME.depth;
     localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth));
   }
+  updateHallOfFame(feat); // B-059: the swiftest-King + deepest-descent feats ride the promotion
   AudioEngine.sfx.victory(); // the triumph chord still fires — the run just isn't over
   GAME.fade = { phase: "out", t: 0, to: 1 }; // rebirth at floor 1, same character
 }

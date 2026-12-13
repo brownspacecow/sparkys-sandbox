@@ -63,6 +63,7 @@ function logRunEnd(outcome, cause) {
     seed: GAME.seed.toString(36),
     mode: GAME.mode || "random", // B-012: random | daily (pre-B-012 records carry none)
     tier: GAME.tier || "normal", // B-012b: normal | torment | hell (pre-B-012b records carry none)
+    clears: GAME.clears || 0, // B-060: kings felled in this run — NG+ context for the balance data
     class: GAME.classId,
     outcome,
     depth: GAME.depth,
@@ -129,9 +130,12 @@ function telemetryReport() {
   if (dh.length) {
     text += "\ndepth of death: " + dh.map((d) => d + ":" + depthHist[d]).join("  ");
   }
+  // B-061: round the average ONCE, then split m/s — rounding min and sec
+  // independently could render "2m60s" (an average of 119.6 s).
+  const avgT = Math.round(avg((r) => r.time));
   text += "\nper run avg: lvl " + avg((r) => r.level).toFixed(1) +
     " · " + avg((r) => r.kills).toFixed(0) + " kills · " + avg((r) => r.gold).toFixed(0) + " gold · " +
-    Math.round(avg((r) => r.time) / 60) + "m" + String(Math.round(avg((r) => r.time) % 60)).padStart(2, "0") + "s";
+    Math.floor(avgT / 60) + "m" + String(avgT % 60).padStart(2, "0") + "s";
   return {
     n, wins, deaths: deaths.length, dailies, text, byClass,
     topKillers: killers, depthHist,

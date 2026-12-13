@@ -56,6 +56,14 @@ function chronDailyChip(rec) {
 function chronTierChip(rec) {
   return rec.tier && rec.tier !== "normal" ? ' <span class="tier-chip">· ' + rec.tier + "</span>" : "";
 }
+// A record's NG+ badge (B-060): kings felled in THIS run before it ended —
+// a depth-7 death after two promotions is not a first-descent depth-7 death.
+// Pre-B-037 ledger records carry no clears field and get no chip.
+function chronKingsChip(rec) {
+  return rec.clears > 0
+    ? ' <span class="tier-chip">· ×' + rec.clears + " king" + (rec.clears === 1 ? "" : "s") + "</span>"
+    : "";
+}
 
 // ---------- hall of fame (persistent — outlives the ledger window) ----------
 function loadHof() {
@@ -67,6 +75,9 @@ function loadHof() {
 
 // Fold one finished run into the hall of fame. Records are kept whole
 // (the ledger record itself) so the cards can show class/date/mode.
+// B-059: promoteDifficulty also folds a "promotion" FEAT record here —
+// the King's fall no longer ends the run (B-037), so the feat has no
+// finished-run record of its own; the rolling ledger never sees it.
 function updateHallOfFame(rec) {
   try {
     const h = loadHof();
@@ -76,7 +87,11 @@ function updateHallOfFame(rec) {
         (rec.depth === d.depth && (rec.kills > d.kills || (rec.kills === d.kills && first(rec, d))))) h.deepest = rec;
     if (!h.mostKills || rec.kills > h.mostKills.kills) h.mostKills = rec;
     if (!h.mostGold || rec.gold > h.mostGold.gold) h.mostGold = rec;
-    if (rec.outcome === "victory" && (!h.swiftKing || rec.time < h.swiftKing.time)) h.swiftKing = rec;
+    // B-059: "promotion" is the B-037 successor to "victory" — the King's
+    // fall promotes instead of ending the run, so the feat arrives as a
+    // promotion record; both outcomes feed the card.
+    if ((rec.outcome === "victory" || rec.outcome === "promotion") &&
+        (!h.swiftKing || rec.time < h.swiftKing.time)) h.swiftKing = rec;
     localStorage.setItem(HOF_STORE, JSON.stringify(h));
   } catch (e) { /* the hall of fame is best-effort, like the ledger */ }
 }
@@ -149,7 +164,7 @@ function renderChronicle() {
       '<td class="gold">' + (r.gold || 0).toLocaleString() + "</td>" +
       '<td class="dim">' + chronTime(r.time || 0) + "</td>" +
       end +
-      '<td class="dim">' + (r.seed || "?") + chronDailyChip(r) + chronTierChip(r) + "</td>" +
+      '<td class="dim">' + (r.seed || "?") + chronDailyChip(r) + chronTierChip(r) + chronKingsChip(r) + "</td>" +
       "</tr>";
   }
   html += "</tbody></table>";

@@ -4404,3 +4404,139 @@ if dupe frustration appears. Next focused-review candidates: the B-011/B-012
 ledger+chronicle cluster (telemetry.js/chronicle.js — the balance instrument
 itself), or the B-014/B-020 render+performance cluster. The gate stays the
 standing pre-ship practice.
+
+---
+
+## Cycle 51 — 2026-12-13 — B-059 + B-060 + B-061: the ledger+chronicle cluster — the hall of fame comes back from the dead, the ledger learns NG+, and the balance report stops lying about time
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-50 build), the thin backlog intact (B-031 candidate, B-023b watch,
+B-020 hardware-blocked). Per cycle 50's named candidate, this cycle's focused
+review targeted the **B-011/B-012 ledger + chronicle cluster** — telemetry.js
++ chronicle.js and every call site: logRunEnd/updateHallOfFame/backfillHof/
+renderChronicle, promoteDifficulty, the death/victory overlays, the menu
+ledger digest, and the soak harness's interaction with the stores.
+
+**The audit found a dead feat and two warts:**
+
+- **B-059 (the finding): the hall of fame has been dead since B-037.** The
+  "Swiftest King" card is fed only by records with `outcome === "victory"`,
+  and the only producer of a victory record is `logRunEnd("victory")` —
+  reachable only via `GAME.onVictory()`, which has been unreachable since
+  B-037 (the King's fall promotes; promoteDifficulty deliberately logs no
+  run end). The card could never update again. Worse, the promotion left NO
+  trace in the chronicle: a promoted run that later died on a shallow NG+
+  floor reported that shallow depth on the "Deepest descent" card, while the
+  menu's own best-depth record (GAME.best.depth, updated inside
+  promoteDifficulty) showed the true high-water mark — two surfaces, one
+  fact, in disagreement (pillar 4: the game's biggest moment was the one
+  moment the chronicle could not remember).
+- **B-060:** ledger records carried no NG+ context — a depth-7 death after
+  two Kings felled was indistinguishable from a first-descent depth-7 death
+  in the balance data (the tier field only partially compensates).
+- **B-061:** `telemetryReport` rounded minutes and seconds independently —
+  an average of 119.6 s rendered "2m60s", and (found by the A/B probe, worse
+  than expected) a 90 s average rendered "2m30s" (`Math.round(1.5)` = 2):
+  the average run time inflated by up to a full minute in roughly half of
+  all cases — the balance instrument misreporting its own headline number.
+
+**Fixes:**
+- `promoteDifficulty` now builds a FEAT record at the King's fall — the tier
+  as it FELL (captured before the advance), the King's floor, level/kills/
+  gold, the run's clock, the variant loadout, clears — and folds it into the
+  hall of fame via `updateHallOfFame` (whose swiftKing branch now accepts
+  `outcome: "promotion"` alongside the legacy `"victory"`). The feat never
+  touches the rolling ledger: the run CONTINUES, and the ledger stays
+  one-record-per-finished-run. deepest/mostKills/mostGold fold from the feat
+  too (max semantics — a later death record with bigger numbers takes over,
+  so the depth-10 moment now surfaces even when the run dies shallow later).
+- `logRunEnd` records `clears: GAME.clears || 0`; the chronicle's seed cell
+  renders a `· ×N king(s)` chip (reusing the tier-chip class; hidden for
+  pre-B-037 records that carry no field).
+- The report rounds the average time ONCE, then splits
+  (`floor(avgT/60)` + `avgT % 60`).
+
+**Audit null results (recorded so the cluster is not re-reviewed):** the
+cause-of-death wiring is COMPLETE — the hit path (`src || P.lastHurtBy`),
+the burn path (`P.burnBy`), ember-rain attribution (`z.src`), and every burn
+source sets `P.burnBy` in the same breath as arming the DoT; `describeCause`
+handles boss/champion/base/burn/unknown exactly (probed); the champion shape
+carries `.name`; `classOf` falls back, so `chronClass` cannot crash on a
+stale class id; the HOF tie-break ("first to do it") is consistent across
+all four cards; `backfillHof`'s one-shot migration gate is correct; the menu
+digest and the death-overlay seed line are honest (tier-at-death, daily
+marker).
+
+**Gate episode (recorded, not hidden):** the FIRST 30-min gate-C run surfaced
+the recurring stall-warn class once (simS 463, depth 6, monsters 0, target
+none, path 24; the watchdog is one-warn-per-episode, so repeats hid — the
+bot stopped descending for the remaining ~22 sim minutes). This cycle's code
+had ZERO executions in that sweep (0 promotions → promoteDifficulty never
+ran; 0 run ends → logRunEnd never ran), so it cannot be a regression.
+Mechanism analysis: the bot's loot branch (deliberately kept by B-046)
+re-issues pickup orders every 1.2 s, running AFTER the descend branch within
+the same step — overwriting the stair path with `descendOnArrival = false` —
+and combined with the game's full-inventory refusal (`pickupGroundItem`
+leaves the item on the ground), a full pack + ground items within 8 tiles is
+a self-sustaining conflict (the bot's own 25 s declutter drops land at its
+feet and get re-absorbed). Two forced-repro probes BOTH escaped the state
+(the bot descended; one even felled the King organically and promoted) —
+the stall is chaotic/emergent, not a guaranteed deadlock. No harness change
+shipped: the project's repro-or-don't-touch standard applies, and the
+one-line lever (gate the loot branch on `P.inv.length < INV_MAX` — provably
+zero coverage loss, since full-pack pickup orders are always refused) is
+recorded in KNOWN_ISSUES for a future cycle with a deterministic repro.
+Gate C rerun: clean.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to
+  js/bosses.js, js/chronicle.js, js/telemetry.js + the doc files.
+- Node probe harness (vm + stubs, A/B against git HEAD): 42/42 — the real
+  `promoteDifficulty` integration (feat fields exact, tier-at-fall captured,
+  ledger untouched by the feat, crown branch, slower-king guard, NG+
+  depth-10 preserved through a shallow death, mostKills taking the bigger
+  death value); HEAD reproduction (a promotion feat CANNOT feed swiftKing);
+  fixed-source guardrails (legacy victory still feeds and wins on speed, a
+  death record never feeds, deepest tie keeps first-to-do-it); the B-061 A/B
+  (HEAD "2m60s" AND "2m30s" vs fixed "2m00s"/"1m30s"); clears field + every
+  chip state exact; describeCause audit exact.
+- Live: descend → forced King-fall state → real `promoteDifficulty()` —
+  feat lands in the HOF (swiftKing 616 s / tier-normal / promotion /
+  clears-1, deepest 10, mostKills/mostGold folded), ledger untouched, tier
+  advances normal→torment, kings counter rides. Chronicle screen: ×2 kings /
+  ×1 king chips exact (legacy row chip-free, tier-chip class reused),
+  Swiftest King card 10:16, Deepest card Depth 10, menu digest + all three
+  causeLine states exact, screenshot vision-clean (the only tofu is the
+  pre-existing headless-only 💀/👑 emoji-font issue, recorded in
+  KNOWN_ISSUES since cycle 18).
+- Standing gate (B-045 protocol) — 3/3 PASS, fresh localStorage per sweep:
+  A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3 /
+  maxClears 3 (crown branch). B `daily=1&minutes=4`: 14,401 steps, 0 errors,
+  daily knob live (GAME.mode verified "daily" on the live page). C defaults
+  `minutes=30`: 108,000 steps (195 s wall), 0 errors, 26 descents, **2
+  organic NG+ promotions — both exercising the new feat path organically**
+  (HOF swiftKing = the tier-normal 626 s feat; deepest = the Torment-tier
+  depth-10 feat, clears 2), 0 stall warns.
+
+**Judgment calls (recorded):**
+- **Feat record over ledger record:** the promotion is a MOMENT, not a
+  finished run — folding it into the rolling ledger would double-count the
+  run's depth/level/kills/gold/time in every per-run average (the same run
+  would appear twice). The hall of fame is the feat's home (it persists
+  beyond the window anyway).
+- **`outcome: "promotion"` over reusing `"victory"`:** honest labeling; the
+  victory path stays reachable for a future true ending and still feeds the
+  card (probe-verified both feeders).
+- **The stall warn investigated, not fixed:** no deterministic repro after
+  two forced probes; shipping a harness change on theory alone would violate
+  the cycle-46..48 repro standard. Mechanism + lever recorded instead.
+- **The first gate-C run is documented alongside the clean rerun** — both
+  results are in this log; the official gate record is 3/3.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate (the
+ledger is now NG+ aware); B-031 per-champion inspect only if playtest signal
+arrives; B-023b set pity only if dupe frustration appears; the loot-branch
+stall lever (KNOWN_ISSUES) if the warn class recurs with a repro. Next
+focused-review candidate: the B-014/B-020 render+performance cluster (the
+other cluster cycle 50 named). The gate stays the standing pre-ship practice.
