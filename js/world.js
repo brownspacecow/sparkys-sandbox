@@ -295,7 +295,7 @@ function castBolt(aimX, aimY) {
         x: P.x + Math.cos(aa) * 0.45, y: P.y + Math.sin(aa) * 0.45,
         vx: Math.cos(aa) * 11, vy: Math.sin(aa) * 11,
         r: 0.22, life: 1.4, dmg: Math.max(1, Math.round((roll.total + 2) * 0.75)),
-        from: "player", fire: true,
+        from: "player", fire: true, crit: roll.crit, // B-064: every bolt carries its own roll's crit
       });
     }
     return;
@@ -305,13 +305,17 @@ function castBolt(aimX, aimY) {
     x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,
     vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
     r: 0.22, life: 1.4, dmg: roll.total + 2, from: "player", fire: true,
+    crit: roll.crit, // B-064: the crit roll was always baked into the damage;
+    // this is what makes it READ as a crit (crit sfx, fat blood burst, gold pop)
   };
   if (v && v.id === "pierce") {
     // B-009 Threadneedle: the bolt bites through three foes; the Eye rune's
     // precision adds a +10% crit re-roll on top of the base crit chance
     proj.pierce = 3;
     proj.hitSet = new Set();
-    if (!roll.crit && chance(0.10)) proj.dmg = Math.round(proj.dmg * 1.8);
+    // B-064: the re-roll must set the flag too — the ×1.8 landed in the damage
+    // but the bolt read as a plain hit (the same wart as the base roll above)
+    if (!roll.crit && chance(0.10)) { proj.dmg = Math.round(proj.dmg * 1.8); proj.crit = true; }
   }
   projectiles.push(proj);
 }
@@ -509,6 +513,11 @@ function hurtPlayer(dmg, src) {
   const reduced = Math.max(1, Math.round(dmg * (1 - P.stats.def / (P.stats.def + 60))));
   // B-003: Bone Armor plates absorb damage before life does
   let absorbed = 0;
+  // B-065: the shroud's state is captured BEFORE the plate absorbs — the hit
+  // that shatters the plate (armorT zeroed below) must still burn its attacker:
+  // that is the "even one the armor absorbs completely" case B-019 promised,
+  // and the most dramatic touch of the plate — the old ordering skipped it.
+  const shroudLive = P.armorT > 0 && P.armorVariant === "emberShroud";
   if (P.armorT > 0 && P.armorAbsorb > 0) {
     absorbed = Math.min(P.armorAbsorb, reduced);
     P.armorAbsorb -= absorbed;
@@ -525,7 +534,7 @@ function hurtPlayer(dmg, src) {
   // lands on every connected hit, even one the armor absorbs completely. The
   // guard keeps it honest: only a live monster in the roster can catch fire
   // (the cycle-6/11 lesson — never trust a damage source's shape).
-  if (P.armorT > 0 && P.armorVariant === "emberShroud" && src && !src.dead && monsters.includes(src)) {
+  if (shroudLive && src && !src.dead && monsters.includes(src)) {
     damageMonster(src, Math.max(1, Math.round(P.level * 0.5)), { fire: true, burnDps: 3 + P.level * 0.8 });
   }
   GAME.combatHeat = 1; // B-010: being hit keeps the tension bed roaring

@@ -21,6 +21,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   is gating the loot branch in js/soak.js on `P.inv.length < INV_MAX` —
   provably zero coverage loss, since full-pack pickup orders are always
   refused — to apply only if the warn class recurs with a repro.
+  Cycle 53's gate-C first run recurred it once (depth 2, monsters 0, ~27
+  sim-min no-descend, 0 errors) — investigated per the standard: confirmed
+  pre-existing and unrelated to that cycle's fixes (an ember run, a
+  cleared-floor order conflict; the fixes touched neither orders/paths/loot,
+  and B-065 is bone-only), the gate re-run clean (2 organic promotions), and
+  the lever stays parked. Second recorded occurrence; if a third shows up,
+  the repro effort is finally worth more than the parked lever.
 - [low] The soak bot's survival is NOT balance evidence — a geared bot
   character survived 30 sim-minutes on Hell tier without a death (it
   potions, kites and re-targets every 0.4 s with machine consistency).
@@ -267,6 +274,32 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The bolt family's crits never read as crits** — found + fixed
+  cycle 53 (B-064). playerDamageRoll's ×1.8 crit was always baked into the
+  projectile's damage, but castBolt set no `crit` field on any of its three
+  forms (base Cinder Bolt, Scattershot, Threadneedle's +10% re-roll), so a
+  crit bolt read as a plain hit downstream: plain-hit sfx instead of the crit
+  sfx, an 8-particle blood burst instead of 14, and 13px orange text instead
+  of the gold 16px+ pop. Every sibling cast set the flag correctly
+  (fireShot/volley/impale carry `crit: roll.crit`; Keenshot sets
+  `proj.crit = true`) — castBolt was the outlier from B-009. Fix: the flag
+  rides all three projectile sites; the re-roll branch sets `proj.crit = true`
+  when it fires. Damage numbers are byte-identical across builds (probe A/B)
+  and the RNG draw order is unchanged — a pure read fix, seeds untouched.
+  Verified: 16/16 node probes (HEAD repro + WT fix + damage parity + control
+  seed), live (31/300 Threadneedle re-rolls all flagged), gate 3/3 PASS. See
+  DEVELOPMENT_LOG cycle 53.
+- [low] **Ember Shroud never burned the attacker on the plate-shattering hit**
+  — found + fixed cycle 53 (B-065). hurtPlayer's retaliation check ran AFTER
+  the absorb block, which zeroes armorT when the plate empties ("Bone Armor
+  shattered") — so the hit that broke the plate never retaliated, contradicting
+  B-019's own comment ("the retaliation lands on every connected hit, even one
+  the armor absorbs completely"). Fix: capture `shroudLive` before the absorb
+  block; the honesty guards (src exists, !src.dead, roster membership) are
+  unchanged. Verified: node A/B (HEAD repro "shatter hit never burns" → WT
+  burns at exact math; plate-survives/no-armor/roster-guard/dead-src/
+  plain-armor parity), live shatter-hit burn (burnT 2, burnDps 7.8 at Lv6),
+  gate 3/3 PASS. See DEVELOPMENT_LOG cycle 53.
 - [low] **The frame-time governor burned its most valuable steps on no-ops**
   — found + fixed cycle 52 (B-062). On a device with devicePixelRatio 1.5
   (Windows 150% scaling — common), the effective render scale is

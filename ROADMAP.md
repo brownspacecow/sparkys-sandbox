@@ -146,6 +146,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       position-controlled A/B and reverted on cycle 17's data discipline,
       parked as a blocked candidate beside B-020; gate 3/3 PASS with 2
       organic promotions.
+      Cycle 53 continued it on the classes+skills+variants cluster —
+      B-064 (the bolt family dropped its crit flag: the ×1.8 always landed
+      in the damage but crits never read — no crit sfx, no gold pop; a pure
+      read fix, seeds untouched) and B-065 (Ember Shroud's retaliation now
+      lands on the plate-shattering hit B-019 promised); the cluster's table
+      integrity, lifecycles and guards audited clean; gate 3/3 PASS with 2
+      organic promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

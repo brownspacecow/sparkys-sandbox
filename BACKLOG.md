@@ -62,9 +62,44 @@ EFFECTIVE scale, one step per real notch, honest logs) and B-063 (off-screen
 light-hole culling) was implemented + pixel-verified but measured
 timing-neutral under position-controlled A/B at DPR=1 and 2× — reverted per
 cycle 17's data discipline, parked as a blocked candidate with the proof
-preserved, gate 3/3 PASS with 2 organic promotions.
+preserved, gate 3/3 PASS with 2 organic promotions. Cycle 53 continued it on
+the classes+skills+variants cluster (cycle 52's named candidate) — found and
+fixed B-064 (the bolt family dropped its crit flag: the ×1.8 always landed
+in the damage but crits never READ — no crit sfx, no fat blood burst, no gold
+pop; every sibling cast set the flag right) and B-065 (Ember Shroud's
+retaliation skipped the plate-shattering hit B-019 promised — the check ran
+after the absorb block zeroed armorT), the cluster's table integrity /
+cooldown + minion lifecycles / tap-cast helpers / attunement guards audited
+clean, gate 3/3 PASS with 2 organic promotions (the first C-run stall-warn
+recurrence investigated pre-existing + unrelated per the repro-or-don't-touch
+standard; clean rerun).
 
 ## Done (this file's history)
+
+- **B-064 + B-065 (cycle 53): the classes+skills+variants cluster's honest
+  surfaces — the bolt family's crits read as crits, and Ember Shroud burns
+  the hand that breaks its plate.** B-064: castBolt dropped the crit flag on
+  all three of its forms (base Cinder Bolt, Scattershot, Threadneedle's +10%
+  re-roll) — playerDamageRoll's ×1.8 was always baked into the projectile's
+  damage, but with no `crit` field the downstream read was a plain hit
+  (plain-hit sfx, 8-particle blood, 13px orange text instead of the crit sfx,
+  14 particles and the gold 16px+ pop). Every sibling cast set the flag
+  correctly (fireShot/volley/impale/Keenshot) — castBolt was the outlier from
+  B-009. B-065: hurtPlayer's retaliation check ran after the absorb block,
+  which zeroes armorT when the plate empties — so the hit that shattered the
+  plate never burned its attacker, contradicting B-019's "even one the armor
+  absorbs completely". Fix: capture shroudLive before the absorb block.
+  Both found by the focused review of the classes+skills+variants cluster
+  (cycle 52's named candidate); the cluster's table integrity, cooldown +
+  minion lifecycles, tap-cast helpers and attunement guards audited clean
+  (recorded so the cluster is not re-reviewed). Verified: 30/30 node probes
+  with a HEAD A/B (both warts reproduced, fixes exact, damage/hp/guard
+  parity — B-064 is a pure read fix, seeds untouched), live probes (Threadneedle
+  31/300 re-rolls all flagged, shroud shatter-hit burns at exact math),
+  Tab/I/click-to-move regressions green, screenshot vision-clean, gate 3/3
+  PASS with 2 organic NG+ promotions (the first C-run stall-warn recurrence
+  investigated — pre-existing, unrelated, clean rerun). See DEVELOPMENT_LOG
+  cycle 53.
 
 - **B-062 (cycle 52): the governor's steps are now honest — found by focused
   review of the B-014/B-020 render+performance cluster.** The frame-time

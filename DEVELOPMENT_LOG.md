@@ -4690,3 +4690,124 @@ re-evaluation on GPU-composited/real hardware; the loot-branch stall lever
 candidate: the classes+skills+variants cluster (js/classes.js + js/summons.js
 + the cast paths in js/world.js — B-003/B-009/B-019/B-025: the largest
 unreviewed surface). The gate stays the standing pre-ship practice.
+
+## Cycle 53 — 2026-12-13 — B-064 + B-065: the bolt family's crits finally read as crits, and Ember Shroud burns the hand that breaks its plate — the classes+skills+variants cluster audit
+
+**Context:** clean tree at cycle 52 (main == origin, live serving the
+cycle-52 build), thin backlog intact (B-031 candidate, B-023b watch, B-020
+B-063 hardware-blocked). Per cycle 52's named candidate, this cycle's focused
+review targeted the **classes+skills+variants cluster** — js/classes.js (the
+three-class tables), js/summons.js (the choir: summon/retune/AI/armor/corpse
+explosion), the cast paths in js/world.js (activeVariant/weaponRunes,
+tryStrike, castBolt, castNova, the Duskshot kit, updateProjectiles,
+hurtPlayer's armor path), js/main.js's tap-cast helpers, and js/ui.js's
+skill-bar/cooldown surfaces.
+
+**Findings:**
+- **B-064 (fixed):** the bolt family dropped its crit flag. playerDamageRoll's
+  ×1.8 crit was always baked into the projectile's dmg, but castBolt set no
+  `crit` on ANY of its three forms: the base Cinder Bolt's projectile (no crit
+  field at all), the Scattershot bolts (same), and Threadneedle's +10% re-roll
+  (the ×1.8 landed in the damage but the flag was never set). Downstream
+  (updateProjectiles → damageMonster + addText) a crit bolt then read as a
+  plain hit: the plain-hit sfx instead of the crit sfx, an 8-particle blood
+  burst instead of 14, and 13px orange text instead of the gold 16px+ pop.
+  Every sibling cast set the flag right (fireShot/volley/impale carry
+  `crit: roll.crit`; Keenshot sets `proj.crit = true`) — castBolt was the
+  outlier from birth (B-009; the B-025 arrow paths copied the correct
+  pattern). The damage was never wrong — a pillar-1 readability wart, the
+  same family as B-055.
+- **B-065 (fixed):** Ember Shroud never retaliated on the plate-shattering
+  hit. hurtPlayer's retaliation check ran AFTER the absorb block, which zeroes
+  armorT when the plate empties ("Bone Armor shattered") — so the most
+  dramatic touch of the plate never burned its attacker, contradicting B-019's
+  own comment ("the retaliation lands on every connected hit, even one the
+  armor absorbs completely"). Fix: capture `shroudLive` before the absorb
+  block; the retaliation condition reads the captured flag. The honesty
+  guards (src exists, !src.dead, monsters.includes) are unchanged.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- classes.js table integrity: every variant's unlock gate, every cast-site
+  level gate (bolt/nova/volley/windstep/impale/armor/explosion at 2/4/2/3/4/
+  2/4), mana costs (8, 16→22 pyre, 10, 6, 14, 12, 20, 14), knockback values
+  (cleave 5.6, skullCrack 4.8, siege 3.4, skewer 6.5, breaking 4.2) and the
+  fan geometry all match the tables; skillCdOf covers all eleven skills.
+- activeVariant: first-match-wins + level gate + unid guard exact;
+  weaponRunes is crash-safe (items.js guarantees `runes: []` on every rolled
+  item and the starter weapons).
+- Cooldown lifecycle: all nine cd fields decrement in updatePlayer and reset
+  in newRun; a stale attackCdMax across runs is harmless (read only while
+  cd > 0).
+- Minion lifecycle: newRun clears the choir; loadDepth repositions +
+  retuneMinion (the B-038/B-058 paths); updateMinions filters dead; every
+  monster/boss minion guard checks s.dead (monsters.js ×2, bosses.js ×1).
+- damageMonster applies burn only under opts.fire — updateProjectiles passing
+  burnDps on arrows is inert (fire: false).
+- Tap-cast helpers (castBoltAuto/castVolleyAuto/castImpaleAuto/mobileShot/
+  mobileStrike/nearestVisible): LoS-first targeting, every range within the
+  weapon's lifetime/reach.
+- Recorded, deliberately unchanged: area effects (nova, corpse blast, strike
+  arc) are wall-agnostic by long-standing design (both sides benefit; changing
+  it is a balance change beyond a thin cycle); cast-site cd constants duplicate
+  the class tables' cd (drift risk only — the overlay is honest via
+  attackCdMax, B-055); maxMinions is uncapped (+1 per 4 levels — gentle
+  growth, recorded); minion separation is absent (the cycle-50 KNOWN_ISSUES
+  record).
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to
+  js/world.js + the doc files.
+- Node probe harness (extracted functions, stubbed globals, A/B against git
+  HEAD): **30/30** — B-064: HEAD reproduces the missing flag on all three
+  forms (base/scatter/re-roll), WT sets it; damage identical across builds in
+  every case (pure read fix — the ×1.8 was always applied; the base bolt's
+  damage sits in the crit band); the control seed (re-roll not fired) reads
+  crit false on WT vs undefined on HEAD with identical damage. B-065: HEAD
+  reproduces "shatter hit never burns"; WT burns with exact math (Lv5: 3 dmg,
+  fire, burnDps 7); the plate-survives / no-armor / roster-guard / dead-src /
+  plain-armor cases are identical across builds.
+- Live (real run, error-hooked): base bolt at 100% crit → `crit: true`;
+  Scattershot 3/3 true; Threadneedle 31 of 300 seeded casts re-rolled (~10%
+  as designed) and EVERY re-roll carried `crit: true` (HEAD would have read
+  zero); the shroud shatter hit → attacker burnT 2 / burnDps 7.8 at Lv6 with
+  the hp drop exactly 5 and the monster surviving. Tab/I/click-to-move
+  regressions green; screenshot vision-clean (HUD exact, tier chip renders);
+  0 JS errors. One idle death between probe calls (monsters swarmed the
+  parked player — the death path exercised cleanly; Rise Again recovered).
+- Standing gate (B-045 protocol), fresh localStorage per sweep — **3/3 PASS**:
+  A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3 /
+  maxClears 3 (crown branch). B `daily=1&minutes=4`: 14,401 steps, 0 errors,
+  daily knob live. C defaults `minutes=30`: the FIRST run hit 108,000 steps
+  with 0 errors but the recorded stall-warn class recurred once (depth 2,
+  monsters 0, ~27 sim-min no-descend — the KNOWN_ISSUES loot-vs-descend
+  conflict; confirmed pre-existing and unrelated: an ember run, a cleared-floor
+  order conflict, neither fix touches orders/paths/loot, and B-065 is
+  bone-only). The clean rerun: 108,000 steps, 0 errors, 26 descents, depth 10,
+  **2 organic NG+ promotions** (Torment then Hell), finishing as a bone-class
+  Lv18 / 576-kill run — both fixes exercised under load.
+
+**Judgment calls (recorded):**
+- **B-064 ships as a read fix, not a balance change** — damage numbers are
+  byte-identical across builds (probe-verified); only sfx/blood/text change.
+  The re-roll's RNG consumption is unchanged (the chance(0.10) draw order is
+  identical), so seeds are untouched.
+- **B-065's rare seed-side effect is accepted**: on the shatter-hit case the
+  retaliation can now kill the attacker → a dropLoot roll where HEAD rolled
+  none. One extra loot roll in a rare edge case; the fix IS the documented
+  behavior.
+- **The stall-warn recurrence followed the recorded standard**
+  (repro-or-don't-touch): the mechanism was confirmed pre-existing and
+  unrelated, the gate re-run clean per cycle 51's precedent, and the
+  KNOWN_ISSUES entry updated with the recurrence. The one-line lever (gate the
+  soak loot branch on `P.inv.length < INV_MAX`) stays parked.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only if
+dupe frustration appears; B-020/B-063 re-evaluation on GPU-composited/real
+hardware; the loot-branch stall lever if the warn class recurs with a repro.
+Next focused-review candidate: the loot-drop cluster (js/items.js
+rollItem/rollRarity/affixes/identify/salvage economics + dropLoot/
+pickupGroundItem in js/world.js — B-007a/B-007b/B-021/B-023/B-040/B-043: the
+"loot is the loop" pillar, the largest surface never cluster-reviewed). The
+gate stays the standing pre-ship practice.
