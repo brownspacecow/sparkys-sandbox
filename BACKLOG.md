@@ -5,12 +5,39 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-045 | **Standing soak regression gate** (candidate) — schedule the `?soak` harness (js/soak.js, cycle 40) as a periodic headless sweep — weekly cron, or before risky changes land — so regressions get caught by the bot before a player finds them; report only on errors/warns/stuck | Cycle 40 built the harness and it earned its keep immediately (two real bugs found in its first hour); the backlog has thinned to candidates, so the protective gate is now the cheapest standing win. Knobs: `Soak.start({minutes})`, the `?soak` URL params, the cron destination | todo (candidate — new this cycle) |
-| 2 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
-| 3 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 1 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
+| 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+
+The backlog is thin by design (cycle 42): everything left is either a
+candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Future cycles should pick a v1.0 polish item (real-device feedback, audio
+sign-off, balance via death telemetry) or wait for user signal rather than
+manufacture scope. The soak gate (B-045, done) runs BEFORE risky changes
+land — see the protocol in the Done entry below.
 
 ## Done (this file's history)
+
+- **B-045 (cycle 42): the soak gate knobs — both recorded coverage gaps
+  closed.** js/soak.js (harness-only, `?soak`-gated): a `promote=N` knob
+  (option + URL param) calls the real `promoteDifficulty()` after every
+  run start — from Normal, N=3 walks the full B-037 ladder into the Crown
+  Reforges branch (Clock ≥ 1) and re-applies across deaths, so the
+  compounded multipliers are exercised all soak; a `daily=1` knob forces
+  the fixed-seed path through the bot's rotation; the report gained
+  `maxCrowns`/`maxClears` coverage counters so the gate verdict is
+  mechanical. Verified: promote=3 sweep ran at Clock 3 (0 errors, 0 warns
+  over 28.8k steps), daily=1 forced every run daily (0 errors), and the
+  30-min defaults gate run closed the Crown gap ORGANICALLY (the bot
+  felled the King on Hell naturally — "NG+ promotion — crowns 1" — and
+  the run continued, 0 errors over 108k steps). Normal-page regression
+  green (Soak undefined, Descend/I/Tab clean, screenshot vision-clean).
+  **Standing gate protocol (this is the "before risky changes land"
+  half of B-045):** `?soak=1&promote=3&minutes=8` + `?soak=1&daily=1&
+  minutes=4` + `?soak=1&minutes=30`; PASS = errorCount 0, maxCrowns ≥ 1,
+  no stuck warns beyond soft signals. The scheduling half (a weekly
+  cron) is an operator action — recorded in DEVELOPMENT_LOG cycle 42;
+  the user can green-light it any time. See DEVELOPMENT_LOG cycle 42.
 
 - **B-044 (cycle 41): arena rim torches.** The warden lair (B-036) sits
   outside the far room's rect, so the room-edge torch pass never reached

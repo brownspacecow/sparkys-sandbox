@@ -33,10 +33,21 @@
 //    kills/depth progress for 90 s) are recorded as warns, not errors.
 //
 // API (console or CDP):
-//   Soak.start({ minutes: 30, classes: "ember,bone,ranger" })
+//   Soak.start({ minutes: 30, classes: "ember,bone,ranger", promote: 0, daily: false })
 //   Soak.report()   // JSON-able summary
 //   Soak.stop()     // halt + restore every override
 // With ?soak=1&minutes=30 in the URL the soak auto-starts on load.
+//
+// B-045 knobs (the cycle-40 coverage gaps):
+//   promote=N  — after EVERY run start (including each Rise Again), call
+//                promoteDifficulty() N times. From Normal, N=3 walks the
+//                full B-037 ladder into the Crown Reforges branch (Clock 1)
+//                and keeps it across deaths, so the compounded tier
+//                multipliers are exercised all soak instead of once-maybe.
+//                N is clamped to [0, 12].
+//   daily=1    — force daily mode on EVERY run (the every-7th-run daily
+//                becomes every run), exercising the fixed-seed path through
+//                the bot's rotation instead of only via direct probe.
 
 window.Soak = (function () {
   const DT = 1 / 60;               // sim step (s)
@@ -55,6 +66,8 @@ window.Soak = (function () {
     maxDepth: 0,
     descents: 0,
     promotions: 0,
+    maxCrowns: 0,         // B-045: highest GAME.crowns seen (Crown Reforges coverage)
+    maxClears: 0,         // B-045: highest GAME.clears seen (NG+ ladder coverage)
     audioInit: "not-attempted",
   };
 
@@ -290,6 +303,20 @@ window.Soak = (function () {
     }
   }
 
+  // B-045: the forced-promotion probe (the KNOWN_ISSUES-suggested knob).
+  // promoteDifficulty() is the real King-fall handler (js/bosses.js) — it
+  // advances the tier or, past Hell, REFORGES THE CROWN (GAME.crowns, the
+  // compounded-multiplier branch the cycle-40 soak never reached). Calling
+  // it right after every run start keeps the promoted state across deaths
+  // (newRun resets clears/crowns but NOT the tier), so the whole soak runs
+  // under the compounded multipliers instead of one lucky climb.
+  function applyForcedPromotions() {
+    if (!opts || !opts.promote) return;
+    for (let i = 0; i < opts.promote; i++) {
+      try { promoteDifficulty(); } catch (e) { record("promote", e); }
+    }
+  }
+
   function restartRun() {
     const rec = GAME.lastRunRec;
     S.runs.push({
@@ -303,11 +330,13 @@ window.Soak = (function () {
     if (S.runs.length > 60) S.runs.shift();
     S.runCount++;
     deathShown = false; victoryShown = false;
-    // class rotation; every 7th run is a daily (the fixed-seed path)
+    // class rotation; every 7th run is a daily (the fixed-seed path) —
+    // B-045: daily=1 forces dailies on EVERY run
     const next = classQueue.length ? classQueue.shift() : ["ember", "bone", "ranger"][S.runCount % 3];
-    const mode = S.runCount % 7 === 0 ? "daily" : "random";
+    const mode = opts.daily ? "daily" : (S.runCount % 7 === 0 ? "daily" : "random");
     try { AudioEngine.init(); } catch (e) { record("audio.init", e); }
     try { newRun(next, mode); } catch (e) { record("newRun", e); }
+    applyForcedPromotions(); // B-045: the promoted/crown state survives deaths
     resetBot();
   }
 
@@ -325,6 +354,9 @@ window.Soak = (function () {
     if (P.kills > B.lastKills) { B.lastKills = P.kills; B.progressT = 0; B.progressLock = false; }
     else B.progressT += DT;
     if (GAME.depth > S.maxDepth) S.maxDepth = GAME.depth;
+    // B-045 coverage counters: the Crown Reforges branch and the NG+ ladder
+    if ((GAME.crowns || 0) > S.maxCrowns) S.maxCrowns = GAME.crowns || 0;
+    if ((GAME.clears || 0) > S.maxClears) S.maxClears = GAME.clears || 0;
     // stuck watchdog: one warn per episode
     if (!B.progressLock && B.progressT > 90 && GAME.state === "playing" && P.alive) {
       B.progressLock = true;
@@ -447,6 +479,8 @@ window.Soak = (function () {
       chunkSteps: (o && o.chunkSteps) || 900,   // 900 steps = 15 sim s per chunk
       renderEvery: (o && o.renderEvery) || 24,  // draw path every 24th frame
       classes: (o && o.classes) || "ember,bone,ranger",
+      promote: Math.min(12, Math.max(0, (o && o.promote) | 0)), // B-045: forced promotions per run
+      daily: !!(o && o.daily),                                // B-045: force daily mode
     };
     const list = String(opts.classes).split(",").map((s) => s.trim()).filter((c) => CLASSES[c]);
     if (!list.length) list.push("ember");
@@ -456,12 +490,14 @@ window.Soak = (function () {
     S.simMs = 0; S.steps = 0;
     S.errorCount = 0; S.errors = []; S.warns = []; S.runs = []; S.runCount = 0;
     S.maxDepth = 0; S.descents = 0; S.promotions = 0;
+    S.maxCrowns = 0; S.maxClears = 0; // B-045
     deathShown = false; victoryShown = false; renderCount = 0;
     installOverrides();
     // audio graph build is itself worth soaking (guarded everywhere if it fails)
     try { AudioEngine.init(); S.audioInit = "ok"; } catch (e) { S.audioInit = "FAILED: " + e.message; record("audio.init", e); }
-    // first run: first class in the list, random mode
-    try { newRun(list[0], "random"); } catch (e) { record("newRun", e); }
+    // first run: first class in the list; random mode unless dailies are forced
+    try { newRun(list[0], opts.daily ? "daily" : "random"); } catch (e) { record("newRun", e); }
+    applyForcedPromotions(); // B-045: walk the B-037 ladder into the Crown branch
     resetBot();
     simNow = performance.now() + 50; // first synthetic dt lands inside the frame clamp
     chunk();
@@ -487,6 +523,10 @@ window.Soak = (function () {
       maxDepth: S.maxDepth,
       descents: S.descents,
       promotions: S.promotions,
+      maxCrowns: S.maxCrowns,   // B-045: ≥1 = the Crown Reforges loop ran
+      maxClears: S.maxClears,   // B-045: ≥2 = the full Normal→Torment→Hell ladder ran
+      promote: opts ? opts.promote : 0,
+      daily: !!(opts && opts.daily),
       errorCount: S.errorCount,
       errors: S.errors,
       warns: S.warns,
@@ -502,13 +542,15 @@ window.Soak = (function () {
 })();
 
 // ---------- auto-start ----------
-// ?soak=1&minutes=30&classes=ember,bone  (hash form works too: #soak&minutes=30)
+// ?soak=1&minutes=30&classes=ember,bone&promote=3&daily=1  (hash form works too: #soak&minutes=30)
 (function () {
   const q = (location.search + "&" + location.hash).replace(/^[?&#]+/, "");
   if (!/(^|[&#?])soak($|[=&#?])/.test(q)) return;
   const params = new URLSearchParams(q.replace(/[&#?]soak/g, "").replace(/^[=&#]+/, ""));
   const minutes = parseInt(params.get("minutes"), 10) || 30;
   const classes = params.get("classes") || undefined;
+  const promote = parseInt(params.get("promote"), 10) || 0; // B-045
+  const daily = params.get("daily") === "1" || params.get("daily") === "true"; // B-045
   // let the boot settle (menu render, audio ctx creation) before hijacking
-  setTimeout(function () { window.Soak.start({ minutes: minutes, classes: classes }); }, 300);
+  setTimeout(function () { window.Soak.start({ minutes: minutes, classes: classes, promote: promote, daily: daily }); }, 300);
 })();

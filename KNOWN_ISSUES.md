@@ -5,14 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] The soak harness (cycle 40, B-032) has coverage gaps recorded so
-  future cycles can close them: the Crown Reforges loop (Clock ≥ 1, past
-  Hell) was never reached — the 30-min soak promoted twice (Normal →
-  Torment → Hell) but the run ended before a third promotion; daily-mode
-  soaks (every-7th-run) fired only via a direct probe, not through the
-  bot's rotation. Knobs: `Soak.start({minutes})` budget, a forced-
-  promotion probe (call `promoteDifficulty()` directly), or a classes/
-  mode parameter for the soak URL.
 - [low] The soak bot's survival is NOT balance evidence — a geared bot
   character survived 30 sim-minutes on Hell tier without a death (it
   potions, kites and re-targets every 0.4 s with machine consistency).
@@ -249,6 +241,18 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The soak harness had two recorded coverage gaps** (cycle 40
+  note): the Crown Reforges loop (Clock ≥ 1, past Hell) was never reached,
+  and daily-mode soaks fired only via direct probe. Closed cycle 42
+  (B-045): a `promote=N` knob calls the real `promoteDifficulty()` after
+  every run start (N=3 from Normal walks the full ladder into the crown
+  branch; re-applied across deaths), a `daily=1` knob forces every run
+  daily, and the report gained `maxCrowns`/`maxClears` counters. Verified:
+  a promote=3 sweep ran the crown branch at Clock 3 (0 errors over 28.8k
+  steps), a daily=1 sweep ran every run on the fixed seed (0 errors), and
+  a 30-min defaults run closed the crown gap ORGANICALLY (the bot felled
+  the King on Hell naturally — Clock 1 — and the run continued; 0 errors
+  over 108k steps). See DEVELOPMENT_LOG cycle 42.
 - [low] **The warden's arena carried no torches of its own** — torch
   placement was room-edge-bound and the arena ring (B-036) sits outside the
   room rect, so the lair was lit by the player's light + the warden's glow

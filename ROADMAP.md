@@ -84,7 +84,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       landed the automated robustness soak (js/soak.js, `?soak`-gated) —
       a standing headless error-sweep tool that ran 108k steps across all
       three classes, exercised the full NG+ promotion ladder, and already
-      found + fixed a real Duskshot wall deadlock. Remaining: balance via
+      found + fixed a real Duskshot wall deadlock. Cycle 42 (B-045)
+      closed the soak's two recorded coverage gaps — the Crown Reforges
+      loop (reached naturally AND via a forced-promotion knob) and
+      daily-mode soaks (a daily knob) — and the harness now runs as a
+      standing pre-ship regression gate (protocol in BACKLOG).
+      Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

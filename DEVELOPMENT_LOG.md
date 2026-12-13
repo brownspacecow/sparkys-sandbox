@@ -3505,3 +3505,91 @@ run as a standing regression gate once the backlog thins.
 inspect (B-031) only if playtest signal arrives; a scheduled soak run as
 a standing regression gate now that the backlog thins (cycle 40 note);
 B-023b set pity only if ledger/playtest dupe frustration appears.
+
+## Cycle 42 — 2026-12-13 — B-045: the soak gate knobs — Crown Reforges + daily coverage closed
+
+**Changed:**
+- **js/soak.js only** (harness, `?soak`-gated — normal play never loads
+  it; game code byte-identical to cycle 41):
+  - **`promote=N` knob** (option + `?soak` URL param): after EVERY run
+    start — the first run and each Rise Again — call `promoteDifficulty()`
+    (the real King-fall handler) N times. This is the forced-promotion
+    probe the cycle-40 KNOWN_ISSUES note suggested. From Normal, N=3
+    walks the full B-037 ladder (Normal → Torment → Hell → **Crown
+    Reforges, Clock 1**) and re-applies on every restart, so the
+    compounded tier multipliers run all soak instead of once-maybe
+    (newRun resets clears/crowns but NOT the tier — the promoted state
+    survives deaths by construction). Clamped to [0, 12].
+  - **`daily=1` knob**: force daily mode on EVERY run (the every-7th-run
+    daily becomes every run) — the fixed-seed path through the bot's
+    rotation instead of only via direct probe.
+  - **Report coverage counters**: `maxCrowns` / `maxClears` (highest
+    GAME.crowns / GAME.clears seen, tracked in trackProgress) + an opts
+    echo (promote/daily), so a gate run's verdict is mechanical:
+    maxCrowns ≥ 1 = the Crown Reforges loop ran; errorCount = 0 = clean.
+- **The standing gate protocol** (recorded in BACKLOG for future cycles):
+  before risky changes land, run `?soak=1&promote=3&minutes=8` (crown +
+  ladder coverage), `?soak=1&daily=1&minutes=4` (daily coverage), and a
+  defaults sweep `?soak=1&minutes=30` (the cycle-40 baseline); PASS =
+  errorCount 0 + maxCrowns ≥ 1 + no stuck warns beyond soft signals.
+
+**Results (headless playtests, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; 15/15 static probes on the new
+  knob wiring (opts clamp, both call sites, mode expression, URL parser,
+  report fields, reset-on-start).
+- **Sweep A — `?soak&promote=3&minutes=8`:** 28,800 steps, **0 errors,
+  0 warns**, `maxCrowns=3` — the Crown Reforges branch ran at Clock 3
+  (tierOf compounded ×1.9) for the whole soak, through death → Rise
+  Again → re-promotion cycles. (The test browser's localStorage carried
+  `emberfall.tier=hell` from cycle 40, so the forced promotions entered
+  the crown branch immediately — the knob works from any starting tier;
+  from Normal, N=3 is the ladder walk.)
+- **Sweep B — `?soak&daily=1&minutes=4`:** every finished run recorded
+  `mode: "daily"` with the deterministic daily seed; 0 errors, 0 warns.
+- **Gate run — `?soak&minutes=30` (defaults, the cycle-40 budget):
+  108,000 steps, 156.8 s wall, 0 errors — and the cycle-40 coverage gap
+  closed WITHOUT the knob: the bot climbed the persisted Hell tier to
+  depth 10 and **felled the King naturally** → the warn line
+  "NG+ promotion — tier hell, crowns 1, clears 1" → the run CONTINUED
+  (level 20, 436 kills, 7,264 gold at budget end). The third promotion
+  the cycle-40 soak never reached happened organically this time. One
+  soft stuck-warn on a cleared depth-6 floor (bot mid-path, 0 monsters —
+  progress resumed; warn-only by design, the watchdog working as
+  intended).
+- **Normal-page regression:** `window.Soak` undefined without `?soak`;
+  real Descend click → playing (62/62 Bone Choir — persisted class);
+  I → inv → playing; Tab open + close (the B-026 automap hint toast
+  fired on first Tab — seen in the screenshot); HUD seed line carries the
+  tier marker ("seed d3un34 · hell"); fresh run shows `crowns: 0` (the
+  NG+ reset is intact on the normal path); 0 errors; screenshot
+  vision-clean (no artifacts, no tofu, HUD/minimap/orbs legible).
+- Test server killed after the run; working tree limited to js/soak.js +
+  the four standing docs.
+
+**Judgment calls (recorded):**
+- **B-045's scheduling half is an operator action, not shipped here:** a
+  periodic cron needs a scheduling surface this run doesn't have (and the
+  run rules forbid creating cron jobs). The in-repo half ships complete:
+  the knobs close both recorded coverage gaps, and the gate protocol
+  above makes "soak before risky changes land" the standing practice.
+  A weekly-cron variant stays available for the user to green-light.
+- **Forced promotions use the real `promoteDifficulty()` handler** (not a
+  state hack): the sweep exercises the actual King-fall code path —
+  banner, toast, victory sfx, the floor-1 fade rebirth — not just the
+  counter math.
+- **`promote` re-applies on every restart** (rather than only the first
+  run): a hell-tier climb from level 1 is lethal enough that a
+  one-shot promotion would likely never survive to the interesting
+  depths; re-applying makes the crown state deterministic coverage. The
+  trade (less deep-floor content per run) is acceptable for an error
+  sweep — depth content is covered by the defaults sweep.
+- **The cleared-floor stuck-warn is left as-is** — it is the watchdog's
+  designed soft signal (a 0-monster floor with a long walk can trip the
+  90 s no-progress clock); promoting it to an error would cry wolf.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate;
+per-champion inspect (B-031) only if playtest signal arrives; B-023b set
+pity only if dupe frustration appears. The backlog is thin — the next
+cycle should either pick a v1.0 polish item above or wait for playtest
+signal rather than manufacture scope.
