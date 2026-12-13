@@ -20,9 +20,34 @@ signal it surfaced (B-046, harness-only); the gate is now the standing
 regression practice for thin-backlog cycles. Cycle 44 added the companion
 practice for thin cycles: a focused code review of the newest systems —
 which found and fixed B-047 (the King's hoard was destroyed by every
-promotion), with the gate re-run 3/3 PASS after the fix.
+promotion), with the gate re-run 3/3 PASS after the fix. Cycle 45 continued
+the companion practice on the boss-depth generation cluster — found and
+fixed B-048 (phantom door frames in every warden arena) + B-049 (summon-wave
+moveR hygiene), gate 3/3 PASS again.
 
 ## Done (this file's history)
+
+- **B-048 + B-049 (cycle 45): the arena's phantom door frames + the
+  summon-radius hygiene stamp — found by focused review of the boss-depth
+  generation cluster.** B-017's door-frame mouth scan marks every non-room
+  floor tile touching a room rect; B-036's arena then carves the far room's
+  whole wall ring away — but ~34 frames per boss floor kept standing at the
+  old room boundary, freestanding in the open lair and marking a wall that no
+  longer exists (probe: 3,598 of 7,208 frames across 120 boss floors; pixel
+  A/B proved they render; vision confirmed "misplaced clutter"). Fix: the
+  mouth scan skips arena-circle tiles (the same test the carve uses); the
+  geometry proof shows every far-room-adjacent mouth is arena-interior for
+  every room size, so nothing genuine is lost (18–30 corridor frames per boss
+  floor survive). Inertness proven by full-output diff vs git HEAD: 400
+  floors — non-boss byte-identical, boss diffs frames-only. B-049:
+  `bossSummonWave` was the third spawn site never stamped with B-039's
+  corridor-fitting `moveR` (zero live impact today — all summonable types
+  fit; a future brute summon would have silently re-broken doorways). One-
+  line stamp, live-verified on a forced wave. Verified: generation probes
+  (connectivity 120/120, sealed stair, rim torches), 400-floor inertness
+  diff, gate 3/3 PASS with 2 organic King kills exercising both fixes,
+  normal-page regression green, vision pre/post clean, 0 JS errors. See
+  DEVELOPMENT_LOG cycle 45.
 
 - **B-047 (cycle 44): the King's hoard rides the promotion — found by
   focused review of the NG+ path.** Since B-037 turned the King's fall into

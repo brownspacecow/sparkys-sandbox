@@ -113,6 +113,19 @@ function generateDungeon(depth, seed) {
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       if (tiles[y * w + x] === T.VOID || inRoom(x, y)) continue;
+      // B-048: the warden's arena (B-036) carves the far room's wall ring
+      // away, so a "mouth" inside the arena circle stands on open floor
+      // marking no wall — a freestanding frame in the lair (cycle-45 probe:
+      // ~34 per boss floor; vision-confirmed as clutter cutting across the
+      // arena). A mouth only exists where a wall does: skip everything the
+      // arena circle covers (the same test the carve itself uses). Corridor
+      // mouths in every other room are untouched (arena is null there, and
+      // no far-room-adjacent tile lies outside the circle — R covers the
+      // room's full half-diagonal for every room size).
+      if (arena) {
+        const adx = x - arena.cx, ady = y - arena.cy;
+        if (adx * adx + ady * ady <= arena.r * arena.r) continue;
+      }
       const key = y * w + x;
       if (framed.has(key)) continue;
       let dir = null;

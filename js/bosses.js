@@ -333,6 +333,7 @@ function bossSummonWave(m, dun, def) {
       const t = MTYPES[type];
       monsters.push({
         type, x, y, vx: 0, vy: 0, r: t.r,
+        moveR: Math.min(t.r, 0.42), // B-049: corridor-fitting MOVE radius, like the other two spawn sites (spawnMonsters/spawnBoss). No summoned type exceeds 0.42 today (husk .36 / rattler .32 / imp .28) — this is hygiene so a future summon table (brute .52) can never silently re-break B-039's doorway fix.
         hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
         dmg: [t.dmg[0] * tierDmg, t.dmg[1] * tierDmg], // B-012b: fresh array
         xp: t.xp, speed: t.speed,

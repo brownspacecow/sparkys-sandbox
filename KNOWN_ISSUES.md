@@ -241,6 +241,31 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Every boss floor carried ~34 freestanding door frames in the open
+  warden arena** — found + fixed cycle 45 (B-048). B-017's mouth scan marks
+  every non-room floor tile touching a room rect as a "genuine opening in the
+  room's wall"; B-036's arena then carves the far room's whole wall ring away,
+  but the frames (generated after the carve) kept standing at the old room
+  boundary — freestanding posts + lintels ringing the lair, marking a wall
+  that no longer exists. Probe: 3,598 of 7,208 frames across 120 boss floors;
+  pixel A/B proved they render; vision review read them as "misplaced /
+  cluttered decoration". Fix: the mouth scan skips arena-circle tiles (the
+  same `dx²+dy² ≤ R²` test the carve uses); the arena radius covers the far
+  room's full half-diagonal for every room size, so no genuine far-room
+  passage is lost — corridor frames elsewhere survive (18–30 per boss floor).
+  Inertness proven by full-output diff vs git HEAD: 400 floors, non-boss
+  byte-identical, boss diffs frames-only. Verified: connectivity 120/120,
+  sealed stair + rim torches green, gate 3/3 PASS, vision pre/post clean,
+  0 JS errors. See DEVELOPMENT_LOG cycle 45.
+- [low] **Boss summon waves never carried the corridor-fitting move radius**
+  — hygiene gap found + closed cycle 45 (B-049). B-039 stamped `moveR` at
+  `spawnMonsters` and `spawnBoss`; `bossSummonWave` was the third spawn site
+  and pushed monsters directly. Zero live impact today (every summonable type
+  has r ≤ 0.36 < 0.42), but a brute (.52) in a future summon table would
+  silently re-break doorway fitting for mid-fight summons. One-line stamp,
+  matching the other sites; live-verified on a forced Whisperer wave (4/4
+  guards carry `moveR`). See DEVELOPMENT_LOG cycle 45.
+
 - [med] **The King's hoard was destroyed by every promotion** — found and
   fixed cycle 44 (B-047). Since B-037 (cycle 34) turned the King's fall into
   a promotion, `bossLoot`'s floor drop at his death was wiped ~0.4 s later by

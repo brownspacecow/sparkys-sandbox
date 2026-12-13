@@ -3803,3 +3803,112 @@ per-champion inspect only if playtest signal arrives; B-023b set pity only
 if dupe frustration appears. The backlog stays thin; the gate + focused
 review of the newest systems is the standing practice for thin cycles —
 this cycle's find came from exactly that.
+
+## Cycle 45 — 2026-12-13 — B-048 + B-049: the arena's phantom door frames + a summon-radius hygiene stamp
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-44 build — `pendingHoard` present in the served bosses.js), zero GitHub
+issues/PRs, and the thin backlog intact (B-031 candidate, B-023b watch, B-020
+hardware-blocked). Per the standing guidance (gate + focused review of the
+newest systems), this cycle's focused review targeted the **boss-depth
+cluster** — B-036 arena carving + B-044 rim torches + B-039 moveR + B-017 door
+frames — the newest generation stack that had never had a cross-system review
+(each cycle had verified its own slice in isolation).
+
+**Found — B-048: every boss floor carried ~34 freestanding door frames in the
+open arena.** The B-017 mouth scan marks every non-room floor tile that touches
+a room rect 4-way (a "genuine opening in the room's wall"). B-036's arena then
+carves the far room's entire wall ring away — but the frames were generated
+AFTER the carve and kept standing at the old room boundary, marking a wall
+that no longer exists. The generator probe counted **3,598 of 7,208 frames**
+across 120 boss floors (depths 5+10 × 60 seeds) as arena-interior artifacts
+(~34 per floor, ringing the room rect); a pixel A/B on the live canvas proved
+they render (15,601 differing pixels with/without), and vision review of the
+staged arena confirmed the read: a row of ~16 freestanding posts cutting
+diagonally across the open floor, "misplaced / cluttered decoration" with no
+wall attached. Geometry proof that the fix is complete: the arena radius
+(R = clamp(7..8) from `floor(min(roomDim)/2)+3`) covers the far room's full
+half-diagonal for every room size (worst case 10×10 → 7.07 < 8), so EVERY
+far-room-adjacent mouth tile lies inside the circle — there is no wall left
+anywhere along the old room line to mark.
+
+**Fix (B-048, js/dungeon.js):** the mouth scan skips any tile inside the
+arena circle (the same `dx²+dy² ≤ R²` test the carve itself uses). A mouth
+only exists where a wall does. Corridor mouths in every other room are
+untouched by construction (`arena` is null off boss depths — the guard is
+inert), and the 18–30 genuine corridor frames per boss floor survive (3,610
+across the sweep). **Inertness proven by full-output diff** (pre-fix dungeon.js
+from git HEAD vs fixed, depths 1–10 × 40 seeds = 400 floors): non-boss floors
+byte-identical (tiles, rooms, walls, torches, frames, floorTiles); boss-floor
+differences are frames-only. Vision re-check of the fixed arena: the post row
+is gone, the floor reads clean, no residual stubs or artifacts.
+
+**Found — B-049 (hygiene, zero live impact today): `bossSummonWave` was the
+third monster spawn site that never stamped `moveR`.** B-039's corridor-fitting
+move radius was applied at `spawnMonsters` and `spawnBoss`; the boss summon
+waves (Whisperer: 2 husks + 2 imps; King: 2 imps + 2 rattlers) push monsters
+directly. No summoned type exceeds 0.42 today (husk .36 / rattler .32 /
+imp .28), so nothing misbehaves — but a brute (.52) in a future summon table
+would silently re-break the B-039 doorway fix for mid-fight summons. One-line
+stamp (`moveR: Math.min(t.r, 0.42)`), matching the other two sites. Live
+probe: forced Whisperer wave at 50% hp — 4/4 guards carry `moveR`.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to the 2
+  changed code files (+14 lines) + the four standing docs.
+- **Generation probes (node, 120 boss floors + 20 normal floors):** arena
+  geometry (sealed stair FLOOR at arena centre, `stairsRevealed` false), full
+  4-way connectivity (BFS from entry == every floor tile, 120/120), rim
+  torches 7–8 per floor all on arena floor, one per 45° sector — all green
+  pre- and post-fix; arena frames 3,598 → 0, corridor frames preserved.
+- **Inertness diff (400 floors):** see above — the fix touches boss floors'
+  frames and nothing else, anywhere.
+- **Standing gate (B-045 protocol) — 3/3 PASS:** sweep A `promote=3&minutes=8`:
+  28,800 steps, 0 errors, 0 warns, maxCrowns 3 / maxClears 3 from a fresh
+  localStorage state. Sweep B `daily=1&minutes=4`: 14,401 steps, 0 errors,
+  every finished run `mode: daily`. Sweep C defaults `minutes=30`: 108,000
+  steps (195 s wall), 0 errors, 28 descents, **2 organic NG+ promotions** —
+  the bot felled the King twice, exercising the B-048 boss-floor generation
+  and B-049 summon waves (waves fire at the 66%/33% thresholds of every
+  warden fight) organically end-to-end; 0 stall warns; inventory/loot
+  coverage intact (680 kills, 16,987 gold, Lv 28 alive at depth 9).
+- **Normal-page regression (fixed build):** depth 1 keeps its 28 corridor
+  frames (no arena), real canvas click walked the player 3.1 tiles to the
+  clicked tile, Tab toggles the automap, KeyI round-trips playing→inv→playing
+  (isolated probe — see hygiene note), persistent error hook empty throughout.
+- **Vision reviews:** pre-fix arena (post row present, clutter confirmed) vs
+  post-fix arena (floor clean, only perimeter walls + torches); HUD/minimap/
+  orbs normal in both.
+
+**Judgment calls (recorded):**
+- **Skip arena-interior mouths outright rather than filtering for "genuine
+  passage" tiles.** The geometry proof above shows there IS no genuine
+  far-room passage left after the carve — the corridor approaches the arena
+  through floor the arena has already opened, so a frame at any of those
+  tiles would stand in open space too. Keeping any of them would recreate the
+  artifact at the doorway line.
+- **B-049 ships as recorded hygiene, not a fix.** Zero observable change
+  today; the value is that the third spawn site can never silently diverge
+  from B-039 again. No probe beyond the forced-wave check was warranted.
+- **No other backlog work.** B-031/B-023b remain signal-gated, B-020
+  hardware-gated; manufacturing scope was ruled out by the standing guidance.
+- **Test-browser localStorage was polluted with hell-tier + full unlocks from
+  earlier soak runs** (stale test state, not a game bug — the live user's
+  browser is unaffected); purged before the gate per the fresh-state protocol.
+
+**Test-hygiene lessons (not game bugs):** the staging player died twice mid-
+cycle — once to combat (teleporting next to a warden wakes it; Hell-tier
+residue amplified the damage) and once to a lingering champion-aura burn DoT
+after "clearing" monsters (the DoT lives on the player, not the caster).
+Rule reinforced: stage quiet scenes by clearing monsters AND `P.burnT`, and
+verify `GAME.state`/`P.alive` BEFORE and AFTER every probe. A batched
+Tab-keyup+KeyI-keydown dispatch also read as "inventory didn't open" — the
+isolated KeyI probe was green (same family as the cycle-10 key-timing
+lesson).
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. Next focused-review candidates: the B-029
+bestiary/codex mark paths, or the B-041/B-042 input+tooltip paths. The gate
+stays the standing pre-ship practice.

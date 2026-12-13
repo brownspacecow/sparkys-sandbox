@@ -97,6 +97,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       hoard was destroyed by every NG+ promotion (the promotion fade wiped
       the floor drop before it could be claimed); the full hoard now rides
       the promotion to the rebirth floor, gate re-run 3/3 PASS.
+      Cycle 45 ran the companion practice on the boss-depth generation
+      cluster: B-048 — ~34 freestanding door frames per boss floor stood in
+      the open warden arena, marking the wall the B-036 carve had removed
+      (now skipped; proven inert off boss depths by a 400-floor output
+      diff) — plus B-049, the summon-wave moveR hygiene stamp; gate 3/3
+      PASS with 2 organic King kills exercising both.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
