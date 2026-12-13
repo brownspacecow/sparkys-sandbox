@@ -92,6 +92,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       Cycle 43 ran the gate against the live build
       (all three sweeps PASS) and fixed the one recurring soft signal it
       surfaced — the soak bot's cleared-floor stall (B-046, harness-only).
+      Cycle 44 added the thin-cycle companion practice — a focused review
+      of the newest systems — and it paid immediately: B-047, the King's
+      hoard was destroyed by every NG+ promotion (the promotion fade wiped
+      the floor drop before it could be claimed); the full hoard now rides
+      the promotion to the rebirth floor, gate re-run 3/3 PASS.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

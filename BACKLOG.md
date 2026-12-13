@@ -17,9 +17,30 @@ manufacture scope. The soak gate (B-045, done) runs BEFORE risky changes
 land — see the protocol in the Done entry below. Cycle 43 ran the gate
 against the live build (all sweeps PASS) and fixed the one recurring soft
 signal it surfaced (B-046, harness-only); the gate is now the standing
-regression practice for thin-backlog cycles.
+regression practice for thin-backlog cycles. Cycle 44 added the companion
+practice for thin cycles: a focused code review of the newest systems —
+which found and fixed B-047 (the King's hoard was destroyed by every
+promotion), with the gate re-run 3/3 PASS after the fix.
 
 ## Done (this file's history)
+
+- **B-047 (cycle 44): the King's hoard rides the promotion — found by
+  focused review of the NG+ path.** Since B-037 turned the King's fall into
+  a promotion, the hoard `bossLoot` dropped at his death was wiped ~0.4 s
+  later by the promotion fade's `loadDepth(1)` — the guaranteed unique was
+  destroyed BY CONSTRUCTION (0.4 s noPickup outlasted the 0.385 s fade), the
+  0.35 s hit-stop froze walk-over pickup, and gold survived only if the
+  player happened to stand on the stack. Every NG+ promotion silently lost
+  the game's biggest loot source (up to ~1,620 g + unique + 35% set piece at
+  Hell tier) — a pillar-2 hit. Fix: the FULL hoard is stashed at the King's
+  fall (`GAME.pendingHoard`: gold, unique, potions, 2 scrolls, rune, set
+  piece — all rolls at the kill moment) and re-dropped at the rebirth entry
+  at the conqueror's feet; consumables ride walk-over, gear waits for a
+  click. Whisperer hoard byte-identical. Verified: full-hoard probe (every
+  component lands; unique claims at ilvl 14), set-piece branch forced (8
+  specs), Whisperer regression, death-during-fade hygiene, gate 3/3 PASS
+  with the fix exercised organically twice (2 King kills in the 30-min
+  sweep, 0 errors). See DEVELOPMENT_LOG cycle 44.
 
 - **B-046 (cycle 43): the cleared-floor stall fix — found by the standing
   gate.** The recurring soft stall warn (cycles 42+43, "monsters 0, target

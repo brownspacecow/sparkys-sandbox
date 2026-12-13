@@ -24,6 +24,7 @@ const GAME = {
   lastRunRec: null, // B-011: the ledger record for the run that just ended
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
+  pendingHoard: null, // B-047: the King's hoard, stashed at his fall and re-dropped at the promotion rebirth entry
   hitStop: 0, // freeze-frame timer for combat impact
   best: {
     depth: storeNum("emberfall.bestDepth"),
@@ -104,6 +105,7 @@ function newRun(classId, mode) {
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
   P.descendOnArrival = false; // B-034: a fresh run starts at the entry, not on a stair order
   GAME.shrineSeen = false; GAME.lastRunRec = null; // B-011/B-018
+  GAME.pendingHoard = null; // B-047: hygiene — a hoard stashed mid-promotion can never leak into a fresh run
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
   corpses = [];
@@ -194,6 +196,24 @@ function loadDepth(d) {
   particles = []; texts = []; bloodDecals = [];
   corpses = [];
   bossZones = []; // B-005
+  // B-047: the King's hoard rides the promotion — re-drop it here, at the
+  // rebirth entry, at the conqueror's feet. (bossLoot stashes the FULL warden
+  // hoard at the King's fall: promotion fades to this floor ~0.4 s later and
+  // the ground wipe above would otherwise destroy it uncollectable — the
+  // unique's 0.4 s noPickup outlasted the fade, and the 0.35 s hit-stop froze
+  // pickup entirely. Gold/consumables/runes ride walk-over and claim on the
+  // first frames; the gear waits for a click, take-me ring and all.) Only a
+  // promotion sets pendingHoard — every other loadDepth sees null and is
+  // untouched.
+  if (GAME.pendingHoard) {
+    const hoard = GAME.pendingHoard;
+    GAME.pendingHoard = null;
+    for (const s of hoard.specs) {
+      if (s.kind === "gold") { dropGoldStack(P.x, P.y, s.amount); continue; }
+      groundItems.push({ x: P.x, y: P.y, bob: rand(0, 6), ...s });
+    }
+    UI.toast("The King's hoard marches with you — claim it", "#e8c34d");
+  }
   Render.camX = isoX(P.x, P.y);
   Render.camY = isoY(P.x, P.y) - 24;
   updateExplored(GAME.dun, P.x, P.y);

@@ -3684,3 +3684,122 @@ the one soft signal the gate kept producing.
 per-champion inspect only if playtest signal arrives; B-023b set pity only
 if dupe frustration appears. The backlog stays thin — the gate (now with a
 cleaner bot) is the standing regression practice.
+
+## Cycle 44 — 2026-12-13 — B-047: the King's hoard was destroyed by every promotion
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-43 build), zero GitHub issues/PRs, and the thin backlog intact (B-031
+candidate, B-023b watch, B-020 blocked on GPU hardware). Per the standing
+guidance ("pick a v1.0 polish item or wait for signal rather than manufacture
+scope"), this cycle did a focused code review of the NG+ promotion path —
+the newest and least-playtested system (B-037, cycle 34) — instead of
+manufacturing feature work. The review found a real bug.
+
+**Found — B-047: the King's hoard never reached the player.** The full
+mechanism, verified by code trace and reproduced live:
+
+1. `killMonster(king)` → `bossLoot(m)` drops the hoard on the King's floor:
+   a gold stack ((def.gold + depth×25) × tier), a guaranteed unique
+   (`noPickup: 0.4`), hp/mp potions, TWO scrolls, a guaranteed rune, and a
+   35% set piece.
+2. `onBossDeath(king)` → `promoteDifficulty()` → `GAME.fade` to floor 1.
+3. The fade-out completes in ~0.385 s (t += dt×2.6) → `loadDepth(1)` →
+   `groundItems = []; groundGold = [];` — **the hoard is wiped.**
+
+The unique was destroyed BY CONSTRUCTION: its 0.4 s noPickup window outlasted
+the 0.385 s fade, and it needs a click regardless; the 0.35 s hit-stop froze
+`updateGround` entirely, so even walk-over gold could only be saved in the
+~0.035 s sliver after hit-stop if the player happened to stand within 0.55
+tiles of the stack. Everything else was lost every time. Since B-037 made
+the King's fall a promotion instead of a run-ender, this silently destroyed
+the game's BIGGEST loot source (up to ~1,620 g + a guaranteed unique + a 35%
+set piece at Hell tier) on EVERY NG+ promotion — a direct hit on pillar 2
+("loot is the loop"). Pre-B-037 the hoard was moot (the run ended at the
+victory overlay); B-037 made it matter and nothing followed it.
+
+**Changed (B-047, the hoard rides the promotion):**
+- `bossLoot` (js/bosses.js): the King branch now builds the FULL hoard as a
+  drop-spec list (gold, unique, 2 potions, 2 scrolls, rune, 35% set piece —
+  every roll happens at the King's fall, as before) and stashes it in
+  `GAME.pendingHoard` instead of dropping it on a floor that is about to be
+  wiped. The Whisperer branch is byte-identical (no promotion there — the
+  hoard waits on the floor beside the surfaced stair, as since cycle 33).
+- `loadDepth` (js/main.js): after the ground wipe, a pending hoard is
+  re-dropped AT THE REBIRTH ENTRY — at the conqueror's feet. Gold and
+  consumables (potions, scrolls, rune) ride walk-over and claim on the first
+  frames; the gear (unique, set piece) waits for a click, take-me ring and
+  all, with the D2 noPickup beat intact. A toast announces it ("The King's
+  hoard marches with you — claim it").
+- `GAME.pendingHoard` declared on the GAME object; `newRun` nulls it
+  (hygiene — a hoard stashed mid-promotion can never leak into a fresh run).
+- Items drop at the entry centre exactly (no scatter): the entry tile is
+  guaranteed floor, so nothing can land on a wall; the pile reads as one
+  claim moment under the rebirth banner.
+
+**In-cycle near-miss (caught in review, recorded):** the first stash draft
+carried only gold + unique. Reading the FULL `bossLoot` before testing
+showed the second scroll, the guaranteed rune and the 35% set piece — the
+stash was rewritten to carry the complete warden hoard before any probe ran.
+(The probe suite below would have caught it too; the review caught it first.)
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files.
+- **Full-hoard probe (fresh state, Normal tier):** King felled via the real
+  `damageMonster` path → promotion normal→torment, clears 1 → at the rebirth
+  entry: gold +650 ((400+250)×1.0), scrolls 2→4, potions hp 3→4 / mp 2→3,
+  rune pouch {}→{ember:1} (walk-over rune claim works), ONE unidentified
+  unique at the entry (`noPickup` expired, clickable) — `pendingHoard`
+  consumed. The unique claimed through `pickupGroundItem`: "Wanderer's Last
+  Step", ilvl 14 = lootDepth(12) + the B-037 NG+ tier bonus — the endgame
+  item pipeline rides the fix.
+- **Set-piece branch (RNG stubbed to force the 35% roll):** stash carries 8
+  specs — gold, unique, set item, 2 potions, 2 scrolls, rune — with correct
+  noPickup values (gold spec null-handled, potions 0, gear/scrolls/rune 0.4).
+- **Whisperer regression:** depth 5, stair sealed (tile 1) → surfaces (tile
+  2) on the kill, `stairsRevealed`, NO promotion (tier/clears unchanged, no
+  fade), hoard on the floor: gold 385 = (160+125)×1.35 torment, unique +
+  potions + 2 scrolls + rune, depth stays 5.
+- **Death-during-fade edge:** King felled → player killed mid-fade (burn
+  path) → the hoard drops behind the death overlay (harmless; the ledger
+  counts gold only on pickup) → Rise Again → `newRun` clears everything
+  (ground items 0, gold 0, inv 0, `pendingHoard` null). No leak.
+- **Standing gate (B-045 protocol) after the fix — 3/3 PASS:**
+  sweep A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns,
+  maxCrowns 3 / maxClears 3 (fresh-state crown branch). Sweep B `daily=1&
+  minutes=4`: 14,401 steps, 0 errors, `GAME.mode === "daily"` with
+  seed === `todayDailySeed()` (knob verified live). Sweep C defaults
+  `minutes=30`: 108,000 steps, **0 errors, 0 stall warns**, 27 descents,
+  2 organic NG+ promotions — **the bot felled the King twice, exercising
+  the hoard fix organically end-to-end** (and its 30-min gold, 11,478 vs
+  cycle 43's 9,581, reflects hoard gold now actually flowing).
+- Normal-page regression: click-to-move (player walked ~3 tiles), Tab
+  automap open/close, I → inv → Esc → playing, screenshot vision-clean
+  (HUD, dungeon, shrine, minimap, belt — no tofu/artifacts), error hook
+  empty throughout. Test server killed after the run.
+
+**Judgment calls (recorded):**
+- **Ride-along over the two alternatives.** (a) Delay the promotion until
+  the hoard is claimed: a state machine + a timeout, and the player can walk
+  away from their own reward — rejected. (b) Auto-credit at promotion
+  (gold straight to P.gold, unique to inventory): loses the D2 claim ritual,
+  and an inventory-full pack STILL loses the unique — the very edge case the
+  stash exists to survive — rejected. The ride-along drops guarantee nothing
+  is lost, keep the click-to-claim ritual for gear, and are ~20 lines.
+- **Consumables auto-claim, gear waits:** gold/potions/scrolls/runes ride
+  walk-over (the D2 consumable convention since B-007a) and land in the
+  purse/belt/pouch on the first frames — the rebirth reward moment is the
+  coin spray + "+650 gold" text under the DEPTH banner. The unique/set piece
+  keep the click decision (worth a bag slot?) with the take-me ring.
+- **The hoard rolls at the King's fall, not at rebirth** — the kill moment
+  defines the loot (depth+2 ilvl, tier gold, the 35% set roll); the rebirth
+  only re-positions it.
+- **No ledger/telemetry change:** gold counts on pickup exactly as any
+  other; the fix makes King-kill gold finally visible to the cycle-15
+  ledger it was always meant to feed.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. The backlog stays thin; the gate + focused
+review of the newest systems is the standing practice for thin cycles —
+this cycle's find came from exactly that.

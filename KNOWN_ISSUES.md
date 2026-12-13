@@ -241,6 +241,24 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [med] **The King's hoard was destroyed by every promotion** — found and
+  fixed cycle 44 (B-047). Since B-037 (cycle 34) turned the King's fall into
+  a promotion, `bossLoot`'s floor drop at his death was wiped ~0.4 s later by
+  the promotion fade's `loadDepth(1)`: the guaranteed unique was destroyed BY
+  CONSTRUCTION (its 0.4 s noPickup outlasted the 0.385 s fade and needs a
+  click), the 0.35 s hit-stop froze walk-over pickup entirely, and gold
+  survived only if the player happened to stand on the stack. Every NG+
+  promotion silently lost the game's biggest loot source (up to ~1,620 g +
+  unique + 35% set piece at Hell tier) — a pillar-2 hit. Fix: the FULL hoard
+  (gold, unique, potions, 2 scrolls, rune, set piece) is stashed at the
+  King's fall (`GAME.pendingHoard`) and re-dropped at the rebirth entry at
+  the conqueror's feet — consumables ride walk-over, gear waits for a click.
+  The Whisperer's hoard is unchanged. Verified: full-hoard probe (every
+  component lands + the unique claims at ilvl 14), set-piece branch forced
+  (8 specs), Whisperer regression (stair surfaces, no promotion),
+  death-during-fade + Rise Again hygiene (no leak), standing gate 3/3 PASS
+  with the fix exercised organically twice in the 30-min sweep (2 King
+  kills, 0 errors), 0 JS errors. See DEVELOPMENT_LOG cycle 44.
 - [low] **The soak bot's recurring cleared-floor stall warn** — the same
   soft signal appeared in cycles 42 and 43 ("no kills/depth progress for
   90 s — depth 6, monsters 0, target none"): the bot's random-wander branch

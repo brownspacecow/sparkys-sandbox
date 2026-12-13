@@ -458,7 +458,33 @@ function promoteDifficulty() {
 function bossLoot(m) {
   const def = m.boss;
   // B-012b: the crueler the tier, the heavier the hoard
-  dropGoldStack(m.x + 0.4, m.y, Math.round((def.gold + GAME.depth * 25) * tierOf(GAME.tier).gold));
+  const gold = Math.round((def.gold + GAME.depth * 25) * tierOf(GAME.tier).gold);
+  if (def.id === "king") {
+    // B-047: THE KING'S HOARD RIDES THE PROMOTION — the FULL warden hoard
+    // (gold, unique, potions, 2 scrolls, rune, the 35% set piece), stashed
+    // because promoteDifficulty() fades to floor 1 ~0.4 s after this drop
+    // and loadDepth wipes every ground item: a floor drop here was destroyed
+    // uncollectable (the unique's 0.4 s noPickup outlasted the 0.385 s fade;
+    // the 0.35 s hit-stop froze pickup entirely). loadDepth re-drops the
+    // stash at the rebirth entry (js/main.js), at the conqueror's feet.
+    const specs = [
+      { kind: "gold", amount: gold },
+      { kind: "item", item: rollItem(lootDepth(GAME.depth + 2), "unique"), noPickup: 0.4 }, // B-037
+      { kind: "potion", potionType: "hp", noPickup: 0 },
+      { kind: "potion", potionType: "mp", noPickup: 0 },
+      { kind: "scroll", noPickup: 0.4 }, // B-007: the tools to read it
+      { kind: "scroll", noPickup: 0.4 },
+      { kind: "rune", rune: pick(RUNE_IDS), noPickup: 0.4 }, // B-007b: the stones to socket it
+    ];
+    if (chance(0.35)) { // B-023: wardens sometimes carry a set piece — the hoard is a hunt, twice over
+      specs.push({ kind: "item", item: rollItem(lootDepth(GAME.depth + 2), "set"), noPickup: 0.4 }); // B-037
+    }
+    GAME.pendingHoard = { specs };
+    return;
+  }
+  // The Whisperer: drops on the floor as before — the stair surfaces as the
+  // reward and there is no promotion fade, so the hoard waits for pickup.
+  dropGoldStack(m.x + 0.4, m.y, gold);
   groundItems.push({
     x: m.x - 0.4, y: m.y + 0.2, kind: "item",
     item: rollItem(lootDepth(GAME.depth + 2), "unique"), bob: rand(0, 6), noPickup: 0.4, // B-037
