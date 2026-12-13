@@ -1019,7 +1019,12 @@ function updatePlayer(dt, dun) {
     // B-025: the Duskshot holds bow length instead of closing to melee —
     // she stops at arrow range and fires; farther targets still get closed
     const reach = GAME.classId === "ranger" ? ARROW_RANGE : 1.5 + tm.r;
-    if (d > reach) {
+    // B-032 (soak find): standing-and-firing requires LINE OF SIGHT — a
+    // wall-shielded target inside arrow range used to deadlock her (arrows
+    // plinked into the wall forever instead of closing the gap). Melee is
+    // unaffected: reach there is contact distance, not projectile range.
+    const canSee = GAME.classId !== "ranger" || hasLineOfSight(dun, P.x, P.y, tm.x, tm.y);
+    if (d > reach || !canSee) {
       P.repathT -= dt;
       if (!P.path.length || P.repathT <= 0) {
         P.path = findPath(dun, Math.floor(P.x), Math.floor(P.y), Math.floor(tm.x), Math.floor(tm.y));

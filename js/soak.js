@@ -1,0 +1,514 @@
+// ---------- B-032: automated robustness soak ----------
+// Loaded ONLY when the URL carries ?soak (see the conditional loader in
+// index.html) — normal play never touches this file.
+//
+// Purpose: long headless play sessions — all three classes, depth jumps,
+// champion/boss encounters, inventory/shrine flows — with an error sweep at
+// every step. Rare-path exceptions are what the per-cycle stack-capture
+// probes keep finding one at a time; a systematic soak surfaces them in
+// bulk and seeds the ledger with early outcome data.
+//
+// How it works:
+//  - requestAnimationFrame is hijacked (the live loop dies after its pending
+//    frame) and frame() is driven manually with synthetic timestamps: no
+//    vsync, no wall-clock budget — minutes of sim in seconds of wall time.
+//  - renderGame is throttled to every Nth frame (draw-path coverage without
+//    dominating wall time); UI.updateFrame/updateBossbar are stubbed (they
+//    are pure per-step DOM writes).
+//  - setTimeout is rerouted through a SIM-TIME scheduler, so the death
+//    overlay (+1 s), toasts and banners behave exactly as for a real player
+//    — deterministically. clearTimeout is rerouted with it (ids >= 100000
+//    are sim ids; the only real timer in flight is the soak's own chunk
+//    scheduler, which keeps the saved originals).
+//  - A bot plays: hunts the nearest living monster on the depth (chase +
+//    auto-attack ride the real target AI), class-aware tap-cast skills
+//    (mobileCastSkill — the touch-button path), potions under pressure,
+//    click-pickup loot orders, shrine visits (buy + salvage), inventory
+//    management (identify / socket / equip / drop), descend orders on
+//    cleared floors (the real click-to-descend path via descendOnArrival),
+//    and Rise Again on death with class rotation + occasional dailies.
+//  - Errors are captured at every layer: per-step try/catch with full
+//    context (state/depth/class/hp), window error + unhandledrejection
+//    listeners, and a console.error wrapper. Soft "stuck" signals (no
+//    kills/depth progress for 90 s) are recorded as warns, not errors.
+//
+// API (console or CDP):
+//   Soak.start({ minutes: 30, classes: "ember,bone,ranger" })
+//   Soak.report()   // JSON-able summary
+//   Soak.stop()     // halt + restore every override
+// With ?soak=1&minutes=30 in the URL the soak auto-starts on load.
+
+window.Soak = (function () {
+  const DT = 1 / 60;               // sim step (s)
+  const SIM_ID0 = 100000;          // sim-timer id floor (never collides with real ids in a soak)
+
+  const S = {
+    active: false,
+    steps: 0,
+    simMs: 0,
+    startedWall: 0,
+    errorCount: 0,
+    errors: [],        // capped at 60
+    warns: [],         // capped at 40
+    runs: [],          // finished-run records, capped at 60
+    runCount: 0,
+    maxDepth: 0,
+    descents: 0,
+    promotions: 0,
+    audioInit: "not-attempted",
+  };
+
+  let opts = null;
+  let orig = {};          // saved originals
+  let simNow = 0;
+  let timers = [];        // sim-time scheduler queue: {id, due, fn}
+  let timerId = SIM_ID0;
+  let chunkHandle = null;
+  let deathShown = false;
+  let victoryShown = false;
+  let classQueue = [];
+  let renderCount = 0;
+  let B = null;           // per-run bot state
+
+  // ---------- error capture ----------
+  function record(layer, e, extra) {
+    S.errorCount++;
+    if (S.errors.length < 60) {
+      S.errors.push({
+        layer: layer,
+        msg: String((e && e.message) || e),
+        stack: String((e && e.stack) || "").split("\n").slice(0, 5).join(" | "),
+        simS: Math.round(S.simMs / 1000),
+        state: GAME.state, depth: GAME.depth, class: GAME.classId,
+        hp: Math.round(P.hp), alive: P.alive,
+        extra: extra === undefined ? undefined : String(extra),
+      });
+    }
+  }
+  function warn(msg) {
+    S.warns.push({ simS: Math.round(S.simMs / 1000), state: GAME.state, depth: GAME.depth, msg: String(msg) });
+    if (S.warns.length > 40) S.warns.shift();
+  }
+
+  // ---------- sim-time scheduler ----------
+  function simSetTimeout(fn, delay) {
+    const id = ++timerId;
+    timers.push({ id: id, due: simNow + (Number(delay) || 0), fn: fn });
+    return id;
+  }
+  function simClearTimeout(id) {
+    if (typeof id === "number" && id >= SIM_ID0) {
+      const i = timers.findIndex((t) => t.id === id);
+      if (i >= 0) timers.splice(i, 1);
+    }
+  }
+  function drainTimers() {
+    if (!timers.length) return;
+    const due = timers.filter((t) => t.due <= simNow);
+    if (!due.length) return;
+    timers = timers.filter((t) => t.due > simNow);
+    for (const t of due) {
+      try { t.fn(); } catch (e) { record("timer", e); }
+    }
+  }
+
+  // ---------- bot ----------
+  function resetBot() {
+    B = {
+      targetT: 0, skillT: 0, wanderT: 0, descendT: 0, invT: 8, mapT: 12, shopT: 6,
+      invDwell: 0, shopDwell: 0, deadT: 0,
+      lastDepth: GAME.depth, lastKills: P.kills, progressT: 0, progressLock: false,
+    };
+  }
+
+  function skillIdsOf(classId) {
+    const cls = CLASSES[classId];
+    if (cls && cls.skills) return cls.skills.map((s) => s.id).filter(Boolean);
+    return [];
+  }
+
+  function nearestLiving() {
+    let best = null, bd = 1e18;
+    for (const m of monsters) {
+      if (m.dead) continue;
+      const d = dist2(m.x, m.y, P.x, P.y);
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+
+  function botStep() {
+    const st = GAME.state;
+
+    if (st === "playing" && P.alive) {
+      // --- potions under pressure ---
+      if (P.potionCd <= 0) {
+        if (P.hp < P.stats.maxHp * 0.45 && P.potions.hp > 0) drinkPotion("hp");
+        else if (P.mp < P.stats.maxMp * 0.3 && P.potions.mp > 0) drinkPotion("mp");
+      }
+
+      // --- hunting: keep a live target; the real target AI chases + swings ---
+      B.targetT -= DT;
+      if (B.targetT <= 0) {
+        B.targetT = 0.4;
+        let tm = P.target;
+        if (!tm || tm.dead || dist2(tm.x, tm.y, P.x, P.y) > 900) tm = nearestLiving(); // 30 tiles
+        if (tm !== P.target) {
+          P.target = tm;
+          if (tm) { P.path = []; P.pickupItem = null; P.descendOnArrival = false; }
+        }
+      }
+
+      // --- skills: the class-aware tap-cast path (same buttons touch uses) ---
+      B.skillT -= DT;
+      if (B.skillT <= 0) {
+        B.skillT = 0.7;
+        for (const id of skillIdsOf(GAME.classId)) {
+          try { mobileCastSkill(id); } catch (e) { record("skill:" + id, e); }
+        }
+      }
+
+      // --- descend on a cleared floor (the real click-to-descend order) ---
+      B.descendT -= DT;
+      if (B.descendT <= 0 && GAME.dun && GAME.dun.stairs) {
+        B.descendT = 1.0;
+        const anyAlive = monsters.some((m) => !m.dead);
+        if (!anyAlive) {
+          const sh = GAME.dun.stairs;
+          if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
+            tryDescend();
+          } else if (tileTypeAt(GAME.dun, sh.x, sh.y) === T.STAIRS_DOWN) {
+            const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), sh.x, sh.y);
+            if (path.length) { P.target = null; P.pickupItem = null; P.path = path; P.descendOnArrival = true; }
+          }
+        }
+      }
+
+      // --- loot + wander (only when no target is locked) ---
+      B.wanderT -= DT;
+      if (B.wanderT <= 0 && !P.target) {
+        B.wanderT = 1.2;
+        let bestG = null, bd = 64; // 8 tiles
+        for (const g of groundItems) {
+          if (g.kind !== "item" || g.noPickup > 0) continue;
+          const d = dist2(g.x, g.y, P.x, P.y);
+          if (d < bd) { bd = d; bestG = g; }
+        }
+        if (bestG && !P.pickupItem) {
+          const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
+          if (path.length) { P.path = path; P.pickupItem = bestG; P.descendOnArrival = false; }
+        } else {
+          const rx = Math.floor(P.x + (Math.random() * 24 - 12));
+          const ry = Math.floor(P.y + (Math.random() * 24 - 12));
+          const dest = nearestWalkable(GAME.dun, rx, ry, 6);
+          if (dest) {
+            const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), dest.x, dest.y);
+            if (path.length) { P.path = path; P.descendOnArrival = false; }
+          }
+        }
+      }
+
+      // --- shrine visit: walk it up (the real shopWalk path opens the wares) ---
+      const shr = GAME.dun && GAME.dun.shrine;
+      B.shopT -= DT;
+      if (shr && B.shopT <= 0 && !P.shopWalk) {
+        B.shopT = 20;
+        if (dist2(shr.x, shr.y, P.x, P.y) > 2.6 * 2.6) {
+          const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(shr.x), Math.floor(shr.y));
+          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.path = path; P.shopWalk = true; }
+        }
+      }
+
+      // --- inventory management ---
+      B.invT -= DT;
+      if (B.invT <= 0) { B.invT = 25; toggleInventory(true); }
+
+      // --- automap blink (open + close in one breath: both paths, no stuck state) ---
+      B.mapT -= DT;
+      if (B.mapT <= 0) { B.mapT = 18; try { toggleMap(); toggleMap(); } catch (e) { record("map", e); } }
+    }
+    else if (st === "inv") {
+      B.invDwell -= DT;
+      if (B.invDwell <= 0) { B.invDwell = 0.4; manageInventory(); toggleInventory(false); }
+    }
+    else if (st === "shop") {
+      B.shopDwell -= DT;
+      if (B.shopDwell <= 0) { B.shopDwell = 0.6; manageShop(); closeShop(); }
+    }
+    else if (st === "paused") {
+      resumeGame();
+    }
+    else if (st === "dead") {
+      if (deathShown) {
+        B.deadT += DT;
+        if (B.deadT > 0.8) restartRun(); // the player saw the overlay and clicked Rise Again
+      }
+    }
+    else if (st === "menu" || st === "victory") {
+      // should not happen mid-soak (quit is a pause-menu action the bot never
+      // takes; victory is unreachable since B-037) — keep the soak alive.
+      victoryShown = false; deathShown = false;
+      restartRun();
+    }
+  }
+
+  function manageInventory() {
+    // identify the first unid piece while scrolls last
+    if (P.scrolls > 0) {
+      const i = P.inv.findIndex((it) => it && it.unid);
+      if (i >= 0) identifyItem(i);
+    }
+    // seat any held rune on identified gear with an open socket
+    const runeIds = Object.keys(P.runes).filter((r) => P.runes[r] > 0);
+    if (runeIds.length) {
+      for (let i = 0; i < P.inv.length; i++) {
+        const it = P.inv[i];
+        if (!it || it.unid || !it.sockets || it.runes.length >= it.sockets) continue;
+        if (socketRuneOnItem(i, runeIds[0])) break;
+      }
+    }
+    // equip the first identified piece once the pack has something to swap
+    const j = P.inv.findIndex((it) => it && !it.unid);
+    if (j >= 0 && P.inv.length > 2) equipFromInv(j);
+    // declutter: drop common junk (or the last piece) when the pack is heavy
+    if (P.inv.length >= INV_MAX - 1) {
+      const k = P.inv.findIndex((it) => it && !it.unid && it.rarity === "common");
+      dropFromInv(k >= 0 ? k : P.inv.length - 1);
+    }
+  }
+
+  function manageShop() {
+    // buy what we can afford, keeping a float for potions later
+    for (const row of SHOP_STOCK) {
+      if (P.gold >= row.price + 30) { try { buyShopItem(row.id); } catch (e) { record("shop.buy", e); } }
+    }
+    // salvage identified common junk (rune-bound gear is refused by the game)
+    for (let i = P.inv.length - 1; i >= 0; i--) {
+      const it = P.inv[i];
+      if (!it || it.unid || it.rarity !== "common") continue;
+      try { salvageShopItem(it.id); } catch (e) { record("shop.salvage", e); }
+    }
+  }
+
+  function restartRun() {
+    const rec = GAME.lastRunRec;
+    S.runs.push({
+      class: GAME.classId, mode: GAME.mode, tier: GAME.tier,
+      depth: GAME.depth, level: P.level, kills: P.kills, gold: P.gold,
+      runTimeS: Math.round(GAME.runTime),
+      outcome: rec ? rec.outcome : "death",
+      how: rec ? (rec.killer || rec.how || "?") : "?",
+      seed: GAME.seed,
+    });
+    if (S.runs.length > 60) S.runs.shift();
+    S.runCount++;
+    deathShown = false; victoryShown = false;
+    // class rotation; every 7th run is a daily (the fixed-seed path)
+    const next = classQueue.length ? classQueue.shift() : ["ember", "bone", "ranger"][S.runCount % 3];
+    const mode = S.runCount % 7 === 0 ? "daily" : "random";
+    try { AudioEngine.init(); } catch (e) { record("audio.init", e); }
+    try { newRun(next, mode); } catch (e) { record("newRun", e); }
+    resetBot();
+  }
+
+  function trackProgress() {
+    if (!GAME.dun || !B) return;
+    if (GAME.depth > B.lastDepth) { S.descents++; B.lastDepth = GAME.depth; B.progressT = 0; B.progressLock = false; }
+    else if (GAME.depth < B.lastDepth) {
+      // a reset downward mid-run = an NG+ promotion (the King's Court reforges)
+      if (GAME.state === "playing" && P.alive && GAME.clears + GAME.crowns > 0) {
+        S.promotions++;
+        warn("NG+ promotion — tier " + GAME.tier + ", crowns " + GAME.crowns + ", clears " + GAME.clears);
+      }
+      B.lastDepth = GAME.depth;
+    }
+    if (P.kills > B.lastKills) { B.lastKills = P.kills; B.progressT = 0; B.progressLock = false; }
+    else B.progressT += DT;
+    if (GAME.depth > S.maxDepth) S.maxDepth = GAME.depth;
+    // stuck watchdog: one warn per episode
+    if (!B.progressLock && B.progressT > 90 && GAME.state === "playing" && P.alive) {
+      B.progressLock = true;
+      warn("no kills/depth progress for 90 s — depth " + GAME.depth + " hp " + Math.round(P.hp) +
+        " target " + (P.target ? "live" : "none") + " path " + P.path.length + " monsters " + monsters.length);
+    }
+  }
+
+  // ---------- the step ----------
+  function stepOnce() {
+    simNow += DT * 1000;   // THE synthetic clock — frame() derives dt from this
+    S.simMs += DT * 1000;  // report counter (starts at 0; simNow starts at wall time)
+    S.steps++;
+    drainTimers();
+    try { botStep(); } catch (e) { record("bot", e); }
+    try { frame(simNow); } catch (e) { record("frame", e); }
+    try { trackProgress(); } catch (e) { record("track", e); }
+  }
+
+  function chunk() {
+    chunkHandle = null;
+    if (!S.active) return;
+    const t0 = performance.now();
+    const limit = opts.minutes * 60000;
+    for (let i = 0; i < opts.chunkSteps; i++) {
+      stepOnce();
+      if (!S.active || S.simMs >= limit) break;
+    }
+    S.lastChunkMs = Math.round(performance.now() - t0);
+    if (S.active && S.simMs < limit) {
+      chunkHandle = orig.setTimeout.call(window, chunk, 0);
+    } else {
+      finish("budget-exhausted");
+    }
+  }
+
+  // ---------- overrides ----------
+  function installOverrides() {
+    orig = {
+      rAF: window.requestAnimationFrame,
+      setTimeout: window.setTimeout,
+      clearTimeout: window.clearTimeout,
+      renderGame: window.renderGame,
+      uiUpdateFrame: UI.updateFrame,
+      uiUpdateBossbar: UI.updateBossbar,
+      uiShowDeath: UI.showDeath,
+      uiShowVictory: UI.showVictory,
+      consoleError: console.error,
+      onError: null, onRejection: null,
+    };
+    // the live loop dies after its pending frame; the soak drives frame() itself
+    window.requestAnimationFrame = function () { return 0; };
+    window.setTimeout = simSetTimeout;
+    window.clearTimeout = simClearTimeout;
+    // draw-path coverage every Nth frame, not every frame
+    window.renderGame = function (dun, dt) {
+      if (++renderCount % opts.renderEvery === 0) {
+        try { orig.renderGame(dun, dt); } catch (e) { record("render", e); }
+      }
+    };
+    UI.updateFrame = function () {};
+    UI.updateBossbar = function () {};
+    UI.showDeath = function () {
+      deathShown = true;
+      try { orig.uiShowDeath.apply(UI, arguments); } catch (e) { record("showDeath", e); }
+    };
+    UI.showVictory = function () {
+      victoryShown = true;
+      try { orig.uiShowVictory.apply(UI, arguments); } catch (e) { record("showVictory", e); }
+    };
+    console.error = function () {
+      record("console.error", Array.prototype.join.call(arguments, " "));
+      orig.consoleError.apply(console, arguments);
+    };
+    orig.onError = function (ev) { record("window.error", ev.error || ev.message, (ev.filename || "?") + ":" + ev.lineno); };
+    orig.onRejection = function (ev) { record("unhandledrejection", ev.reason); };
+    window.addEventListener("error", orig.onError);
+    window.addEventListener("unhandledrejection", orig.onRejection);
+  }
+
+  function restoreOverrides() {
+    if (!orig.rAF) return; // never installed
+    window.requestAnimationFrame = orig.rAF;
+    window.setTimeout = orig.setTimeout;
+    window.clearTimeout = orig.clearTimeout;
+    window.renderGame = orig.renderGame;
+    UI.updateFrame = orig.uiUpdateFrame;
+    UI.updateBossbar = orig.uiUpdateBossbar;
+    UI.showDeath = orig.uiShowDeath;
+    UI.showVictory = orig.uiShowVictory;
+    console.error = orig.consoleError;
+    if (orig.onError) window.removeEventListener("error", orig.onError);
+    if (orig.onRejection) window.removeEventListener("unhandledrejection", orig.onRejection);
+    if (chunkHandle !== null) orig.clearTimeout.call(window, chunkHandle);
+    chunkHandle = null;
+    timers = [];
+    orig = {};
+  }
+
+  function finish(reason) {
+    if (!S.active) return;
+    S.active = false;
+    S.finishReason = reason;
+    restoreOverrides();
+    // clean clock handoff: main.js's `last` is a top-level `let` (a global
+    // lexical binding, reachable as a bare identifier) still pointing ~N
+    // minutes into the synthetic future — reset it to real time so the first
+    // real frame doesn't compute a giant negative dt (the frame() clamp is
+    // the backstop; this keeps the handoff clean).
+    try { last = performance.now(); } catch (e) { /* clamp covers it */ }
+    // restart the live loop from the current state so the page stays inspectable
+    try { window.requestAnimationFrame(frame); } catch (e) { /* loop restart is cosmetic */ }
+  }
+
+  // ---------- public API ----------
+  function start(o) {
+    if (S.active) return "already-active";
+    opts = {
+      minutes: (o && o.minutes) || 30,
+      chunkSteps: (o && o.chunkSteps) || 900,   // 900 steps = 15 sim s per chunk
+      renderEvery: (o && o.renderEvery) || 24,  // draw path every 24th frame
+      classes: (o && o.classes) || "ember,bone,ranger",
+    };
+    const list = String(opts.classes).split(",").map((s) => s.trim()).filter((c) => CLASSES[c]);
+    if (!list.length) list.push("ember");
+    classQueue = list.slice(1).concat(list.slice(1)); // rotate after the first
+    S.active = true;
+    S.startedWall = performance.now();
+    S.simMs = 0; S.steps = 0;
+    S.errorCount = 0; S.errors = []; S.warns = []; S.runs = []; S.runCount = 0;
+    S.maxDepth = 0; S.descents = 0; S.promotions = 0;
+    deathShown = false; victoryShown = false; renderCount = 0;
+    installOverrides();
+    // audio graph build is itself worth soaking (guarded everywhere if it fails)
+    try { AudioEngine.init(); S.audioInit = "ok"; } catch (e) { S.audioInit = "FAILED: " + e.message; record("audio.init", e); }
+    // first run: first class in the list, random mode
+    try { newRun(list[0], "random"); } catch (e) { record("newRun", e); }
+    resetBot();
+    simNow = performance.now() + 50; // first synthetic dt lands inside the frame clamp
+    chunk();
+    return "started";
+  }
+
+  function stop() {
+    if (!S.active) return "not-active";
+    finish("stopped");
+    return "stopped";
+  }
+
+  function report() {
+    return {
+      active: S.active,
+      finishReason: S.finishReason || null,
+      steps: S.steps,
+      simMinutes: +(S.simMs / 60000).toFixed(2),
+      wallSeconds: +((performance.now() - S.startedWall) / 1000).toFixed(1),
+      lastChunkMs: S.lastChunkMs || 0,
+      runsFinished: S.runs.length,
+      runs: S.runs,
+      maxDepth: S.maxDepth,
+      descents: S.descents,
+      promotions: S.promotions,
+      errorCount: S.errorCount,
+      errors: S.errors,
+      warns: S.warns,
+      audio: S.audioInit,
+      now: {
+        state: GAME.state, depth: GAME.depth, class: GAME.classId, tier: GAME.tier,
+        hp: Math.round(P.hp), alive: P.alive, level: P.level, kills: P.kills, gold: P.gold,
+      },
+    };
+  }
+
+  return { start: start, stop: stop, report: report };
+})();
+
+// ---------- auto-start ----------
+// ?soak=1&minutes=30&classes=ember,bone  (hash form works too: #soak&minutes=30)
+(function () {
+  const q = (location.search + "&" + location.hash).replace(/^[?&#]+/, "");
+  if (!/(^|[&#?])soak($|[=&#?])/.test(q)) return;
+  const params = new URLSearchParams(q.replace(/[&#?]soak/g, "").replace(/^[=&#]+/, ""));
+  const minutes = parseInt(params.get("minutes"), 10) || 30;
+  const classes = params.get("classes") || undefined;
+  // let the boot settle (menu render, audio ctx creation) before hijacking
+  setTimeout(function () { window.Soak.start({ minutes: minutes, classes: classes }); }, 300);
+})();

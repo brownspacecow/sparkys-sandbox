@@ -5,12 +5,38 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-032 | **Automated robustness soak** (candidate) — long headless play sessions (several classes, depth jumps, champion/boss encounters, inventory/shrine flows) with error sweeps at every step | Rare-path errors are what the stack-capture probes keep finding (cycle 30's pack-alert warden, cycle 31's wake-path audit); a systematic soak surfaces them and seeds the ledger with early outcome data. Unblocked, no signal needed | todo (candidate — new this cycle) |
-| 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 1 | B-043 | **Sockets on ground drops** — the ground hover label (render.js lootLabel block) shows name + rarity/iLvl but never sockets; the B-040 tooltip/socket line lives only in the inventory tooltip, so the pick-up decision point — where "is this worth my bag?" actually happens — still hides them | Closes B-040's findability loop at the moment it matters (the user played runs without ever finding sockets; the ground label is the pick-up decision). One label line ("◊N") + the unid convention call; small effort, player-visible | todo (new this cycle) |
+| 2 | B-044 | **Arena rim torches** — the warden lair is lit by the player's light + the warden's glow only (torch placement is room-edge-bound and the arena ring sits outside the room rect); a rim-torch pass would make the boss arena read as a place, not a void | Cheap polish already scoped in KNOWN_ISSUES (cycle 33 note); pillar 3 atmosphere; the single frameGeom/torch-placement knob makes it low-risk | todo (new this cycle) |
 | 3 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
-| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 4 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 5 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-032 (cycle 40): the automated robustness soak — harness + two real
+  finds.** js/soak.js (loads only under `?soak`): hijacks rAF, drives
+  frame() on a synthetic clock (~640 steps/s — 30 sim-min in ~2.7 min
+  wall), sim-time setTimeout scheduler (deterministic death overlay /
+  toasts), throttled render coverage, and a bot that plays all three
+  classes (hunt + tap-cast skills + potions + loot + shrine buy/salvage +
+  inventory manage + descend + Rise Again with class rotation and
+  dailies). Error sweep at every layer (per-step try/catch with context,
+  window listeners, console.error) + a 90-s stuck watchdog. First soak
+  runs: 30 sim-min Ember = 108k steps, 610 kills, depth 10 ×2, **2 NG+
+  promotions (both wardens felled — the B-037 ladder exercised
+  end-to-end for the first time)**, 0 errors; Hell-tier soaks exercised
+  death → overlay → Rise Again → rotation. **Find #1 (game bug): the
+  Duskshot wall deadlock** — the ranger stopped at ARROW_RANGE and fired
+  with NO LoS check, so a wall-shielded target inside bow range deadlocked
+  her forever (reproduced deterministically, fixed: standing-and-firing
+  now requires hasLineOfSight; melee byte-identical). **Find #2 (harness
+  bug, fixed in-cycle): the synthetic clock never advanced** — every frame
+  ran dt=0 and the world was frozen from step 2 while the bot "played"
+  (caught by wrapping updatePlayer and dumping branch state). Also:
+  negative-dt clamp in frame() (clock-jump insurance), normal-page
+  regression green (harness undefined without ?soak; menu/move/summon/
+  inventory/automap/daily-seed probes; 0 errors). See DEVELOPMENT_LOG
+  cycle 40.
 
 - **B-042 (cycle 39): hover comparison — USER REPORT.** "hovering an item in
   the inventory should compare it to the currently equiped item." Inventory

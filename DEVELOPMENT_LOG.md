@@ -3337,3 +3337,94 @@ drops if players still miss them.
 **Next priorities:** B-032 robustness soak; real-device mobile + mouse
 feedback; arena rim torches; possible follow-ups — sockets on ground drops,
 comparison for salvage previews at the shrine.
+
+## Cycle 40 — 2026-12-13 — B-032: the robustness soak (harness + two real finds)
+
+**Changed:**
+- **js/soak.js (new, ~460 lines) — the automated robustness soak.** Loads
+  ONLY when the URL carries `?soak` (conditional loader in index.html after
+  main.js; normal play never touches it). It hijacks requestAnimationFrame
+  and drives `frame()` with a synthetic clock — minutes of sim in seconds of
+  wall time (~640 steps/s, 30 sim-min ≈ 2.7 min wall) — with renderGame
+  throttled to every 24th frame, UI per-step DOM writers stubbed, and
+  setTimeout rerouted through a sim-time scheduler (the death overlay,
+  toasts and banners behave exactly as for a real player, deterministically;
+  sim timer ids start at 100000 so they can never collide with the soak's
+  own real-timer chunk scheduler). A bot plays: hunts the nearest living
+  monster (the real target AI chases + swings), class-aware tap-cast skills
+  via `mobileCastSkill` (the touch-button path), potions under pressure,
+  click-pickup loot orders, shrine walks (buy + salvage), inventory
+  management (identify / socket / equip / drop), descend orders on cleared
+  floors, automap blinks, and Rise Again on death with class rotation +
+  every-7th-run dailies. Errors are captured at every layer: per-step
+  try/catch with full context (state/depth/class/hp), window error +
+  unhandledrejection listeners, console.error wrapper; a 90-s no-progress
+  watchdog records stuck warns. API: `Soak.start({minutes, classes})`,
+  `Soak.report()`, `Soak.stop()`; `?soak=1&minutes=30&classes=ranger`
+  auto-starts. `finish()` restores every override, resets main.js's `last`
+  clock (a top-level `let`, reachable as a bare identifier) and restarts
+  the live loop so the page stays inspectable.
+- **js/main.js — negative-dt clamp (insurance).** `if (dt < 0) dt = 0;` in
+  frame(): a synthetic-clock handoff (or any future clock jump) can no
+  longer run the world backwards for one frame. Real rAF timestamps are
+  monotonic, so this is pure defense.
+- **js/world.js — the Duskshot wall deadlock (SOAK FIND #2, a real game
+  bug).** The ranger's target branch stopped at ARROW_RANGE and fired —
+  with NO line-of-sight check. A monster shielded by a wall inside arrow
+  range deadlocked her forever: arrows plinked into the wall, she never
+  closed, the fight (and any bot/AFK player) never resolved. Fix: standing-
+  and-firing now requires `hasLineOfSight`; without it she closes the gap
+  like any other target. Melee is untouched (`canSee` is constant-true for
+  non-rangers — the chase/fire condition is byte-identical there).
+
+**The soak found two bugs in its own first hour (fixed in-cycle):**
+1. **The harness's synthetic clock never advanced** — `stepOnce` incremented
+   the report counter but not `simNow`, so every frame after the first ran
+   with dt = 0: the world was frozen from step 2 while the bot "played"
+   (the first 30 sim-min produced 1 kill and a stuck-warn). Caught by
+   wrapping updatePlayer and dumping branch state — every frozen record
+   showed `dt: 0` with a live target and a valid path. One-line fix
+   (`simNow += DT * 1000`), then the same soak ran 610 kills deep.
+2. **Stale-cache false alarm** — the first post-fix ranger re-run still
+   stalled; `updatePlayer.toString().includes('canSee')` proved the page
+   had served a cached world.js. With `Network.setCacheDisabled` the fix
+   loaded and the stall was gone. (Test-harness note, not a game bug —
+   but recorded because it nearly sent the cycle chasing a ghost.)
+
+**Results (headless playtests, 0 JS errors everywhere):**
+- **30 sim-min Ember soak (Normal→Torment→Hell):** 108,000 steps, 610
+  kills, level 18, 7,436 gold, 23 descents, depth 10 reached twice, **2
+  NG+ promotions** (Whisperer → Torment, King → Hell — the B-037 ladder
+  exercised end-to-end for the first time), 0 errors, 0 warns beyond the
+  two promotion notes. The bot never died on a geared character — noted
+  below as a balance observation, not a defect.
+- **6 sim-min Hell soak (fresh level-1 Ember):** died at depth 3 to a
+  champion ("Bone-broken Husk"), death overlay → Rise Again → class
+  rotation to Bone Choir — the full death/restart/rotation path verified.
+- **6 sim-min Ranger soak:** pre-fix it stalled at depth 1 (the deadlock
+  above, reproduced deterministically: target 7.9 tiles away, no LoS,
+  path available, arrows into the wall). Post-fix: 34 kills, 4 descents,
+  died to a Gravebound Brute, rotated on — the deadlock is gone.
+- **Normal-page regression:** `window.Soak` undefined without `?soak`;
+  menu → Descend → click-to-move → Q summon (mp 48→37, 1 minion) → I/Esc
+  inventory → Tab/Tab automap all green; daily probe: `newRun(null,
+  'daily')` → mode "daily", seed === `todayDailySeed()`, run playable;
+  screenshot vision-clean (HUD, iso render, skill bar, no tofu); 0 errors.
+- `node --check` clean on all 18 js files.
+
+**Judgment calls (recorded):**
+- The soak bot is a crude instrument on purpose — it exercises code paths,
+  not difficulty. Its 30-min survival on a geared Hell-tier character is
+  NOT balance evidence (it potions, kites and re-targets every 0.4 s with
+  machine consistency); real-run telemetry remains the balance source.
+- renderGame throttling (every 24th frame) keeps the draw path in the
+  sweep without dominating wall time; a render-only crash would still
+  surface within ~0.4 sim-s.
+- The harness ships in the repo (public, ?soak-gated): it is a diagnostic
+  tool future cycles can re-run, and its writes stay in the tester's own
+  localStorage.
+
+**Next priorities:** arena rim torches (cheap polish, KNOWN_ISSUES note);
+real-device mobile + mouse feedback; sockets on ground drops; per-champion
+inspect (B-031) only if playtest signal arrives; consider a scheduled soak
+run as a standing regression gate once the backlog thins.

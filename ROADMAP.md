@@ -80,7 +80,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       the pause screen; cycle 30 (B-029) added the Codex's seen/unseen
       layer — a persistent bestiary marking which runes, set pieces,
       uniques, champion kinds/affixes and wardens the player has actually
-      faced, with per-section collection counters. Remaining: balance via
+      faced, with per-section collection counters. Cycle 40 (B-032)
+      landed the automated robustness soak (js/soak.js, `?soak`-gated) —
+      a standing headless error-sweep tool that ran 108k steps across all
+      three classes, exercised the full NG+ promotion ladder, and already
+      found + fixed a real Duskshot wall deadlock. Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

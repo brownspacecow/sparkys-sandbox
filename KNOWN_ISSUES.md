@@ -5,6 +5,19 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The soak harness (cycle 40, B-032) has coverage gaps recorded so
+  future cycles can close them: the Crown Reforges loop (Clock ≥ 1, past
+  Hell) was never reached — the 30-min soak promoted twice (Normal →
+  Torment → Hell) but the run ended before a third promotion; daily-mode
+  soaks (every-7th-run) fired only via a direct probe, not through the
+  bot's rotation. Knobs: `Soak.start({minutes})` budget, a forced-
+  promotion probe (call `promoteDifficulty()` directly), or a classes/
+  mode parameter for the soak URL.
+- [low] The soak bot's survival is NOT balance evidence — a geared bot
+  character survived 30 sim-minutes on Hell tier without a death (it
+  potions, kites and re-targets every 0.4 s with machine consistency).
+  Real-run telemetry (the cycle-15 ledger) remains the balance source;
+  do not read soak outcomes as difficulty tuning data.
 - [low] The Codex's seen/unseen layer (cycle 30, B-029) is probe- and
   vision-verified but unplaytested — counters, ✓/· tags, the Wardens and
   Uniques sections and every mark path are exact, but the *feel* needs live
@@ -240,6 +253,18 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [med] **The Duskshot deadlocked against wall-shielded targets** — her
+  target branch stopped at ARROW_RANGE (8 tiles) and fired with NO
+  line-of-sight check, so a monster shielded by a wall inside bow range
+  meant arrows plinked into the wall forever while she refused to close
+  (found by the cycle-40 soak, reproduced deterministically: target 7.9
+  tiles away, no LoS, a valid path available, 5 sim-minutes of standoff).
+  Fixed cycle 40 (B-032 soak find): standing-and-firing now requires
+  `hasLineOfSight`; without it the ranger closes the gap like any other
+  target. Melee classes are byte-identical (`canSee` is constant-true for
+  non-rangers — the chase/fire condition reduces to the old one). Verified:
+  post-fix ranger soak ran 34 kills / 4 descents with no stall, died and
+  rotated on; normal-page regression green; 0 errors.
 - [med] **No visible mouse cursor on desktop** — the canvas set `cursor:none`
   (since v0.1) and nothing drew a pointer to replace it (`drawCursor` only
   paints hover aids: the faint tile diamond and the monster ellipse), so the

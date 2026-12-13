@@ -533,5 +533,14 @@
 <script src="js/bestiary.js"></script>
 <script src="js/codex.js"></script>
 <script src="js/main.js"></script>
+<script>
+// B-032: the robustness soak harness loads ONLY for automated runs
+// (?soak=1 in the URL) — normal play never touches it.
+if (/(^|[?&#])soak($|[=&#?])/.test(location.search + location.hash)) {
+  var _soakS = document.createElement("script");
+  _soakS.src = "js/soak.js";
+  document.body.appendChild(_soakS);
+}
+</script>
 </body>
 </html>

@@ -533,6 +533,7 @@ function frame(now) {
   let dt = (now - last) / 1000;
   last = now;
   if (dt > 0.05) dt = 0.05;
+  if (dt < 0) dt = 0; // B-032: clock-jump insurance (synthetic clocks / handoffs) — a negative dt would run the world backwards for one frame
 
   const c = Render.ctx;
 
