@@ -3593,3 +3593,94 @@ per-champion inspect (B-031) only if playtest signal arrives; B-023b set
 pity only if dupe frustration appears. The backlog is thin — the next
 cycle should either pick a v1.0 polish item above or wait for playtest
 signal rather than manufacture scope.
+
+## Cycle 43 — 2026-12-13 — B-046: the standing gate ran on the live build + the cleared-floor stall fix
+
+**Context:** the backlog was thin by design (cycle 42): B-031/B-023b await
+playtest signal, B-020 is blocked on GPU hardware, and the remaining v1.0
+polish items (audio sign-off, real-device feedback, death-telemetry balance)
+all need human input. Per the cycle-42 guidance ("pick a v1.0 polish item or
+wait for signal rather than manufacture scope"), this cycle ran the standing
+regression gate (B-045 protocol) against the LIVE Pages build, then hardened
+the one soft signal the gate kept producing.
+
+**Changed:**
+- **Gate protocol executed against the live build** (fresh localStorage =
+  fresh-player state):
+  - Sweep A `?soak&promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns,
+    maxCrowns 3 / maxClears 3 — the crown branch ran from a pristine Normal
+    state. PASS.
+  - Sweep B `?soak&daily=1&minutes=4`: 14,401 steps, 0 errors, every finished
+    run `mode: daily` on the deterministic daily seed. PASS.
+  - Sweep C `?soak&minutes=30` (defaults): 108,000 steps, 0 errors, organic
+    NG+ promotion (the bot felled the King — crowns 1, clears 1), maxDepth 10,
+    15 descents. One soft stall warn (depth 6, "monsters 0, target none") —
+    the SAME signature cycles 42 and the first 43 run produced. PASS with
+    the recurring soft signal.
+  - Normal-page regression on the live build: `Soak` undefined, Descend click
+    → playing (ember/normal fresh state), real canvas click moved the player
+    3.86 tiles, I→inv→Esc→playing, Tab toggles GAME.mapOpen (canvas-drawn
+    overlay — the probe initially looked for a DOM element that does not
+    exist; the automap is canvas-rendered), persistent error hook (installed
+    via Page.addScriptToEvaluateOnNewDocument so it survives navigations)
+    empty, screenshots vision-clean (automap + play frame, no tofu/artifacts;
+    the vision model's two flags — same-glyph legend markers and a "W vs E"
+    hotkey — were checked against map.js/classes.js and are by-design/
+    misread, not defects).
+- **B-046: the cleared-floor stall fix (js/soak.js, harness-only).** Root
+  cause of the recurring stall warn: the bot's random-wander branch (±12
+  tiles, re-issued every 1.2 s with `descendOnArrival = false`) fought the
+  descend branch's stair path (re-issued every 1.0 s), so on cleared floors
+  the bot random-walked instead of descending. Fix: hoist `floorCleared`
+  once per step; the wander branch's random-walk arm is skipped on cleared
+  floors (the loot arm stays — deliberate and self-terminating); the descend
+  branch reads the same hoisted flag (semantics byte-identical: `floorCleared`
+  ≡ `!anyAlive`). Uncleared floors are untouched by construction.
+- **Implementation near-misses (caught in review, recorded):** the first
+  patch gated the whole loot+wander branch on `!floorCleared` — which would
+  have killed the bot's item-pickup coverage entirely, because `nearestLiving()`
+  has no distance cap, so the loot branch ONLY ever fires on cleared floors
+  (with any living monster, `P.target` is always set). The gate was narrowed
+  to the random-walk arm only. Also caught and fixed in-review: an inverted
+  `if (!floorCleared)` in the descend branch (would have descended on
+  UNCLEARED floors) — corrected to `if (floorCleared)` before any test ran.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files.
+- **Forced cleared-floor probes (3/3):** monsters killed mid-run on the local
+  build → the bot descended in 1.7–1.8 s every trial (depth 1→2, 1→2, 2→3),
+  0 stall warns, 0 errors; one trial picked up a ground item on the cleared
+  floor (inv 0→1) — the loot arm survives the gate.
+- **Post-fix 30-min defaults sweep:** 108,000 steps, 0 errors, 0 stall warns
+  (only the 2 organic NG+ promotion warns — torment + hell), 27 descents,
+  2 organic promotions, 679 kills, 9,581 gold, inventory reached the 24-slot
+  cap (loot coverage intact). Pre-fix comparison: the same sweep produced a
+  stall warn in 2 of 3 recent runs (cycle 42 + cycle 43 first run). Honest
+  caveat: the stall is intermittent (layout/seed-dependent — the instrumented
+  pre-fix run also showed 10 cleared-floor episodes with prompt descents), so
+  a single clean run is not proof by itself; the mechanism fix + 3/3 forced
+  probes are the evidence.
+- Normal-page smoke on the local build: Soak undefined, Descend → playing,
+  Tab map toggle, 0 errors. Test server killed after the run.
+
+**Judgment calls (recorded):**
+- **No feature work this cycle.** Every open backlog item is gated on human
+  signal or hardware; manufacturing scope was explicitly ruled out by the
+  cycle-42 guidance. The gate run + its one real find (B-046) is the
+  highest-ROI autonomous work available.
+- **The fix is harness-only** (js/soak.js, `?soak`-gated) — the live game
+  code is byte-identical to cycle 42. Zero risk to the playable site, which
+  is the point of the soak layer.
+- **Wander skipped on cleared floors, not made "smarter":** the minimal fix
+  is the gate; a smarter cleared-floor wander (e.g. waypoint touring) would
+  be harness scope creep with no coverage benefit the descend order does not
+  already provide.
+- **The gate protocol stays three sweeps** (promote=3 / daily=1 / defaults) —
+  this cycle validated the protocol itself against the live artifact; future
+  cycles keep it as the pre-ship gate.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. The backlog stays thin — the gate (now with a
+cleaner bot) is the standing regression practice.

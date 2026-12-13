@@ -89,6 +89,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       loop (reached naturally AND via a forced-promotion knob) and
       daily-mode soaks (a daily knob) — and the harness now runs as a
       standing pre-ship regression gate (protocol in BACKLOG).
+      Cycle 43 ran the gate against the live build
+      (all three sweeps PASS) and fixed the one recurring soft signal it
+      surfaced — the soak bot's cleared-floor stall (B-046, harness-only).
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

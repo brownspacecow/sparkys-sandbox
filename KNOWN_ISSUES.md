@@ -241,6 +241,18 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The soak bot's recurring cleared-floor stall warn** — the same
+  soft signal appeared in cycles 42 and 43 ("no kills/depth progress for
+  90 s — depth 6, monsters 0, target none"): the bot's random-wander branch
+  re-issued ±12-tile paths over the descend branch's stair order, so it
+  random-walked cleared floors instead of descending (intermittent —
+  layout/seed-dependent; the instrumented pre-fix run also showed prompt
+  descents). Fixed cycle 43 (B-046, js/soak.js harness-only — game code
+  byte-identical): the random-walk arm is skipped on cleared floors; the
+  loot arm (the bot's only item-pickup coverage) and the descend semantics
+  are unchanged. Verified: 3/3 forced cleared-floor probes descend in
+  1.7–1.8 s, 0 errors, loot intact; post-fix 30-min sweep 0 stall warns,
+  27 descents, 2 organic promotions. See DEVELOPMENT_LOG cycle 43.
 - [low] **The soak harness had two recorded coverage gaps** (cycle 40
   note): the Crown Reforges loop (Clock ≥ 1, past Hell) was never reached,
   and daily-mode soaks fired only via direct probe. Closed cycle 42

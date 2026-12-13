@@ -14,9 +14,28 @@ candidate awaiting playtest signal, a watch item, or blocked on hardware.
 Future cycles should pick a v1.0 polish item (real-device feedback, audio
 sign-off, balance via death telemetry) or wait for user signal rather than
 manufacture scope. The soak gate (B-045, done) runs BEFORE risky changes
-land — see the protocol in the Done entry below.
+land — see the protocol in the Done entry below. Cycle 43 ran the gate
+against the live build (all sweeps PASS) and fixed the one recurring soft
+signal it surfaced (B-046, harness-only); the gate is now the standing
+regression practice for thin-backlog cycles.
 
 ## Done (this file's history)
+
+- **B-046 (cycle 43): the cleared-floor stall fix — found by the standing
+  gate.** The recurring soft stall warn (cycles 42+43, "monsters 0, target
+  none, depth 6") traced to the soak bot's random-wander branch fighting
+  the descend branch's stair order on cleared floors (±12-tile paths
+  re-issued every 1.2 s with descendOnArrival = false vs the stair path's
+  1.0 s re-issue). Fix (js/soak.js, harness-only — game code byte-identical):
+  hoist `floorCleared` per step; skip the random-walk arm on cleared floors
+  (the loot arm stays — it is the bot's only item-pickup coverage, since
+  nearestLiving() has no cap and P.target is always set while any monster
+  lives); the descend branch reads the same flag (semantics unchanged).
+  Verified: 3/3 forced cleared-floor probes descend in 1.7–1.8 s with 0
+  errors and loot intact; post-fix 30-min defaults sweep clean (0 errors,
+  0 stall warns, 27 descents, 2 organic promotions, inventory → the 24-cap).
+  The same cycle ran the full gate protocol against the LIVE build (all
+  three sweeps PASS — see DEVELOPMENT_LOG cycle 43).
 
 - **B-045 (cycle 42): the soak gate knobs — both recorded coverage gaps
   closed.** js/soak.js (harness-only, `?soak`-gated): a `promote=N` knob

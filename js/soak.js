@@ -160,6 +160,16 @@ window.Soak = (function () {
         else if (P.mp < P.stats.maxMp * 0.3 && P.potions.mp > 0) drinkPotion("mp");
       }
 
+      // Floor cleared (no living monsters)? Hoisted once per step — the
+      // descend branch and the wander gate below both read it. (Cycle 43:
+      // the recurring cleared-floor stall warn — cycles 42+43, "monsters 0,
+      // target none" — traced to the random-wander branch re-issuing paths
+      // (descendOnArrival = false) over the descend branch's stair path
+      // every 1.2 s, so the bot random-walked cleared floors instead of
+      // descending. On cleared floors the bot's job is loot + descend;
+      // wandering there only fights the stair order.)
+      const floorCleared = !monsters.some((m) => !m.dead);
+
       // --- hunting: keep a live target; the real target AI chases + swings ---
       B.targetT -= DT;
       if (B.targetT <= 0) {
@@ -185,8 +195,7 @@ window.Soak = (function () {
       B.descendT -= DT;
       if (B.descendT <= 0 && GAME.dun && GAME.dun.stairs) {
         B.descendT = 1.0;
-        const anyAlive = monsters.some((m) => !m.dead);
-        if (!anyAlive) {
+        if (floorCleared) {
           const sh = GAME.dun.stairs;
           if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
             tryDescend();
@@ -210,7 +219,14 @@ window.Soak = (function () {
         if (bestG && !P.pickupItem) {
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
           if (path.length) { P.path = path; P.pickupItem = bestG; P.descendOnArrival = false; }
-        } else {
+        } else if (!floorCleared) {
+          // Random wander — SKIPPED on cleared floors (cycle 43 fix): a
+          // cleared floor's job is loot + descend, and these ±12-tile paths
+          // (re-issued every 1.2 s with descendOnArrival = false) fought the
+          // descend branch's stair path — the mechanism behind the recurring
+          // cleared-floor stall warns (cycles 42+43: "monsters 0, target
+          // none"). Loot above is deliberate and self-terminating, so it
+          // stays; only the unbounded wander is gated.
           const rx = Math.floor(P.x + (Math.random() * 24 - 12));
           const ry = Math.floor(P.y + (Math.random() * 24 - 12));
           const dest = nearestWalkable(GAME.dun, rx, ry, 6);
