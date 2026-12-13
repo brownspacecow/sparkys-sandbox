@@ -1313,6 +1313,20 @@ function drawGroundItems(c, list, ox, oy) {
               lootLabel(c, sx, ly, RARITY_LABEL[g.item.rarity] + " · iLvl " + g.item.ilvl, "#9a8f78");
               ly -= 12;
             }
+            // B-043: sockets at the pick-up decision point — the ground hover
+            // label is where "is this worth a bag slot?" actually happens;
+            // B-040 put sockets in the inventory tooltip, but the decision
+            // moment still hid them. Unid teases the count D2-style (the
+            // inventory unid sub-line does the same); identified gear reuses
+            // socketSummary verbatim — open sockets or rune glyphs, because
+            // dropped gear keeps its seated runes (dropFromInv). Any rarity
+            // can socket (rollSockets covers commons too).
+            if (g.item.sockets) {
+              lootLabel(c, sx, ly, g.item.unid
+                ? "◊ " + g.item.sockets + " socket" + (g.item.sockets > 1 ? "s" : "")
+                : socketSummary(g.item), "#9a8f78");
+              ly -= 12;
+            }
             if (hov) {
               lootLabel(c, sx, ly, near ? "Click to take" : "Click — walk over & take", "#cfc9ba");
             }

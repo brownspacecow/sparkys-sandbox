@@ -3428,3 +3428,80 @@ comparison for salvage previews at the shrine.
 real-device mobile + mouse feedback; sockets on ground drops; per-champion
 inspect (B-031) only if playtest signal arrives; consider a scheduled soak
 run as a standing regression gate once the backlog thins.
+
+## Cycle 41 — 2026-12-13 — B-043 + B-044: sockets at the pick-up decision, torches for the lair
+
+**Changed:**
+- **js/render.js — B-043: sockets on the ground hover label.** The gear
+  hover/near label stack (name → rarity·iLvl → click hint) gained a socket
+  line between the rarity line and the hint: unid gear teases the count
+  D2-style ("◊ N socket(s)"), identified gear reuses `socketSummary`
+  verbatim ("◊ N open sockets" / "◊ ◆▲ socketed" — dropped gear keeps its
+  seated runes, `dropFromInv` pushes the same object, so both states are
+  reachable on the ground). Any rarity can socket (rollSockets covers
+  commons too), so the line is rarity-agnostic. This closes B-040's
+  findability loop at the moment it matters: the ground label IS the
+  "is this worth a bag slot?" decision point.
+- **js/dungeon.js — B-044: arena rim torches.** The warden lair (B-036) is
+  carved OUTSIDE the far room's rect, so the room-edge torch pass never
+  reached it — the boss arena was lit by the player's light + the warden's
+  glow alone (KNOWN_ISSUES, cycle 33 note). New pass, boss depths only:
+  ring the arena rim with up to one torch per 45° sector (8 sectors), each
+  sector keeping its OUTERMOST VOID-adjacent arena tile. Doorways stay
+  torch-free by construction (the rim test needs a VOID neighbour, and
+  corridor tiles are floor). Pure render data — the sprite/glow/light
+  passes read `dun.torches` directly, so rim torches ride the existing
+  explored-gated lighting automatically; the `rim: true` flag is the
+  tuning handle if playtests ever want them dialed back.
+
+**Results (headless playtests, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files.
+- **B-044 node probe: 874/874.** Depths 1–10 × 6 seeds: boss depths carry
+  4–8 rim torches, every one on arena FLOOR, inside the radius,
+  VOID-adjacent, tile-centred, ≥3 tiles from the boss centre, never on the
+  stair tile, at most one per sector; generation deterministic per seed;
+  non-boss depths have arena === null and zero rim torches, and legacy
+  torches carry no `rim` key (byte-identical shape). King-floor arena R
+  stays clamped [7,11].
+- **B-044 live:** depth 5 — 8 rim torches, 0 geometry violations, boss at
+  arena centre, stair sealed (FLOOR); depth 1 — 13 room torches, 0 rim,
+  arena null. Screenshot: torch flames ring the lair rim, the arena reads
+  as a lit place, HUD/minimap/boss bar intact.
+- **B-043 live (lootLabel capture wrapper):** all four states exact —
+  magic 2-open → "◊ 2 open sockets"; unid rare 1-socket → "◊ 1 socket"
+  under "Unidentified"; identified ◆▲-socketed → "◊ ◆▲ socketed";
+  socketless common control → no socket line, no rarity line. Stack order
+  verified (name → rarity → sockets → hint). Screenshot vision check: the
+  ◊ glyph and · separators render, no tofu, label legible at the cursor.
+- **Regressions:** pickup click on the socketed drop (ground cleared,
+  item in pack), click-to-move via synthetic AND real CDP mouse events,
+  Tab automap open/close (real keyDown/Up with code), I→inv / Esc→playing,
+  death overlay ("Slain by The Whisperer Below" — the B-011 killer-name
+  readout, seen live when the probe arena got lethal), 0 errors.
+
+**Judgment calls (recorded):**
+- **B-043 unid convention:** the ground label uses the spaced "◊ N
+  socket(s)" for unid (matching the inventory tooltip's spacing) rather
+  than the inventory sub-line's compact "◊N" — one consistent convention
+  within the label stack; the compact ◊N survives on the pickup toast and
+  the inventory unid sub-line.
+- **No defensive guard in `socketSummary` for unknown rune ids:** the
+  capture probe threw on fake ids ("r1") — but no game path can produce
+  them (rune drops `pick(RUNE_IDS)`, seating validates against held
+  runes), so per the cycle-6/15 rule the guard would be dead code. The
+  throw was a probe artifact, not a defect.
+- **Probe artifacts (testing notes, not game bugs):** the probe guessed
+  `P.maxHp` (the real field is `P.stats.maxHp`) and corrupted the player's
+  HP to NaN mid-session — repaired, re-shot; the game's own hp math was
+  never exposed. Key-event probes must carry `code` (the input layer reads
+  `e.code`), not just `key`.
+- **B-044 sector count 8:** one torch per 45° gives a ring readable at
+  every arena radius (R 7 → torch every ~5.5 tiles, R 11 → ~8.6); the
+  `SECTORS` constant is the single knob. Rim torches complement (not
+  replace) the far room's 1–2 room-edge torches, which survive inside the
+  arena for square-ish rooms.
+
+**Next priorities:** real-device mobile + mouse feedback; per-champion
+inspect (B-031) only if playtest signal arrives; a scheduled soak run as
+a standing regression gate now that the backlog thins (cycle 40 note);
+B-023b set pity only if ledger/playtest dupe frustration appears.

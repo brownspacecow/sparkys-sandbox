@@ -142,6 +142,37 @@ function generateDungeon(depth, seed) {
     }
   }
 
+  // --- B-044: arena rim torches. The warden lair (B-036) is carved OUTSIDE
+  // the far room's rect, so the room-edge torches above never reach it — the
+  // arena was lit by the player's light + the warden's glow alone and read
+  // as a void. Ring the rim instead: up to one torch per 45° sector, each
+  // sector keeping its OUTERMOST VOID-adjacent arena tile, so the lair reads
+  // as a place and the danger ring is legible before the warden is (pillar
+  // 3). Doorways (corridor-adjacent tiles) stay torch-free by construction —
+  // the rim test needs a VOID neighbour. Pure render data: no collision, no
+  // gameplay hooks; the sprite/glow/light passes read dun.torches directly. ---
+  if (arena) {
+    const SECTORS = 8;
+    const best = new Array(SECTORS).fill(null);
+    const R2 = arena.r * arena.r;
+    for (let y = arena.cy - arena.r; y <= arena.cy + arena.r; y++) {
+      for (let x = arena.cx - arena.r; x <= arena.cx + arena.r; x++) {
+        const dx = x - arena.cx, dy = y - arena.cy;
+        const dd = dx * dx + dy * dy;
+        if (dd > R2) continue;
+        if (tileAt(x, y) !== T.FLOOR) continue; // arena floor only (the sealed stair reads FLOOR, but it sits at the centre, never VOID-adjacent)
+        // rim = an arena tile touching the outside dark
+        if (!(tileAt(x - 1, y) === T.VOID || tileAt(x + 1, y) === T.VOID ||
+              tileAt(x, y - 1) === T.VOID || tileAt(x, y + 1) === T.VOID)) continue;
+        let s = Math.floor((Math.atan2(dy, dx) + Math.PI) / TAU * SECTORS);
+        if (s >= SECTORS) s = SECTORS - 1; // atan2 returns +PI exactly on the -x axis
+        if (!best[s] || dd > best[s].dd) best[s] = { x, y, dd };
+      }
+    }
+    for (const b of best)
+      if (b) torches.push({ x: b.x + 0.5, y: b.y + 0.5, phase: rnd() * 10, rim: true });
+  }
+
   // --- list of all walkable tile indices (for spawning) ---
   const floorTiles = [];
   for (let i = 0; i < w * h; i++) if (tiles[i] !== T.VOID) floorTiles.push(i);

@@ -5,13 +5,36 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-043 | **Sockets on ground drops** — the ground hover label (render.js lootLabel block) shows name + rarity/iLvl but never sockets; the B-040 tooltip/socket line lives only in the inventory tooltip, so the pick-up decision point — where "is this worth my bag?" actually happens — still hides them | Closes B-040's findability loop at the moment it matters (the user played runs without ever finding sockets; the ground label is the pick-up decision). One label line ("◊N") + the unid convention call; small effort, player-visible | todo (new this cycle) |
-| 2 | B-044 | **Arena rim torches** — the warden lair is lit by the player's light + the warden's glow only (torch placement is room-edge-bound and the arena ring sits outside the room rect); a rim-torch pass would make the boss arena read as a place, not a void | Cheap polish already scoped in KNOWN_ISSUES (cycle 33 note); pillar 3 atmosphere; the single frameGeom/torch-placement knob makes it low-risk | todo (new this cycle) |
-| 3 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
-| 4 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 5 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 1 | B-045 | **Standing soak regression gate** (candidate) — schedule the `?soak` harness (js/soak.js, cycle 40) as a periodic headless sweep — weekly cron, or before risky changes land — so regressions get caught by the bot before a player finds them; report only on errors/warns/stuck | Cycle 40 built the harness and it earned its keep immediately (two real bugs found in its first hour); the backlog has thinned to candidates, so the protective gate is now the cheapest standing win. Knobs: `Soak.start({minutes})`, the `?soak` URL params, the cron destination | todo (candidate — new this cycle) |
+| 2 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
+| 3 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 
 ## Done (this file's history)
+
+- **B-044 (cycle 41): arena rim torches.** The warden lair (B-036) sits
+  outside the far room's rect, so the room-edge torch pass never reached
+  it — the arena was lit by the player's light + the warden's glow alone.
+  New boss-depth-only pass rings the arena rim with up to one torch per
+  45° sector (each sector keeps its outermost VOID-adjacent arena tile;
+  doorways stay torch-free by construction). Pure render data — the
+  existing explored-gated lighting passes ride it for free; `rim: true`
+  is the tuning flag. Verified: 874/874 node probes (count 4–8, geometry,
+  one-per-sector, determinism, non-boss floors byte-identical), live depth
+  5 (8 rim torches, 0 violations, boss centred, stair sealed), depth 1
+  unchanged, screenshot vision-clean (the lair reads as a lit place),
+  0 errors. See DEVELOPMENT_LOG cycle 41.
+
+- **B-043 (cycle 41): sockets on ground drops.** The ground hover label —
+  the actual "is this worth a bag slot?" decision point — never showed
+  sockets (B-040 put them only in the inventory tooltip). The label stack
+  gained a socket line: unid teases the count D2-style ("◊ N socket(s)"),
+  identified reuses `socketSummary` verbatim ("◊ N open sockets" / "◊ ◆▲
+  socketed" — dropped gear keeps seated runes). Rarity-agnostic (commons
+  socket too). Verified: all four states exact through a lootLabel capture
+  wrapper with order checks + a socketless control, pickup-click regression
+  green, screenshot vision check (◊ renders, no tofu), 0 errors. See
+  DEVELOPMENT_LOG cycle 41.
 
 - **B-032 (cycle 40): the automated robustness soak — harness + two real
   finds.** js/soak.js (loads only under `?soak`): hijacks rAF, drives

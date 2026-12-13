@@ -85,10 +85,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   unreachable since B-037 — the King's fall promotes the run instead of
   ending it. Kept intentionally for a future true-ending/achievement; the
   Kings counter + best-depth records moved into promoteDifficulty.
-- [low] The warden's arena carries no torches of its own — torch placement is
-  room-edge-bound and the arena ring sits outside the room rect, so the lair is
-  lit by the player's light + the warden's glow. Reads as intentional darkness;
-  a rim-torch pass would be cheap polish (cycle 33 note).
 - [low] Minimap right edge slightly clipped at 812×375 mobile emulation
   (cycle 22 screenshot) — the 148 px corner panel (js/map.js) may want a
   few px more right margin on narrow viewports; possibly an emulation
@@ -253,6 +249,18 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The warden's arena carried no torches of its own** — torch
+  placement was room-edge-bound and the arena ring (B-036) sits outside the
+  room rect, so the lair was lit by the player's light + the warden's glow
+  alone and read as a void (cycle 33 note). Fixed cycle 41 (B-044): a
+  boss-depth-only rim-torch pass rings the arena with up to one torch per
+  45° sector — each sector keeps its outermost VOID-adjacent arena tile, so
+  doorways stay torch-free by construction — riding the existing
+  explored-gated lighting passes for free (`rim: true` is the tuning flag).
+  Verified: 874/874 node probes (count 4–8, geometry, one-per-sector,
+  determinism, non-boss floors unchanged), live depth 5 (8 rim torches, 0
+  violations, boss centred, stair sealed), depth 1 untouched, screenshot
+  vision-clean, 0 errors. See DEVELOPMENT_LOG cycle 41.
 - [med] **The Duskshot deadlocked against wall-shielded targets** — her
   target branch stopped at ARROW_RANGE (8 tiles) and fired with NO
   line-of-sight check, so a monster shielded by a wall inside bow range
