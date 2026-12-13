@@ -15,7 +15,7 @@ const P = {
   equip: null, inv: [],
   stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
   path: [], target: null, repathT: 0,
-  attackCd: 0, swingT: 0, swingDir: 1,
+  attackCd: 0, attackCdMax: 0, swingT: 0, swingDir: 1, // attackCdMax: the cd the last swing ACTUALLY used (B-055: Rending Flurry swings faster than the button's base cd — the overlay must read the truth)
   boltCd: 0, novaCd: 0,
   faceX: 1, faceY: 0,
   hitFlash: 0, invulnT: 0, alive: true, moving: false,
@@ -233,6 +233,7 @@ function tryStrike(dun) {
   const crack = v && v.id === "skullCrack"; // B-019: heavy overhead blow
   const flurry = v && v.id === "flurry";     // B-019: faster swings
   P.attackCd = isBone ? (flurry ? 0.24 : 0.38) : 0.42;
+  P.attackCdMax = P.attackCd; // B-055: remember the cd actually used — the skill-bar overlay scales against it
   P.swingT = 0.22;
   P.swingDir *= -1;
   AudioEngine.sfx.swing();
@@ -359,6 +360,7 @@ const ARROW_RANGE = 8; // tiles — the bow's comfortable killing distance
 function fireShot(aimX, aimY) {
   if (!P.alive || P.attackCd > 0) return false;
   P.attackCd = 0.5;
+  P.attackCdMax = 0.5; // B-055: the shot's cd rides the same overlay contract
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
   P.swingT = 0.22; P.swingDir *= -1; // the bow-draw animation

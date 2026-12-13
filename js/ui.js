@@ -204,7 +204,7 @@ const UI = {
   // 0,1 cooldown state for a skill button
   skillCdOf(sk) {
     switch (sk.id) {
-      case "strike": case "rend": case "shot": return [P.attackCd, sk.cd]; // B-025: the shot rides the swing cooldown
+      case "strike": case "rend": case "shot": return [P.attackCd, P.attackCdMax || sk.cd]; // B-055: scale against the cd the last swing ACTUALLY used — a Rending Flurry swing (0.24) read 63% against the button's base 0.38 and the sweep popped in wrong every time
       case "bolt": return [P.boltCd, sk.cd];
       case "summon": return [P.summonCd, sk.cd];
       case "nova": return [P.novaCd, sk.cd];

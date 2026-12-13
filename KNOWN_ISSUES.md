@@ -241,6 +241,28 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The Codex still told players the run ENDS where the King falls** —
+  found + fixed cycle 48 (B-054). The codex renders from the live tables so it
+  "can never drift from the game," but its hand-written King row predated B-037
+  and still read "the run ends where he falls," and nothing mentioned the
+  promotion, the Crown Reforges, or that the run ends only in death — a
+  pre-King-fight player got the one wrong mental model of the core loop
+  (pillar 4). Fix: the King row now reads "his fall PROMOTES the run — floor 1
+  again, crueler and richer," and The Tiers section spells the promotion out.
+  Prose-only; no table or mechanic touched. Post-fix probe: promotion line in,
+  stale line gone, back-button path exact. See DEVELOPMENT_LOG cycle 48.
+- [low] **The Rending Flurry cooldown overlay lied** — found + fixed cycle 48
+  (B-055). `skillCdOf` scaled the basic-attack buttons against the class
+  table's `sk.cd` (rend 0.38), but the B-019 Rending Flurry variant swings on
+  0.24 — every flurry swing started the button's cooldown sweep at 63% instead
+  of 100% (the overlay popped in wrong on every hit). Fix: `P.attackCdMax`
+  records the cd a swing ACTUALLY used at both attack cast sites (tryStrike +
+  fireShot); the overlay reads `P.attackCdMax || sk.cd` — one source of truth,
+  and any future attack-speed variant inherits the honesty. No balance change
+  (the cd values are untouched; the faster swing is the variant's point).
+  Post-fix probe: cdPair [0.24, 0.38] → [0.24, 0.24], overlay 100%, ✦ badge +
+  tooltip exact; ember/ranger parity unchanged (0.42/0.5). See DEVELOPMENT_LOG
+  cycle 48.
 - [low] **A stale walk-to-shrine order opened the shop uninvited** — found +
   fixed cycle 47 (B-053). `P.shopWalk` is the one arrival-order flag no order
   site cancels (B-018 introduced it after the B-007/B-034 cancel convention

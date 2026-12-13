@@ -92,7 +92,7 @@ function renderCodex() {
     h += '<div class="cx-row"><span class="cx-glyph" style="color:' + def.glow + '">⚔</span>' +
       '<span class="cx-name" style="color:' + def.glow + '">' + def.name + "</span>" +
       '<span class="cx-desc">depth ' + dn + " — " + def.title +
-      (def.id === "king" ? "; the run ends where he falls" : "") + "</span>" +
+      (def.id === "king" ? "; his fall PROMOTES the run — floor 1 again, crueler and richer" : "") + "</span>" +
       cxSeen(!!B.bosses[def.id]) + "</div>";
   }
 
@@ -208,9 +208,14 @@ function renderCodex() {
 
   // ---------- the tiers ----------
   // Names, multipliers and unlock hints all come from the TIERS table.
+  // B-054: the promotion is spelled out — the codex said nothing about it
+  // while the King's row still claimed the run ends where he falls (stale
+  // since B-037 turned his fall into the promotion).
   h += cxHead("The Tiers");
   h += '<div class="cx-p">Choose your cruelty at the menu. Slaying a warden unlocks the next tier — and the ' +
-    "crueller the tier, the richer the xp and gold it pays.</div>";
+    "crueller the tier, the richer the xp and gold it pays. The King's fall goes further: it PROMOTES the run — " +
+    "the same character descends again from floor 1 at the next tier, and past Hell the Crown reforges, each " +
+    "Clock compounding the Hell multipliers. The run ends only in death.</div>";
   for (const tid of TIER_IDS) {
     const t = TIERS[tid];
     const unlocked = tierUnlocked(tid);

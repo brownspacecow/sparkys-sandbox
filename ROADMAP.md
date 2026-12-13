@@ -112,7 +112,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       on the shrine-economy cluster: B-053 — the stale walk-to-shrine flag
       (no order site cancels it; the shop opened uninvited after a
       drag/monster-cancel mid-walk); reproduced pre-fix and flipped
-      post-fix, gate 3/3 PASS.
+      post-fix, gate 3/3 PASS. Cycle 48 continued it on the attunement
+      cluster: B-054 — the codex still told players the run ENDS where the
+      King falls (stale since B-037; the promotion is now spelled out) — and
+      B-055 — the Rending Flurry cooldown overlay scaled against the class
+      table instead of the variant's true cd (sweep popped in at 63%; the
+      cast site now records the cd it actually used); gate 3/3 PASS.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

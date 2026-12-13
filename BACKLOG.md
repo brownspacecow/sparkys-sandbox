@@ -29,9 +29,36 @@ inventory/shop fired on resume), B-051 (a held drag steered blind behind the
 open automap) and B-052 (the hover comparison omitted +% Damage), gate 3/3
 PASS again. Cycle 47 continued it on the shrine-economy cluster — found and
 fixed B-053 (a stale walk-to-shrine flag no order cancels: the shop opened
-uninvited after a drag/monster-cancel mid-walk), gate 3/3 PASS again.
+uninvited after a drag/monster-cancel mid-walk), gate 3/3 PASS again. Cycle
+48 continued it on the attunement cluster — found and fixed B-054 (the codex
+still told players the run ENDS where the King falls, stale since B-037 turned
+his fall into the promotion, and never mentioned the promotion at all) and
+B-055 (the Rending Flurry cooldown overlay scaled against the class table's
+0.38 instead of the variant's true 0.24, popping the sweep in at 63%), gate
+3/3 PASS again.
 
 ## Done (this file's history)
+
+- **B-054 + B-055 (cycle 48): the attunement cluster's honest surfaces —
+  found by focused review of the B-009/B-014/B-019 stack.** B-054: the codex
+  — the reference screen whose premise is "never drift from the game" — still
+  rendered "the run ends where he falls" on The Ashen King's row, stale since
+  B-037 turned his fall into the PROMOTION, and nowhere mentioned the
+  promotion, the Crown Reforges, or that the run ends only in death (pillar 4:
+  a pre-King-fight player got the one wrong mental model of the core loop).
+  Fix: the King row now reads "his fall PROMOTES the run — floor 1 again,
+  crueler and richer"; The Tiers section spells the promotion out. B-055:
+  `skillCdOf` scaled the basic-attack buttons against the class table's `sk.cd`
+  (rend 0.38), but the B-019 Rending Flurry variant swings on 0.24 — every
+  flurry swing started the cooldown sweep at 63% instead of 100%. Fix:
+  `P.attackCdMax` records the cd a swing ACTUALLY used at both attack cast
+  sites; the overlay reads `P.attackCdMax || sk.cd` (one source of truth; any
+  future attack-speed variant inherits the honesty). Verified: codex prose
+  live (promotion line in, stale line gone, back-button path exact), Flurry
+  cdPair flipped [0.24, 0.38]→[0.24, 0.24] with the ✦ badge + tooltip riding
+  the button, ember/ranger attack parity unchanged (0.42/0.5), click-to-move/
+  Tab/I regressions green, gate 3/3 PASS with 2 organic NG+ promotions. See
+  DEVELOPMENT_LOG cycle 48.
 
 - **B-053 (cycle 47): the stale shrine-walk — found by focused review of the
   B-018/B-021 shrine-economy cluster.** The four arrival-order flags

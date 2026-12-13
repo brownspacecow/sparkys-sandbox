@@ -4114,3 +4114,94 @@ if dupe frustration appears. Next focused-review candidates: the B-029
 bestiary/codex mark paths (still the untouched cycle-45 candidate), or the
 B-009/B-014/B-019 attunement + performance cluster. The gate stays the
 standing pre-ship practice.
+
+## Cycle 48 — 2026-12-13 — B-054 + B-055: the attunement cluster's honest surfaces — a codex that lied about the King, and a cooldown overlay that lied about Flurry
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-47 build), the thin backlog intact (B-031 candidate, B-023b watch,
+B-020 hardware-blocked). Per the standing guidance (gate + focused review of
+the newest systems), this cycle's focused review targeted the **attunement
+cluster** the cycle-47 log named as the remaining candidate — B-009 (rune-
+attuned skill variants), B-014 (the shared attunement system), B-019 (choir
+variants), their weapon-rune plumbing (`weaponRunes`/`activeVariant`/
+`syncVariantToasts`/`syncSkillBadge`), the rune-pouch + socketing flow, and
+the codex/bestiary reference layer that teaches it. The review read every
+writer/consumer of the variant set across world.js/ui.js/summons.js/classes.js
+and the codex prose against the post-B-037 game.
+
+**Found — B-054: the Codex still told players the run ENDS where the King
+falls.** The codex's whole premise is that it renders from the live tables so
+it "can never drift from the game it describes" — but the hand-written King
+row predated B-037 and still read "the run ends where he falls," and nothing
+anywhere in the codex mentioned the promotion at all. A player reading the
+reference before the King fight got the one wrong mental model of the core
+loop: slaying The Ashen King PROMOTES the run (floor 1 again, next tier,
+Crown Reforges past Hell) — the run ends only in death (pillar 4). Pure prose
+drift; the tables were right, the sentence was not.
+
+**Found — B-055: the Rending Flurry cooldown overlay lied.** `skillCdOf`
+scaled the basic-attack buttons (strike/rend/shot) against the CLASS TABLE's
+`sk.cd` (rend = 0.38). The B-019 Rending Flurry variant swings on 0.24 — so
+every flurry swing started the button's cooldown sweep at 63% instead of
+100% (0.24/0.38), popping the overlay in wrong on every hit. The cast site
+knew the true cd; the display never asked. (Emberblade 0.42 and Duskshot 0.5
+match their table values, so only the choir's attuned form was affected —
+the class-agnostic fix covers all three.)
+
+**Fixes:**
+- **B-054 (codex.js):** the King row now reads "his fall PROMOTES the run —
+  floor 1 again, crueler and richer," and The Tiers section spells the
+  promotion out (the King's fall promotes the run; past Hell the Crown
+  reforges, each Clock compounding the Hell multipliers; the run ends only in
+  death). Rendered prose verified against the post-B-037 reality.
+- **B-055 (world.js + ui.js):** `P.attackCdMax` records the cd a swing
+  ACTUALLY used (set at both attack cast sites — tryStrike and fireShot);
+  `skillCdOf` scales against `P.attackCdMax || sk.cd`. One source of truth at
+  the cast site; any future attack-speed variant inherits the honesty for
+  free. No balance change — the cd values themselves are untouched.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to the 3
+  changed files (+11/−4).
+- B-054 live: the menu codex renders "his fall PROMOTES the run," the stale
+  "the run ends where he falls" is gone, and the Tiers prose carries the
+  promotion + Crown Reforges + "ends only in death" lines; back button returns
+  to the menu.
+- B-055 live (Bone Choir): baseline rend swing → cdPair [0.38, 0.38]; with the
+  gale rune socketed + Lv6 (Flurry active) → cdPair [0.24, 0.24], overlay
+  starts at 100% (was 63%), the ✦ rune badge + "Rending Flurry — swings 60%
+  faster" tooltip ride the button. Attack parity confirmed unchanged for
+  Emberblade (0.42) and Duskshot (0.5).
+- Regressions green: click-to-move (≈3.9 tiles), Tab open/close, I
+  round-trip (selRune cleared on close), screenshot vision-clean (depth-1 HUD:
+  orbs/skillbar/belt/minimap/depth label — the W/E empty-rectangle glyphs are
+  the known headless emoji-font artifact, not a regression).
+- Standing gate (B-045 protocol) — 3/3 PASS, fresh localStorage per sweep:
+  sweep A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3
+  / maxClears 3 (crown branch). Sweep B `daily=1&minutes=4`: 14,401 steps,
+  0 errors, 0 warns, daily knob live. Sweep C defaults `minutes=30`: 108,000
+  steps (187 s wall), 0 errors, 26 descents, **2 organic NG+ promotions**
+  (Normal→Torment→Hell) exercising the B-037 ladder + B-047 hoard path;
+  702 kills, 11,422 gold, Lv 19 alive at depth 9 (Hell). The only warns are
+  the two promotion events themselves (soft signals, not stalls).
+
+**Judgment calls (recorded):**
+- **Fix the display, not the variant:** the alternative was to slow Flurry to
+  match the table cd — but the faster swing is the point of the variant (B-019
+  verified ×1.6 feel), so the overlay is what gets corrected. Recording the
+  used cd at the cast site keeps one source of truth instead of duplicating
+  0.24 in the UI.
+- **B-054 is prose-only:** no table, drop rate, or mechanic touched. The codex
+  renders from the live tables by design; only the two hand-written sentences
+  that had drifted were rewritten. The King row and the Tiers section are the
+  two surfaces a pre-fight player actually reads before the King.
+- **No new balance, generation, or loot math** — pure reference/UI honesty.
+  The attunement system itself (gates, first-match-wins, weapon-only, toast
+  diffing) was reviewed and left as recorded.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. Next focused-review candidates: the B-029
+bestiary/codex mark paths (the remaining cycle-45 candidate), or the B-028/
+B-024 hint + onboarding cluster. The gate stays the standing pre-ship practice.
