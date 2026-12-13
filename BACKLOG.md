@@ -27,9 +27,30 @@ moveR hygiene), gate 3/3 PASS again. Cycle 46 continued it on the
 input+tooltip cluster — found and fixed B-050 (clicks queued during
 inventory/shop fired on resume), B-051 (a held drag steered blind behind the
 open automap) and B-052 (the hover comparison omitted +% Damage), gate 3/3
-PASS again.
+PASS again. Cycle 47 continued it on the shrine-economy cluster — found and
+fixed B-053 (a stale walk-to-shrine flag no order cancels: the shop opened
+uninvited after a drag/monster-cancel mid-walk), gate 3/3 PASS again.
 
 ## Done (this file's history)
+
+- **B-053 (cycle 47): the stale shrine-walk — found by focused review of the
+  B-018/B-021 shrine-economy cluster.** The four arrival-order flags
+  (`P.target`/`P.pickupItem`/`P.descendOnArrival`/`P.shopWalk`) all get
+  cancelled by newer orders — except `P.shopWalk`, which B-018 introduced
+  after the B-007/B-034 cancel convention was set and no order site was ever
+  taught to clear. The joystick branch, the monster-click, stair-click,
+  plain-move and far-ground-item branches clear the other three flags and
+  leave it dangling; the path-arrival consumer then fires `openShop()`
+  whenever a LATER path completes within 2.6 tiles of the shrine (probe:
+  click shrine 7 tiles off → drag-cancel → click a floor tile 2 tiles away →
+  arrive → `state: "shop"`, an order the player never gave; the monster-click
+  variant strands the flag indefinitely since it empties the path). Fix: one
+  `P.shopWalk = false` line at each of the six path-replacing order sites
+  (+ the soak bot's target-switch, harness hygiene); the legit
+  arrive-at-shrine consumer is untouched. Verified: pre-fix repro flipped
+  post-fix, in-reach/far shrine opens + buy/salvage/close all exact,
+  click-to-move/Tab/I/stair-descend regressions green, gate 3/3 PASS with 3
+  organic NG+ promotions. See DEVELOPMENT_LOG cycle 47.
 
 - **B-050 + B-051 + B-052 (cycle 46): the input cluster's state leaks —
   found by focused review of the B-041/B-042 input+tooltip stack.** B-050:

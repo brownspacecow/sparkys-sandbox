@@ -178,7 +178,7 @@ window.Soak = (function () {
         if (!tm || tm.dead || dist2(tm.x, tm.y, P.x, P.y) > 900) tm = nearestLiving(); // 30 tiles
         if (tm !== P.target) {
           P.target = tm;
-          if (tm) { P.path = []; P.pickupItem = null; P.descendOnArrival = false; }
+          if (tm) { P.path = []; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; }
         }
       }
 

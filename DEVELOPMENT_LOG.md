@@ -4019,3 +4019,98 @@ per-champion inspect only if playtest signal arrives; B-023b set pity only
 if dupe frustration appears. Next focused-review candidates: the B-029
 bestiary/codex mark paths (the other cycle-45 candidate), or the B-018/B-021
 shrine-economy cluster. The gate stays the standing pre-ship practice.
+
+## Cycle 47 — 2026-12-13 — B-053: the stale shrine-walk — an order-cancel hole in the B-018/B-021 cluster
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-46 build), zero open GitHub issues/PRs per the standing record, and the
+thin backlog intact (B-031 candidate, B-023b watch, B-020 hardware-blocked).
+Per the standing guidance (gate + focused review of the newest systems), this
+cycle's focused review targeted the **shrine-economy cluster** — B-018 (the
+Wandering Shrine, buy side), B-021 (the salvage bench), their DOM panels and
+order paths — the cluster cycle 46 named as the remaining candidate. The
+review read every writer/consumer of the four arrival-order flags
+(`P.target`, `P.pickupItem`, `P.descendOnArrival`, `P.shopWalk`) across
+main.js/world.js/soak.js and looked for the cycle-46 state-leak family:
+flags no newer order clears.
+
+**Found — B-053: `P.shopWalk` was the one arrival-order flag no order cancels.**
+B-007 taught every order site to cancel a walk-to-pickup; B-034 added
+walk-to-stair to the same convention ("a new path order replaces the stair
+walk"); B-018 added walk-to-shrine — but no site was ever taught to cancel
+it. The joystick branch (world.js:1012) clears path/target/pickupItem/
+descendOnArrival and NOT shopWalk; the monster-click, stair-click, plain-move
+and far-ground-item order branches (main.js) likewise. The consumer
+(world.js:1051, path-completion arrival) fires `openShop()` whenever the
+stale flag is true and the player ends a path within 2.6 tiles of the shrine.
+Probe (pre-fix, real CDP events, staged quiet scene): click the shrine from
+7-8 tiles → `shopWalk: true`, path 8; drag-cancel mid-walk (the B-041
+steering) → path cleared, **`shopWalk` still true**; click a plain floor tile
+2 tiles from the shrine → arrive → **`state: "shop"`** — the shop opens
+uninvited and freezes the run, an order the player never gave. The monster-
+click cancel is the worst variant: it sets `P.path = []`, so the arrival
+check never runs and the stale flag survives indefinitely (until a later path
+happens to complete near the shrine). `loadDepth` already resets the flag, so
+the leak was confined within a floor — but depths 1 and 4 are both shrine
+depths, and depth 1 is where every run starts.
+
+**Fix (B-053):** one line at each of the six order sites that cancel the
+stair/pickup walks, mirroring the B-034 convention — the joystick branch
+(world.js), the shrine-click branch itself, the far-ground-item branch, the
+monster-click branch, the stair-click branch, and the plain-move branch
+(main.js) — plus the soak bot's target-switch cancel (soak.js, harness
+hygiene). The legit consumer (arrive-at-shrine opens the wares) is untouched:
+the flag is only ever cleared by a NEWER order, exactly like its three
+siblings.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to the 3
+  changed files (+7/−3).
+- Pre-fix probe reproduced (numbers above); post-fix the SAME sequence flips:
+  drag-cancel → `shopWalk: false`; move click 2 tiles from the shrine →
+  arrive → `state: "playing"` (was "shop").
+- Legit flows intact: in-reach shrine click opens the shop directly; far
+  shrine click → walk → opens on arrival (d 0.15); buy (100→75 g, belt 3→4),
+  salvage arm→confirm (+4 g common, pack 1→0), close → playing with the arm
+  cleared.
+- Regressions green: click-to-move (3.97 tiles), Tab open/close, I
+  round-trip, stair click → descendOnArrival → fade → depth 2. Screenshot
+  vision-clean (depth-2 HUD: orbs/skillbar/belt/minimap/depth label — no
+  tofu/artifacts).
+- Standing gate (B-045 protocol) — 3/3 PASS, fresh localStorage per sweep:
+  sweep A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns
+  3 / maxClears 3 (crown branch). Sweep B `daily=1&minutes=4`: 14,401 steps,
+  0 errors, 0 warns, daily knob live. Sweep C defaults `minutes=30`: 108,000
+  steps (194 s wall), 0 errors, 30 descents, **3 organic NG+ promotions**
+  (Normal→Torment→Hell→Crown, maxCrowns 1) exercising the B-047 hoard path
+  and B-048 boss floors under the new order cancels; 770 kills, 11,909 gold,
+  Lv 21 alive at depth 4 (Hell). The only warns are the three promotion
+  events themselves (soft signals, not stalls).
+
+**Judgment calls (recorded):**
+- **Fix at the order sites, not the consumer:** gating the arrival check on
+  "is this path still the shrine path" would need an identity the flag does
+  not carry; clearing the flag at each newer order is the same one-line
+  convention B-007/B-034 already use, keeps all four flags symmetric, and
+  cannot surprise the legit path (the shrine-click itself sets the flag only
+  after clearing it).
+- **The in-reach pickup branch deliberately does NOT clear shopWalk** (and
+  never cleared descendOnArrival either): an in-reach click claims the item
+  without replacing the path — the standing shrine order continues, which is
+  the recorded D2-faithful behavior for both flags. Only path-REPLACING
+  orders cancel.
+- **soak.js got the same hygiene line** even though the harness bot re-issues
+  orders aggressively — a stale flag there would surface as an uninvited
+  shop freeze mid-sweep and muddy the gate.
+- **No balance, generation, or loot math touched** — pure order-state
+  hygiene. The shrine economy itself (prices, salvage values, caps) was
+  reviewed and left as recorded (tier scaling stays a watch item in
+  KNOWN_ISSUES).
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. Next focused-review candidates: the B-029
+bestiary/codex mark paths (still the untouched cycle-45 candidate), or the
+B-009/B-014/B-019 attunement + performance cluster. The gate stays the
+standing pre-ship practice.

@@ -395,7 +395,7 @@ function handleInput() {
       if (ddx * ddx + ddy * ddy < 46 * 46) {
         Input.leftClick = null;
         if (dist2(sh.x, sh.y, P.x, P.y) <= 2.6 * 2.6) { openShop(); return; }
-        P.target = null; P.pickupItem = null; P.descendOnArrival = false; // B-034
+        P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; // B-034/B-053
         const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(sh.x), Math.floor(sh.y));
         if (path.length) { P.path = path; P.shopWalk = true; }
         return;
@@ -419,6 +419,7 @@ function handleInput() {
         // out of reach — walk over and claim it on arrival
         P.target = null;
         P.descendOnArrival = false; // B-034: a new path order replaces the stair walk
+        P.shopWalk = false; // B-053: ...and the shrine walk
         const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
         if (path.length) { P.pickupItem = bestG; P.path = path; }
         else if (dist2(bestG.x, bestG.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE) pickupGroundItem(bestG);
@@ -442,12 +443,14 @@ function handleInput() {
       P.path = [];
       P.pickupItem = null; // B-007: a new order cancels any walk-to-pickup
       P.descendOnArrival = false; // B-034: ...and any walk-to-stair
+      P.shopWalk = false; // B-053: ...and any walk-to-shrine
     } else if (GAME.dun && tileTypeAt(GAME.dun, Math.floor(w.x), Math.floor(w.y)) === T.STAIRS_DOWN) {
       // B-034: the stair is a CLICK order now — walk over and descend on
       // arrival; standing on it while already there acts at once.
       P.target = null;
       P.pickupItem = null;
       P.descendOnArrival = false;
+      P.shopWalk = false; // B-053: a stair order replaces the shrine walk
       if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
         tryDescend();
       } else {
@@ -460,6 +463,7 @@ function handleInput() {
       P.target = null;
       P.pickupItem = null; // B-007
       P.descendOnArrival = false; // B-034: a plain move order replaces the stair walk
+      P.shopWalk = false; // B-053: ...and the shrine walk
       let dest = { x: Math.floor(w.x), y: Math.floor(w.y) };
       if (isSolid(GAME.dun, dest.x, dest.y)) {
         const near = nearestWalkable(GAME.dun, dest.x, dest.y, 8);

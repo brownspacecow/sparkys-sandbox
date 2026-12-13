@@ -241,6 +241,23 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **A stale walk-to-shrine order opened the shop uninvited** — found +
+  fixed cycle 47 (B-053). `P.shopWalk` is the one arrival-order flag no order
+  site cancels (B-018 introduced it after the B-007/B-034 cancel convention
+  was set): the joystick branch, monster-click, stair-click, plain-move and
+  far-ground-item branches clear `P.path`/`P.target`/`P.pickupItem`/
+  `P.descendOnArrival` and leave it dangling, so a LATER path completing
+  within 2.6 tiles of the shrine fired `openShop()` — the shop froze the run
+  on an order the player never gave (probe: click shrine 7 tiles off →
+  drag-cancel → click a floor tile 2 tiles away → arrive → `state: "shop"`).
+  The monster-click variant was worst: it empties the path, so the stale flag
+  survived indefinitely. Fix: one `P.shopWalk = false` line at each of the
+  six path-replacing order sites (+ soak.js target-switch hygiene); the legit
+  arrive-at-shrine consumer is untouched, and the in-reach pickup branch
+  deliberately keeps it (a claim doesn't replace the path — same convention
+  as `descendOnArrival`). Post-fix probe: flag cleared on cancel, arrival
+  stays `playing`; legit in-reach/far opens + buy/salvage/close exact; gate
+  3/3 PASS with 3 organic NG+ promotions. See DEVELOPMENT_LOG cycle 47.
 - [low] **A click during inventory/shop stayed queued and fired as an order
   on resume** — found + fixed cycle 46 (B-050). `Input.leftClick` is consumed
   only by handleInput, which runs only in the "playing" state; the inventory

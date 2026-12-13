@@ -108,6 +108,10 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       B-051 — a held drag steered the player blind behind the open automap;
       B-052 — the hover comparison omitted +% Damage (a +15% weapon could
       read "Stats identical"); all three reproduced pre-fix and flipped
+      post-fix, gate 3/3 PASS. Cycle 47 continued the companion practice
+      on the shrine-economy cluster: B-053 — the stale walk-to-shrine flag
+      (no order site cancels it; the shop opened uninvited after a
+      drag/monster-cancel mid-walk); reproduced pre-fix and flipped
       post-fix, gate 3/3 PASS.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
