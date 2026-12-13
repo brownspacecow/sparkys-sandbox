@@ -152,7 +152,16 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       read fix, seeds untouched) and B-065 (Ember Shroud's retaliation now
       lands on the plate-shattering hit B-019 promised); the cluster's table
       integrity, lifecycles and guards audited clean; gate 3/3 PASS with 2
-      organic promotions.
+      organic promotions. Cycle 54 continued it on the loot-drop cluster —
+      B-066 (the potion-belt refusal toast spammed every frame while the
+      player stood on a full-belt potion — 90 toasts / 1.5 sim-seconds,
+      worst at the NG+ rebirth entry where the hoard re-drops at the
+      player's feet; now a 2 s per-potion rate cap, refusal semantics
+      untouched, belt-cap constant unified on SHOP_POTION_CAP) and the
+      cluster's tables / rolls / naming / RNG hygiene / rates / pickup
+      conventions / identify-socket-salvage guards / hoard ordering audited
+      clean; gate 3/3 PASS with 3 organic NG+ promotions (Normal→Torment→
+      Hell→Crown 1) and no stall-warn recurrence.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

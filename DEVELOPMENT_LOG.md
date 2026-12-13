@@ -4811,3 +4811,156 @@ rollItem/rollRarity/affixes/identify/salvage economics + dropLoot/
 pickupGroundItem in js/world.js — B-007a/B-007b/B-021/B-023/B-040/B-043: the
 "loot is the loop" pillar, the largest surface never cluster-reviewed). The
 gate stays the standing pre-ship practice.
+
+## Cycle 54 — 2026-12-13 — B-066: the potion-belt refusal stops screaming — the loot-drop cluster audit
+
+**Context:** clean tree at cycle 53 (main == origin, live serving the
+cycle-53 build), thin backlog intact (B-031 candidate, B-023b watch, B-020
+B-063 hardware-blocked). Per cycle 53's named candidate, this cycle's focused
+review targeted the **loot-drop cluster** — js/items.js (the tables:
+BASES/AFFIXES/UNIQUES/SETS/RUNES; the rolls: rollRarity/rollItem/
+applyAffixValue/rollSockets; the surfaces: socketSummary/dispName/
+itemStatLines/starterGear; the shrine economy: SHOP_STOCK/buyShopItem/
+SALVAGE_BASE/salvageValue/salvageBlock/salvageShopItem; lootDepth), js/world.js
+(dropLoot, dropGoldStack, updateGround's walk-over + click-claim branches,
+pickupGroundItem, identifyItem, socketRuneOnItem, equipFromInv/unequipSlot/
+dropFromInv, recalcStats's set-bonus path), js/bosses.js (bossLoot + the
+B-047 pendingHoard stash), js/main.js (loadDepth's hoard re-drop ordering,
+the ground-click order branches), js/ui.js (the inventory click flow, rune
+pouch, shop/salvage bench, tooltips + hover comparison) and js/render.js
+(GOLD_TIERS + drawGroundItems's label stack incl. B-043's socket line).
+
+**Findings:**
+- **B-066 (fixed):** the potion-belt refusal toast spammed every frame. The
+  walk-over pickup in updateGround refuses a potion when its belt slot is at
+  the cap — correctly (the item stays on the ground) — but the refusal toast
+  had no throttle, and the check is per-frame CONTACT: standing within 0.67
+  tiles of a potion with a full belt fired a fresh "Potion belt full" toast
+  EVERY FRAME (~60/sec — DOM churn: 60 createElement+append+2 timers per
+  second, and a torrent that buried every other toast, hints included).
+  Probe: 90 toasts in 1.5 sim-seconds, 300 in 5. Reachable in ordinary play
+  (the belt cap of 8 is hit often; potions drop at 14%/50% per kill) and its
+  worst stage was the NG+ rebirth entry, where the B-047 hoard re-drops
+  potions at exactly the player's feet. The only per-frame toast source in
+  the loop — scrolls/runes/gold splice on pickup, gear refusal fires once
+  per click. Fix: a per-potion refusal cooldown (g.fullT, 2 s — a toast
+  lives 1.8 s, so the rhythm keeps at most one visible); the refusal itself
+  is untouched (item stays, belt untouched, per-type). Plus belt-cap hygiene:
+  updateGround's magic 8 became SHOP_POTION_CAP (items.js's constant, loaded
+  before world.js — one source of truth for shop AND walk-over), and the
+  constant's stale comment ("matches the drop-side belt cap in dropLoot" —
+  dropLoot has no cap check; the enforcement lives in updateGround) is
+  corrected. Same family as B-064/B-055: an honest-surface fix, no mechanic
+  or balance change.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Table integrity: rollRarity weights monotone in depth (common floor 18,
+  shift capped 22); AFFIXES ranges/minDepths match the codex prose; UNIQUES
+  covers all six slots exactly once; the ten SETS pieces + three bonus tiers
+  match the codex rows (keys "setid:piece" — identifyItem's stamp and the
+  codex's progress keys verified identical); RUNES six glyphs, no dupes.
+- rollItem: affix dedupe by stat (a 4-stat pool can never fill <3 rare
+  affixes); the naming block traced correct in all four branches (rare
+  "Pre base Suf", magic 50/50 prefix/suffix, single-affix cases, the
+  redundant-but-correct !usePre path); the unique bonus-affix gate (depth ≥
+  4) can never leak an affix above its minDepth (AFFIXES max minDepth 4);
+  set pieces overwrite slot + base correctly (a piece IS its slot); uniques
+  stay socket-less by design; the `tries < 30` guard can't strand a magic/
+  rare without affixes.
+- RNG hygiene: EVERY loot roll rides the seeded RNG (rand/randInt/pick/
+  chance); mrand only touches cosmetic bob/particles — daily seeds stay
+  deterministic end-to-end through the loot loop.
+- lootDepth: the tier bonus [0,3,6] + crowns×2 rides every item roll via the
+  call sites (rarity weights, ilvl, base pool, sockets); the invalid-tier
+  fallback (indexOf -1 → max(0,·)) is safe.
+- dropLoot rates all match their recorded values: gold 55%/100% (champion),
+  potion 14%/50%, item 9%/22%(brute)/100%(champion), the champion rarity
+  chain (32% unique → 13.6% set → 32.6% rare → 21.8% magic), scroll 6%/30%,
+  rune 4%/12% (B-040).
+- Walk-over pickups: scrolls/runes/potions splice once on claim; gold merges
+  within 0.9 tiles (one pile, one amount) and pays a coin spray scaled by
+  amount; the cap is PER TYPE (a full hp belt does not block mp — probe).
+- Click-to-pickup: the hit-test skips noPickup items; walk-to-claim is
+  cancelled by the full B-007/B-034/B-053 order convention (all five
+  path-replacing sites clear it); the inventory-full refusal fires once per
+  CLICK, not per frame; PICKUP_RANGE 1.7 covers every path-arrival geometry
+  (a waypoint stop lands ≤ ~0.9 tiles from the item, wall/edge included).
+- dropFromInv's 1.3-tile radial drop is always within PICKUP_RANGE — the
+  direct-claim fallback makes wall/edge landings reachable; no dropped item
+  can become unreachable.
+- identify/socket/salvage: scroll consumption + refusal hint exact; rune
+  seating merges stats into item.stats (recalc/tooltips/combat inherit),
+  guards exact (unid refused, socketless refused, full refused, pouch count
+  decrements, the key deletes at zero, a stale selRune across runs is
+  safely refused); salvage blocks rune-bound gear, unid pays as common,
+  arm→confirm is the misfire guard and resets on shop entry/exit.
+- bossLoot/pendingHoard: the King's stash re-drops at the rebirth entry
+  AFTER loadDepth's ground wipe (ordering verified — the B-047 construction
+  holds); the Whisperer's floor drops are byte-unchanged; the 35% set-piece
+  branch rides both hoards; the stash's hygiene (newRun nulls it) holds.
+- recalcStats set path: counts worn pieces per set, stacks bonus tiers
+  D2-style, spd multiplicative, dmgP a final multiplier — matches the
+  tooltip's worn-count + active/locked tier display.
+- Recorded, deliberately unchanged: the King's hoard potions CAN be lost at
+  the rebirth if the belt is full (player agency — drink to make room; B-066
+  keeps that moment readable instead of spammy); scrolls are uncapped (D2
+  stack convention); ground gear never auto-picks (D2 click convention);
+  salvage values scale linearly with ilvl (recorded tuning, unplaytested).
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to
+  js/world.js + js/items.js + the doc files.
+- Node probe harness (the REAL updateGround extracted into a vm with stubbed
+  globals, A/B against git HEAD): **12/12** — HEAD reproduces the spam (90
+  toasts / 1.5 s, 300 / 5 s); WT caps it (1 / 1.5 s; exactly 3 over 5 s at
+  t=0/2/4 — a rate cap, not a mute); the refusal semantics are identical
+  across builds (belt 8, item on ground); the control pickup is identical
+  (belt 7→8, ground cleared, one toast); the per-type cap identical (mp 3→4
+  on a full hp belt); leave-and-return past the cooldown re-toasts (the
+  throttle is per-potion rate, not permanent).
+- Live (real run, error-hooked): full hp belt + a potion planted at the
+  player's feet → exactly **2** "Potion belt full" toasts over 2.8 s of real
+  frames (HEAD would have shown ~168), fullT counting down (1.20 left at
+  read), belt + ground untouched; drinking one potion re-opened the belt →
+  the ground potion rode walk-over (7, pot gone); Tab/I/click-to-move
+  regressions green; screenshot vision-clean (HUD exact, no tofu); 0 JS
+  errors.
+- Standing gate (B-045 protocol), fresh origin per sweep (dedicated ports —
+  genuinely fresh localStorage) — **3/3 PASS**:
+  A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3 /
+  maxClears 3 (crown branch). B `daily=1&minutes=4`: 14,401 steps, 0 errors,
+  daily knob live. C defaults `minutes=30`: 108,000 steps, 0 errors, 29
+  descents, depth 10, **3 organic NG+ promotions — Normal→Torment→Hell→
+  Crown 1, the full ladder AND the first Reforge in one continuous run**
+  (the bot never died in 30 sim-min — the known non-balance observation),
+  and **no stall-warn recurrence**: the recorded occurrence count stays at
+  two and the parked lever stays parked.
+
+**Judgment calls (recorded):**
+- **The throttle is a 2 s per-potion rate cap, not a mute** — standing on a
+  full-belt potion keeps informing the player once every 2 s (with toasts
+  living 1.8 s, the rhythm keeps at most one visible), and stepping away and
+  back re-toasts at once. A permanent mute would hide a real state (the
+  potion is STILL there and still uncollectable).
+- **B-066 ships as a read fix** — the refusal mechanic, the pickup flow and
+  every rate are untouched; only the toast rate changes. No balance, no RNG
+  consumption change (the cooldown field is inert to the seeded stream).
+- **The belt-cap constant is now one source of truth** — the magic 8 in
+  updateGround was the only cap check not reading SHOP_POTION_CAP; the stale
+  comment that pointed at dropLoot (which has no cap check) is corrected in
+  the same edit.
+- **The stall-warn lever stays parked** — sweep C's clean 108k-step run keeps
+  the occurrence record at two; the repro-or-don't-touch standard and the
+  cycle-51/53 precedent are unchanged.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only if
+dupe frustration appears; B-020/B-063 re-evaluation on GPU-composited/real
+hardware; the loot-branch stall lever if the warn class recurs with a repro.
+Next focused-review candidate: the monster-spawn + champion cluster
+(js/monsters.js — spawnMonsters composition/counts per depth-band, the
+champion affix + aura lifecycle, pack-alert + de-aggro timers, champion
+label/aura rendering hooks; B-002/B-004/B-016/B-030/B-039 touched it
+piecemeal — the spawn composition itself has never been cluster-reviewed).
+The gate stays the standing pre-ship practice.

@@ -274,6 +274,29 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The potion-belt refusal toast spammed every frame** — found +
+  fixed cycle 54 (B-066). updateGround's walk-over pickup refuses a potion
+  at the belt cap (item stays on the ground — correct), but the refusal
+  toast had no throttle and the check is per-frame CONTACT: standing within
+  0.67 tiles of a potion with a full belt fired "Potion belt full" every
+  frame (~60/sec — 90 toasts / 1.5 sim-seconds in probe, 300 / 5 s): DOM
+  churn plus a torrent that buried every other toast, hints included.
+  Reachable in ordinary play (the cap of 8 is hit often; potions drop at
+  14%/50% per kill); worst stage the NG+ rebirth entry, where the B-047
+  hoard re-drops potions at exactly the player's feet. It was the loop's
+  only per-frame toast source. Fix: a per-potion refusal cooldown
+  (g.fullT, 2 s — a rate cap, not a mute: the rhythm keeps at most one
+  toast visible, and leave-and-return re-toasts at once); the refusal
+  mechanic, pickup flow and every rate are untouched. Belt-cap hygiene:
+  the magic 8 in updateGround became SHOP_POTION_CAP (one source of truth
+  for shop + walk-over) and the constant's stale comment (pointing at
+  dropLoot, which has no cap check) is corrected. Verified: 12/12 node
+  probes with a HEAD A/B (real updateGround in a vm — HEAD reproduces the
+  spam, WT caps at exactly 3 / 5 s; refusal + control + per-type cap
+  semantics identical across builds), live (2 toasts / 2.8 s real frames
+  where HEAD showed ~168; drinking re-opens the belt and the ground potion
+  rides walk-over), gate 3/3 PASS with 3 organic NG+ promotions. See
+  DEVELOPMENT_LOG cycle 54.
 - [low] **The bolt family's crits never read as crits** — found + fixed
   cycle 53 (B-064). playerDamageRoll's ×1.8 crit was always baked into the
   projectile's damage, but castBolt set no `crit` field on any of its three

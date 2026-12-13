@@ -72,9 +72,44 @@ after the absorb block zeroed armorT), the cluster's table integrity /
 cooldown + minion lifecycles / tap-cast helpers / attunement guards audited
 clean, gate 3/3 PASS with 2 organic promotions (the first C-run stall-warn
 recurrence investigated pre-existing + unrelated per the repro-or-don't-touch
-standard; clean rerun).
+standard; clean rerun). Cycle 54 continued it on the loot-drop cluster (cycle
+53's named candidate) — found and fixed B-066 (the potion-belt refusal toast
+spammed EVERY FRAME while the player stood on a full-belt potion — 90 toasts
+/ 1.5 sim-seconds, DOM churn + a torrent that buried every other toast, worst
+at the NG+ rebirth entry where the hoard re-drops potions at the player's
+feet; now a 2 s per-potion rate cap, refusal semantics untouched, belt-cap
+constant unified on SHOP_POTION_CAP), the cluster's tables / rolls / naming /
+RNG hygiene / rates / pickup conventions / identify-socket-salvage guards /
+hoard ordering audited clean, gate 3/3 PASS with 3 organic NG+ promotions
+(Normal→Torment→Hell→Crown 1) and no stall-warn recurrence.
 
 ## Done (this file's history)
+
+- **B-066 (cycle 54): the potion-belt refusal stops screaming — found by
+  focused review of the loot-drop cluster.** The walk-over pickup correctly
+  refuses a potion at the belt cap (item stays on the ground), but the
+  refusal toast had no throttle and the check is per-frame CONTACT: standing
+  within 0.67 tiles of a potion with a full belt fired "Potion belt full"
+  every frame (~60/sec — 90 toasts / 1.5 sim-seconds in probe; DOM churn +
+  a torrent that buried every other toast, hints included). Reachable in
+  ordinary play (the cap of 8 is hit often; potions drop 14%/50% per kill);
+  worst stage the NG+ rebirth entry, where the B-047 hoard re-drops potions
+  at exactly the player's feet. It was the loop's ONLY per-frame toast source
+  (scrolls/runes/gold splice on pickup; gear refusal fires once per click).
+  Fix: a per-potion refusal cooldown (g.fullT, 2 s — a rate cap, not a mute:
+  leave-and-return re-toasts at once); the refusal mechanic, pickup flow and
+  every rate are untouched. Belt-cap hygiene: updateGround's magic 8 became
+  SHOP_POTION_CAP (one source of truth for shop + walk-over) and the
+  constant's stale comment (pointing at dropLoot, which has no cap check) is
+  corrected. Verified: 12/12 node probes with a HEAD A/B (real updateGround
+  in a vm — HEAD reproduces the spam, WT caps at exactly 3 / 5 s, refusal +
+  control + per-type semantics identical across builds), live (2 toasts /
+  2.8 s real frames where HEAD showed ~168, fullT counting down, drinking
+  re-opens the belt and the ground potion rides walk-over), Tab/I/
+  click-to-move regressions green, screenshot vision-clean, gate 3/3 PASS
+  with 3 organic NG+ promotions (Normal→Torment→Hell→Crown 1 — the full
+  ladder + first Reforge in one continuous run) and no stall-warn
+  recurrence. See DEVELOPMENT_LOG cycle 54.
 
 - **B-064 + B-065 (cycle 53): the classes+skills+variants cluster's honest
   surfaces — the bolt family's crits read as crits, and Ember Shroud burns

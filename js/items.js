@@ -328,7 +328,9 @@ const SHOP_STOCK = [
   { id: "mp", glyph: "❖", color: "#6f8cff", name: "Mana Potion", desc: "Restores 50% of maximum mana", price: 20 },
   { id: "scroll", glyph: "✎", color: "#d8d2b8", name: "Identify Scroll", desc: "Reads unidentified gear", price: 40 },
 ];
-const SHOP_POTION_CAP = 8; // matches the drop-side belt cap in dropLoot
+const SHOP_POTION_CAP = 8; // the belt cap — one source of truth: the shop
+// refuses at this cap AND the walk-over potion pickup in updateGround
+// (js/world.js) refuses at it (B-066 replaced the magic 8 there)
 
 function buyShopItem(id) {
   const row = SHOP_STOCK.find((s) => s.id === id);

@@ -846,8 +846,20 @@ function updateGround(dt) {
       continue;
     }
     if (g.kind === "potion") {
+      // B-066: the refusal below is per-frame CONTACT, so an unthrottled toast
+      // here spammed ~60/sec while the player stood on a full-belt potion —
+      // DOM churn plus a torrent that buried every other toast (worst at the
+      // NG+ rebirth entry, where the King's hoard re-drops potions at the
+      // player's feet). One refusal toast per 2 s per potion; the refusal
+      // itself (item stays on the ground, belt untouched) is unchanged.
+      if (g.fullT > 0) g.fullT -= dt;
       if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
-        if (P.potions[g.potionType] >= 8) { UI.toast("Potion belt full"); continue; }
+        // B-066: SHOP_POTION_CAP is the one belt-cap source of truth (the
+        // magic 8 here predated the constant's use at the shop)
+        if (P.potions[g.potionType] >= SHOP_POTION_CAP) {
+          if (!(g.fullT > 0)) { UI.toast("Potion belt full"); g.fullT = 2; }
+          continue;
+        }
         P.potions[g.potionType]++;
         AudioEngine.sfx.pickup("common");
         UI.toast((g.potionType === "hp" ? "Health" : "Mana") + " potion");
