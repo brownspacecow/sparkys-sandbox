@@ -41,9 +41,31 @@ attribution, the codex keys/counters and the hint system verified against the
 live tables) and fixed two honesty warts: B-056 (the promotion moment never
 taught the tier it handed over — the toast now carries the TIERS multipliers)
 and B-057 (a stale rune-rate entry in KNOWN_ISSUES), gate 3/3 PASS with 2
-organic promotions.
+organic promotions. Cycle 50 continued it on the minion+boss-focus cluster —
+the focus/de-aggro/leash layer audited clean and B-058 found and fixed (every
+NG+ promotion silently healed the choir — the healthiest members topped off
+to full; the rebirth retune now preserves wounds by fraction), gate 3/3 PASS
+with 2 organic promotions.
 
 ## Done (this file's history)
+
+- **B-058 (cycle 50): the promotion no longer heals the choir — found by
+  focused review of the B-016/B-022/B-038 minion+boss-focus cluster.**
+  retuneMinion's "gain the bonus, keep the damage" rule only held when the
+  max RISES; the one case where it falls is the NG+ promotion (the depth
+  factor resets ×1.8→×1.08 and sqrt(tier) doesn't cover the gap), where the
+  old clamp kept hp absolute against the shrunken ceiling: every skeleton
+  gained relative life and the healthiest topped off to FULL (2,000-sample
+  probe: 2000/2000 healed, worst +17.8 points; 96.5% → 100%) at the exact
+  moment the choir should inherit its crueler context. Fix: the growth path
+  is byte-identical; the shrink path rescales the wounds BY FRACTION — nobody
+  heals, nobody dies on the stair. The cluster's focus/de-aggro/leash layer,
+  swing-splash rules and promotion ordering all audited clean (recorded so
+  the cluster is not re-reviewed). Verified: node A/B probe (both branches
+  exact, growth identical, 2000-sample sweep flipped), live
+  promoteDifficulty → loadDepth probe (healthy 96.0%→96.2%, wounded
+  39.7%→39.4%), live brawl probe (B-016 strike-draw focus), gate 3/3 PASS
+  with 2 organic NG+ promotions. See DEVELOPMENT_LOG cycle 50.
 
 - **B-056 + B-057 (cycle 49): the bestiary/codex cluster audit — clean, plus
   two honesty warts found and fixed.** The focused review of the B-029 mark

@@ -240,9 +240,30 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   tofu in the headless test browser (no emoji font) but fine on real
   systems (the game already ships 💥 on the skill bar). Cosmetic-only
   risk if a future environment lacks emoji fonts.
+- [low] Minions have no separation pass — skeletons can overlap monsters and
+  each other while walking/hovering (moveWithCollision is walls-only; the
+  B-004/B-035 separation passes cover monster-vs-monster and monster-vs-
+  player only). Cosmetic — combat stops at attack range, so a skeleton never
+  stands INSIDE its own target; recorded cycle 50 (B-058 review). A minion
+  separation pass is a new mechanic with feel/balance implications —
+  deliberately left out of a thin cycle; the lever is an updateMinions pass
+  mirroring the B-004 loop.
 
 ## Resolved
 
+- [low] **Every NG+ promotion silently healed the choir** — found + fixed
+  cycle 50 (B-058). retuneMinion's "gain the bonus, keep the damage" rule
+  only held when the new max was higher; the one case where it falls is the
+  promotion (the depth factor resets ×1.8 at floor 10 → ×1.08 at floor 1;
+  sqrt(tier) doesn't cover the gap), where the old code kept hp absolute and
+  clamped to the shrunken ceiling: every skeleton gained relative life and
+  the healthiest topped off to FULL (2,000-sample probe: 2000/2000 healed,
+  worst +17.8 points) at the exact moment the choir should inherit its
+  crueler context. Fix: the growth path is byte-identical; the shrink path
+  rescales the wounds BY FRACTION — nobody heals, nobody dies on the stair.
+  Post-fix probe: healthy 96.0% → 96.2%, wounded 39.7% → 39.4% through the
+  real promoteDifficulty → loadDepth path; gate 3/3 PASS with 2 organic
+  promotions. See DEVELOPMENT_LOG cycle 50.
 - [low] **The Codex still told players the run ENDS where the King falls** —
   found + fixed cycle 48 (B-054). The codex renders from the live tables so it
   "can never drift from the game," but its hand-written King row predated B-037

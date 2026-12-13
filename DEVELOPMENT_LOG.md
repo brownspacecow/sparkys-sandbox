@@ -4305,3 +4305,102 @@ if dupe frustration appears. Next focused-review candidates: the B-016/
 B-022 minion+boss-focus cluster (summons.js/bosses.js targeting), or the
 B-011/B-018 ledger+shrine-economy cluster. The gate stays the standing
 pre-ship practice.
+
+## Cycle 50 — 2026-12-13 — B-058: the promotion no longer heals the choir — the minion+boss-focus cluster audit
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-49 build), the thin backlog intact (B-031 candidate, B-023b watch,
+B-020 hardware-blocked). Per the standing guidance, this cycle's focused
+review targeted the **B-016/B-022/B-038 minion + boss-focus cluster** — the
+cycle-49 named candidate: the summoner/targeting seam across summons.js,
+monsters.js (focus/de-aggro), bosses.js (B-022 focus upkeep) and the
+loadDepth/newRun/promoteDifficulty lifecycle.
+
+**The audit found the focus layer COMPLETE:**
+- Minion acquisition is LoS-first (10 acquire / 13 keep); targets clear on
+  depth change (loadDepth nulls every target) and on run start (newRun empties
+  the choir) — a summoned skeleton can never chase a ghost across floors.
+- damageMonster's first-comer focus rule holds for both classes (a live focus
+  is never yanked); the boss clears a shattered focus at once, regular monsters
+  fall back to the player through monsterTarget's dead check; the 6 s de-aggro
+  clock and the warden's out-of-reach gate + 6 s blind clock + 14-tile leash
+  all read exactly as B-016/B-022 recorded them (the leash's "applies always"
+  comment is behaviorally true: the check runs in the same frame the focus
+  could first be acted on after the player steps out of reach).
+- Swing resolution re-checks the fight mid-windup (player steps in / skeleton
+  shatters); player-targeted swings splash the nearest skeleton, minion-targeted
+  swings don't; rattler arrows hit the choir; Ember Shroud's retaliation keeps
+  the monsters.includes guard; knockback is consistent (minion 1.6 < player
+  strike 3.2/4.8/5.6; wardens receive both, as since B-001).
+- Promotion ordering is correct: promoteDifficulty sets GAME.tier BEFORE the
+  fade's loadDepth(1), so the rebirth retune sees the new tier.
+- Left as recorded: level-up does NOT retune the choir (B-038's retune fires
+  at summon + depth change only — a documented design point, not a wart);
+  minions have no separation pass (they can overlap monsters/each other while
+  walking — cosmetic, recorded as a new KNOWN_ISSUES entry).
+
+**Found — B-058: every NG+ promotion silently healed the choir.**
+retuneMinion's "gain the bonus, keep the damage" rule only held when the new
+max was HIGHER. The one case where the max FALLS is the promotion: the depth
+factor resets (×1.8 at floor 10 → ×1.08 at floor 1) and sqrt(tier) does not
+fully cover it (Normal d10 → Torment d1: ×0.83). The old code kept hp
+absolute and clamped to the shrunken ceiling — so EVERY skeleton gained
+relative life and the healthiest were topped off to FULL (node probe: 96.5% →
+100%; 2,000-sample sweep: 2000/2000 healed, worst +17.8 points) at the exact
+moment the choir should inherit its crueler context — a silent heal on the
+game's core loop moment (pillars 2/4), and a violation of the function's own
+comment.
+
+**Fix:** the growth path is byte-identical (`hp += delta`); the shrink path
+rescales the wounds BY FRACTION (`hp = round(hp * newMax / maxHp)`) — nobody
+heals, nobody dies on the stair (fraction preserved, ≥1 hp), the ceiling guard
+unchanged. Verified: node A/B probe (old vs new source, same stubs) — healthy
+121/126 → 100/104 = 96.0%→96.2% (old: 104/104 full heal); wounded 50/126 →
+41/104 = 39.7%→39.4% (old: 48.1%); Crown reforge exact (95.77% → 95.77%);
+growth path identical; the 2,000-sample sweep went from 2000/2000 healed to
+zero systematic heals (residual ≤1.1 points = integer rounding at nearly-dead
+skeletons — bounded, nobody dies). Live browser probe through the real
+promoteDifficulty → loadDepth(1) path: both branches exact, choir alive, run
+continues, 0 errors.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to
+  js/summons.js and the doc files.
+- Live brawl probe: skeleton vs rattler — monster 12→6 hp, skeleton 30→22,
+  monster FOCUSED the skeleton (B-016 strike-draw live), mid-windup at check,
+  a kill + gold drop during the brawl; Tab open/close, I/Esc round-trip green;
+  screenshot vision-clean (HUD intact, catacombs readable, no artifacts).
+- Standing gate (B-045 protocol) — 3/3 PASS, fresh localStorage per sweep:
+  A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3 /
+  maxClears 3 (crown branch). B `daily=1&minutes=4`: 14,401 steps, 0 errors,
+  daily knob live. C defaults `minutes=30`: 108,000 steps (181 s wall), 0
+  errors, 26 descents, **2 organic NG+ promotions** (Normal→Torment→Hell),
+  661 kills, Lv 19 alive at depth 9 (Hell) — the only warns are the two
+  promotion events themselves (soft signals, not stalls).
+
+**Judgment calls (recorded):**
+- **Fraction-preserving rescale over delta-preservation for the shrink case:**
+  keeping hp absolute is the bug; proportional scaling is the only rule that
+  neither heals nor kills on a falling ceiling. Math.round (not floor) keeps a
+  1-hp skeleton alive on the largest drop (round(0.83) ≥ 1); the residual
+  healing at nearly-dead skeletons is ≤0.5 hp of rounding — bounded,
+  negligible.
+- **No balance change:** the promotion's choir power still lands exactly where
+  B-038 put it (the maxHp formula is untouched — depth/tier multipliers as
+  recorded); only the healing artifact is gone. A promotion no longer tops the
+  choir off — which is what "inherit its crueler context" means.
+- **The audit's null results are the finding:** the focus/de-aggro/leash
+  layer, the swing-splash rules and the promotion ordering all verified
+  against the B-016/B-022/B-037/B-038 records. Recorded so future cycles
+  don't re-review the cluster.
+- **Minion overlap recorded, not fixed:** a minion separation pass is a new
+  mechanic with feel/balance implications — outside a thin cycle's scope; the
+  cosmetic wart is now in KNOWN_ISSUES with the lever named.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. Next focused-review candidates: the B-011/B-012
+ledger+chronicle cluster (telemetry.js/chronicle.js — the balance instrument
+itself), or the B-014/B-020 render+performance cluster. The gate stays the
+standing pre-ship practice.

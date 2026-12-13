@@ -125,6 +125,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       (the promotion moment never taught the tier it handed over — the toast
       now carries the TIERS multipliers) and B-057 (a stale rune-rate entry);
       gate 3/3 PASS with 2 organic promotions.
+      Cycle 50 continued the companion practice on the minion+boss-focus
+      cluster — the focus/de-aggro/leash layer audited clean and B-058 found
+      and fixed (every NG+ promotion silently healed the choir — the
+      healthiest members topped off to full; the rebirth retune now preserves
+      wounds by fraction), gate 3/3 PASS with 2 organic promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

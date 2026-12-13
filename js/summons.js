@@ -69,9 +69,22 @@ function retuneMinion(s) {
   const t = tierOf(GAME.tier);
   const newMax = Math.round(
     (22 + P.level * 6) * (1 + GAME.depth * 0.08) * (bulwark ? 2.1 : 1) * Math.sqrt(t.hp));
-  s.hp += Math.max(0, newMax - s.maxHp); // gain the bonus, keep the damage
+  if (newMax >= s.maxHp) {
+    s.hp += newMax - s.maxHp; // descend: gain the bonus, keep the damage
+  } else if (s.maxHp > 0 && s.hp > 0) {
+    // B-058: the one case where the max FALLS is an NG+ promotion — the depth
+    // factor resets (×1.8 at floor 10 -> ×1.08 at floor 1) and sqrt(tier) does
+    // not fully cover it. The old `Math.min(hp, maxHp)` clamp kept hp absolute
+    // while the ceiling shrank, so EVERY skeleton gained relative life and the
+    // healthiest were topped off to FULL — a silent heal at the exact moment
+    // the choir should inherit its crueler context, breaking this function's
+    // own "keep the damage" rule. Rescale the wounds by fraction instead:
+    // nobody heals, nobody dies on the stair (the fraction is preserved), and
+    // the growth path above is byte-identical to before.
+    s.hp = Math.round(s.hp * newMax / s.maxHp);
+  }
   s.maxHp = newMax;
-  s.hp = Math.min(s.hp, s.maxHp);
+  s.hp = Math.min(s.hp, s.maxHp); // ceiling guard (unchanged)
   s.dmgMin = 3 + Math.floor(P.level * 0.8);
   s.dmgMax = 5 + Math.floor(P.level * 1.2);
   s.dmgScale = (1 + GAME.depth * 0.06) * Math.sqrt(t.dmg);
