@@ -35,9 +35,39 @@ still told players the run ENDS where the King falls, stale since B-037 turned
 his fall into the promotion, and never mentioned the promotion at all) and
 B-055 (the Rending Flurry cooldown overlay scaled against the class table's
 0.38 instead of the variant's true 0.24, popping the sweep in at 63%), gate
-3/3 PASS again.
+3/3 PASS again. Cycle 49 continued it on the bestiary/codex mark-path cluster
+— the audit came back CLEAN (every champion/warden mark path, the burn-kill
+attribution, the codex keys/counters and the hint system verified against the
+live tables) and fixed two honesty warts: B-056 (the promotion moment never
+taught the tier it handed over — the toast now carries the TIERS multipliers)
+and B-057 (a stale rune-rate entry in KNOWN_ISSUES), gate 3/3 PASS with 2
+organic promotions.
 
 ## Done (this file's history)
+
+- **B-056 + B-057 (cycle 49): the bestiary/codex cluster audit — clean, plus
+  two honesty warts found and fixed.** The focused review of the B-029 mark
+  paths came back COMPLETE: all three champion wake paths (seer/pack-alert/
+  hurt-aggro), both warden wake paths, the burn-kill attribution (burn is only
+  ever set inside `damageMonster`, which marks on the striking hit — a burn
+  death can never skip a mark), the rune/identify mark keys vs the codex's
+  progress keys, and the hint system's nine call sites were all verified
+  against the live tables. Two warts did turn up: **B-056** — the promotion
+  moment (B-037's core loop) never taught the tier it handed over: the B-026
+  tier lesson fires only at run start, and the promotion toast said "stronger
+  foes, richer loot" — naming the change without saying what it IS, at the
+  exact moment the multipliers start biting (pillar 3). Fix: the promotion
+  toast carries the TIERS `desc` verbatim (table-derived; "Torment awaits —
+  floor 1 — monster life ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35").
+  **B-057** — the KNOWN_ISSUES rune-rate entry still read "2.5% normal",
+  stale since B-040 raised it to 4% (re-verified against `dropLoot`); fixed
+  in place. Judgment: toast text over a fourth stacked hint message at the
+  promotion moment; the audit's null result recorded so the cluster is not
+  re-reviewed. Verified: both promotion branches exact (tier-advance + Crown),
+  codex renders the same desc from the same table, click-to-move/Tab/I green,
+  screenshot vision-clean, gate 3/3 PASS (28.8k promote=3 steps crowns 3/
+  clears 3; 14.4k daily; 108k defaults with 2 organic NG+ promotions, 0
+  errors). See DEVELOPMENT_LOG cycle 49.
 
 - **B-054 + B-055 (cycle 48): the attunement cluster's honest surfaces —
   found by focused review of the B-009/B-014/B-019 stack.** B-054: the codex

@@ -118,6 +118,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       B-055 — the Rending Flurry cooldown overlay scaled against the class
       table instead of the variant's true cd (sweep popped in at 63%; the
       cast site now records the cd it actually used); gate 3/3 PASS.
+      Cycle 49 ran the companion practice on the bestiary/codex mark-path
+      cluster — the audit came back CLEAN (every champion/warden mark path,
+      the burn-kill attribution, the codex keys/counters and the hint system
+      verified against the live tables) and fixed two honesty warts: B-056
+      (the promotion moment never taught the tier it handed over — the toast
+      now carries the TIERS multipliers) and B-057 (a stale rune-rate entry);
+      gate 3/3 PASS with 2 organic promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

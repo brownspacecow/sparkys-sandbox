@@ -4205,3 +4205,103 @@ per-champion inspect only if playtest signal arrives; B-023b set pity only
 if dupe frustration appears. Next focused-review candidates: the B-029
 bestiary/codex mark paths (the remaining cycle-45 candidate), or the B-028/
 B-024 hint + onboarding cluster. The gate stays the standing pre-ship practice.
+
+## Cycle 49 — 2026-12-13 — B-056 + B-057: the bestiary/codex cluster audit comes back clean, and the promotion moment finally teaches the tier it hands you
+
+**Context:** audit found a clean tree (main == origin, live site serving the
+cycle-48 build), the thin backlog intact (B-031 candidate, B-023b watch,
+B-020 hardware-blocked). Per the standing guidance, this cycle's focused
+review targeted the **B-029 bestiary/codex mark paths** — the remaining
+cycle-45/48 named candidate. The review read every mark site (rune pickup,
+identify, all three champion wakes, hurt-aggro, both warden wakes, pack-alert
+wake), the burn-kill path, every codex counter/key against the live tables,
+the hint system's nine call sites, and the B-047 hoard re-drop's interaction
+with the mark paths.
+
+**The audit found the mark layer COMPLETE — no gaps:**
+- Champion marks fire on all three wake paths (seer sight, pack-alert,
+  hurt-aggro); summoned guards carry `champion: null` so they can never
+  masquerade; `bestiaryChampion` stamps kind + affixes together.
+- Warden marks fire on the boss's own idle wake, the pack-alert wake, and
+  hurt-aggro — the B-030 wake paths all carry the mark.
+- The burn-DoT kill path (`killMonster` direct, bypassing `damageMonster`)
+  cannot skip a mark: monster burn is only ever SET inside `damageMonster`
+  (`opts.fire`), which marks on the striking hit — a burn death always
+  follows a marked hit.
+- Runes mark on walk-over (the B-047 hoard re-drop rides the same ground-item
+  path); sets/uniques mark on identify with keys that match the codex's
+  progress keys exactly (`setid:piece name`, unique name — both stamped by
+  `rollItem`/`identifyItem` from the same tables the codex renders).
+- Codex counters validate against the live tables at render time, so stale
+  ids can never inflate progress; the seen/unseen tags, section counters and
+  the "kinds faced" line all read from the same store.
+- The hint system (nine call sites) dedupes by id, resets in `newRun`, and
+  every pickup hint fires only after a successful pack push (the pack-full
+  early-return precedes them) — no phantom hints on refused pickups.
+
+**Found — B-056: the promotion moment never taught the tier it handed you.**
+The B-026 tier lesson ("what the tier multiplies") fires ONLY at run start
+(`newRun`, tier != normal). A player PROMOTED mid-run — Normal→Torment→Hell,
+the core B-037 loop — got only "Torment awaits — floor 1: stronger foes,
+richer loot": the change was named but never said what it IS, at the exact
+moment the new multipliers start biting (the next floor's spawns scale from
+there). Pillar 3 (readable danger): the one moment a player's world
+mechanically changes was the one moment the lesson was missing. Fix: the
+promotion toast now carries the TIERS `desc` verbatim — table-derived, so it
+can never drift ("Torment awaits — floor 1 — monster life ×1.9 · damage
+×1.45 · xp ×1.5 · gold ×1.35"). The Crown Reforges branch is unchanged (its
+toast already explains compounding).
+
+**Found — B-057: the KNOWN_ISSUES rune-rate entry had gone stale.** It still
+read "2.5% normal" — B-040 (cycle 37) raised the normal rate to 4% (verified
+against `dropLoot`: champion 0.12 / normal 0.04). Same class as B-054: a
+document lying about the game. Fixed in place with the B-040 provenance.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files; working tree limited to
+  js/bosses.js (+7/−1) and the two doc files.
+- B-056 live, both branches exact: Normal→Torment promotion toast now reads
+  "Torment awaits — floor 1 — monster life ×1.9 · damage ×1.45 · xp ×1.5 ·
+  gold ×1.35" (was "stronger foes, richer loot"); past-Hell promotion keeps
+  the unchanged "Clock 1 — the Hell multipliers compound. Descend again."
+  banner + toast; the codex Tiers section renders the same desc from the same
+  table (one source of truth).
+- Audit spot-checks live: codex renders 13.4k chars with the promotion line
+  and tier multipliers present; click-to-move 2.07 tiles; Tab open/close;
+  I round-trip; screenshot vision-clean (depth-1 HUD: orbs 62/48, belt,
+  minimap, "seed 1nhnrl · torment" tier marker — the locked-skill tofu is the
+  known headless emoji-font artifact, unchanged).
+- Standing gate (B-045 protocol) — 3/3 PASS, fresh localStorage per sweep:
+  sweep A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns, maxCrowns 3
+  / maxClears 3 (crown branch — the new toast fired on every knob promotion).
+  Sweep B `daily=1&minutes=4`: 14,401 steps, 0 errors, 0 warns, daily knob
+  live. Sweep C defaults `minutes=30`: 108,000 steps (200 s wall), 0 errors,
+  26 descents, **2 organic NG+ promotions** (Normal→Torment→Hell — the new
+  toast fired organically twice), 682 kills, 9,378 gold, Lv 19 alive at
+  depth 9 (Hell). The only warns are the two promotion events themselves
+  (soft signals, not stalls).
+
+**Judgment calls (recorded):**
+- **Toast text, not a new hint:** the alternative was firing `hint("tier-…")`
+  with per-tier ids at promotion — rejected as toast noise (the promotion
+  moment already stacks unlock + banner + promotion toast; a fourth message
+  teaching what the third just named adds noise, not signal). Folding the
+  table desc into the existing promotion toast delivers the lesson with zero
+  added messages, and keeps the run-start hint's once-per-run dedupe model
+  untouched.
+- **The audit's null result is the finding:** five companion cycles in, this
+  cluster came back clean — every mark path, key and counter verified against
+  the live tables. Recorded so future cycles don't re-review it; the
+  KNOWN_ISSUES "unplaytested" caveats on the bestiary/codex stay (the feel
+  still needs live play — the mechanics are exact).
+- **No balance, generation, or loot math touched** — one toast string, one
+  stale doc line. The B-047 hoard path, the mark sites and the codex prose
+  were reviewed and left as recorded.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears. Next focused-review candidates: the B-016/
+B-022 minion+boss-focus cluster (summons.js/bosses.js targeting), or the
+B-011/B-018 ledger+shrine-economy cluster. The gate stays the standing
+pre-ship practice.

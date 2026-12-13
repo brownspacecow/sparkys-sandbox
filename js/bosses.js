@@ -438,7 +438,13 @@ function promoteDifficulty() {
     localStorage.setItem("emberfall.tier", GAME.tier);
     const t = TIERS[GAME.tier];
     UI.banner("THE DEPTHS REBORN — " + t.n.toUpperCase(), 2400);
-    UI.toast(t.n + " awaits — floor 1: stronger foes, richer loot", "#ff6b4d");
+    // B-056: the promotion moment carries the TIERS lesson itself — this is
+    // the exact moment the new multipliers start biting (the next floor's
+    // spawns scale from here), and it was the one moment the tier lesson
+    // (B-026, run-start only) never reached the player: "stronger foes,
+    // richer loot" named the change without saying what it IS. The desc is
+    // table-derived, so it can never drift from the TIERS table.
+    UI.toast(t.n + " awaits — floor 1 — " + t.desc, "#ff6b4d");
   } else {
     GAME.crowns = (GAME.crowns || 0) + 1;
     UI.banner("THE CROWN REFORGES — CLOCK " + GAME.crowns, 2400);
