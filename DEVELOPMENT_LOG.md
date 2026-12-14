@@ -7189,3 +7189,43 @@ affordable) so the autonomous gate exercises B-095 at scale.
 
 **Next priorities:** real-device pass (the standing next-evidence source),
 B-096 soak coverage, B-031 per-champion inspect (needs signal).
+
+---
+
+## Cycle 70 — 2026-12-14 — B-097: the belt-full refusal speaks once (USER REPORT)
+
+**Changed:**
+- **User report:** "picking up an item with a full potion belt shows the
+  message multiple times."
+- Diagnosis: potions are walk-over-only (`groundItemUnderCursor` matches
+  kind "item" only — no click path exists for potions), so the sole
+  refusal surface is updateGround's contact branch. B-066 had throttled
+  it to one toast per 2 s per potion — but that still (a) re-spoke every
+  2 s while the player stood on a full-belt potion, and (b) let every
+  potion in a pile speak its own — and the King's hoard re-drops potions
+  exactly at the player's feet at the NG+ rebirth entry (the very case
+  B-066's comment names).
+- **Fix — two layers:**
+  1. per-potion permanent mark (`g.fullTold`): one message per potion,
+     ever — standing is a single toast, forever;
+  2. global throttle (`GAME.beltFullToastT`, 3 s, aged in updateGround):
+     a pile of fresh potions at the feet speaks once, not N times.
+  `fullTold` gates only the MESSAGE — the refusal itself is unchanged
+  (potion stays, belt untouched), and freeing a slot still lets the next
+  walk-over take the potion. B-066's 2 s per-potion `fullT` cooldown is
+  superseded (its 60/sec-spam fix is preserved by the permanent mark).
+
+**Results (headless playtest, toast-call instrumentation, 0 JS errors):**
+- Standing on 1 full-belt potion 1.5 s: 1 toast (old: re-spoke at 2 s).
+- +4 potions piled at the feet, standing 2.5 s: still 1 toast, 5 potions
+  on the ground (the pile speaks once).
+- Free a slot → stand: potion picked up (belt 7→8, ground 5→4), toasts
+  held at 1 — the message never blocks the pickup.
+- Standing on 4 told potions 3.5 s: silence (old code: up to 8 re-toasts).
+- Fresh potion after the quiet window: exactly 1 new toast; standing on
+  it 3 s: no repeat.
+- `node --check` clean.
+
+**Next priorities:** real-device pass (the standing next-evidence source),
+B-096 soak coverage (peddler visit + gamble), B-031 per-champion inspect
+(needs signal).

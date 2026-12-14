@@ -324,6 +324,22 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
 
+- **B-097 (cycle 70): the belt-full refusal speaks once — USER REPORT.**
+  "picking up an item with a full potion belt shows the message multiple
+  times." B-066 had throttled the walk-over refusal to one toast per 2 s
+  per potion — but that still re-spoke every 2 s while standing, and a
+  pile of potions at the feet (the King's hoard re-drops them at the
+  rebirth entry — the very case B-066's comment names) each spoke their
+  own. Fix: a per-potion permanent `fullTold` mark (one message per
+  potion, ever) + a global 3 s throttle (`GAME.beltFullToastT`, aged in
+  updateGround) — standing = 1 toast, a pile = 1 toast, zero repeats
+  while standing; `fullTold` gates only the MESSAGE, never the pickup
+  (freeing a slot still lets the next walk-over take it). Verified:
+  1 toast standing 1.5 s; +4 piled → still 1; pickup-after-free works
+  (toasts held at 1); 4 told potions stood on 3.5 s → silence (old code:
+  up to 8); fresh potion after quiet → exactly 1; 0 errors. See
+  DEVELOPMENT_LOG cycle 70.
+
 - **B-095 (cycle 69): The Odds Peddler — a gambling NPC — USER REQUEST.**
   "include a npc you can find that allows you to gamble items." A second
   wanderer (depths 2 & 6; the shrine keeps 1 & 4 — found, not fished for):

@@ -852,6 +852,8 @@ function dropLoot(m) {
 }
 
 function updateGround(dt) {
+  // B-097: the belt-full refusal's global throttle ages here (once per 3 s)
+  if (GAME.beltFullToastT > 0) GAME.beltFullToastT -= dt;
   // B-007: a walk-to-pickup target that left the ground (or the depth) is dropped
   if (P.pickupItem && groundItems.indexOf(P.pickupItem) < 0) P.pickupItem = null;
   for (let i = groundGold.length - 1; i >= 0; i--) {
@@ -899,17 +901,27 @@ function updateGround(dt) {
     }
     if (g.kind === "potion") {
       // B-066: the refusal below is per-frame CONTACT, so an unthrottled toast
-      // here spammed ~60/sec while the player stood on a full-belt potion —
-      // DOM churn plus a torrent that buried every other toast (worst at the
-      // NG+ rebirth entry, where the King's hoard re-drops potions at the
-      // player's feet). One refusal toast per 2 s per potion; the refusal
-      // itself (item stays on the ground, belt untouched) is unchanged.
-      if (g.fullT > 0) g.fullT -= dt;
+      // here spammed ~60/sec while the player stood on a full-belt potion.
+      // B-097 (user report: "picking up an item with a full potion belt shows
+      // the message multiple times"): B-066's per-potion 2 s cooldown still
+      // re-spoke every 2 s while standing, and a pile of potions at the feet
+      // (the King's hoard re-drops them at the rebirth entry) each spoke their
+      // own. Now: ONE message per potion, ever (fullTold), AND one message per
+      // 3 s globally (GAME.beltFullToastT) — lingering = a single toast, a
+      // hoard pile = a single toast. fullTold gates only the MESSAGE; the
+      // refusal itself (item stays, belt untouched) is unchanged, and freeing
+      // a slot still lets the next walk-over take the potion.
       if (dist2(g.x, g.y, P.x, P.y) < 0.45) {
         // B-066: SHOP_POTION_CAP is the one belt-cap source of truth (the
         // magic 8 here predated the constant's use at the shop)
         if (P.potions[g.potionType] >= SHOP_POTION_CAP) {
-          if (!(g.fullT > 0)) { UI.toast("Potion belt full"); g.fullT = 2; }
+          if (!g.fullTold) {
+            g.fullTold = true;
+            if (!(GAME.beltFullToastT > 0)) {
+              UI.toast("Potion belt full");
+              GAME.beltFullToastT = 3;
+            }
+          }
           continue;
         }
         P.potions[g.potionType]++;

@@ -18,6 +18,7 @@ const GAME = {
   clears: 0, crowns: 0, // B-037: NG+ counters — Kings felled / Crowns reforged this run
   classId: (() => { const c = localStorage.getItem("emberfall.class"); return c && CLASSES[c] ? c : "ember"; })(), // B-003/B-025: any class in the table
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
+  beltFullToastT: 0, // B-097: global throttle — the belt-full refusal speaks once per 3 s across all potions
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
   combatHeat: 0, // B-010: recent-bloodshed heat (0..1), decays ~3 s — feeds the combat audio bed
   shrineSeen: false, // B-018: the shrine's greeting has fired this run
