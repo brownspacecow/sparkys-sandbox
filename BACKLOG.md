@@ -11,10 +11,35 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 | 5 | B-072 | Mute-state persistence (candidate) — the mute flag is in-memory; a reload resets to unmuted | Found by the cycle-57 audio cluster audit. D2 persists audio settings; the lever is 3 lines (read `emberfall.mute` in `ensure()`, write it in `toggleMute`, sync the button class at UI.init via the new `UI.syncMute`). A behavior change (persistent state) — ship when a real-device report or the user asks | todo (candidate) |
 | 6 | B-073 | Mid-run AudioContext-resume recovery (candidate) — `resume()` runs only at init (run-start clicks); a suspended context (mobile interruption) has no recovery path until the next run start | Found by the cycle-57 audio cluster audit. Desktop unaffected; mobile-only wart. Lever: a visibilitychange/gesture `AudioEngine.resume()` hook inside init(). Not implemented — an iOS interruption cannot be simulated headless (ship-on-data discipline) | todo (candidate — needs real-device signal) |
-| 7 | B-076 | dropFromInv scatter can land on a solid tile (watch) — the 1.3-tile random drop has no solidity check; the neighbour-fallback path + 1.7 pickup range recover most geometries, but a rare edge leaves the walk-to-pickup order dangling (item stays clickable — no permanent loss) | Found by the cycle-58 player stats+defense cluster audit. Recorded judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic repro first (ship-on-data); the lever is a solidity-aware drop site in `dropFromInv` (js/world.js). Cycle-61 lead: the first stall-warn recurrence since the B-068 lever matches this edge — the soak bot's own declutter drop scatters onto a solid tile and its loot branch (1.2 s) and descend branch (1.0 s) oscillate on it (the bot issues orders directly; it touches none of the click/render code B-079 changed) | todo (watch — needs repro; cycle-61 lead recorded) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 64 ran the companion practice on the pathfinding + collision + LoS
+cluster (cycle 63's named candidate) — the movement substrate's first full
+review (findPath / followPath / followMonsterPath / minionSeek /
+moveWithCollision / hasLineOfSight / nearestWalkable / playerSpeed; only
+piecemeal reviews before: B-004's A*, B-032's LoS, B-035/B-039's collision,
+B-074's speed rule) — and it doubled as B-076's first systematic look. The
+substrate audited CLEAN (corner-cut prohibition, solid-target fallback
+convention, corridor fit at every game radius, center-never-in-wall under
+sustained pressure — which also proves dropLoot/bossLoot/hoard safe by
+construction, LoS wall-blocking, budget fairness; recorded in
+DEVELOPMENT_LOG cycle 64 so the cluster is not re-reviewed) — and the one
+real wart was B-076's drop-scatter edge, now fixed as B-084: every
+dropFromInv landing is validated WALKABLE and REACHABLE with the real
+findPath (up to 7 angle re-rolls; the player's feet are the absolute last
+resort — a live-probe-measured 62.5%-solid scatter ring made the all-8-fail
+path real: 3/200 solid landings under the first reroll-only variant), so a
+dropped item can never again land inside a wall or in an unreachable sealed
+pocket (the permanent-uncollectable extreme). Deterministic repros built
+this cycle per the recorded ship-on-data gate: node vm A/B 32/32 HEAD +
+34/34 WT (git-show true A/B) + live 720-drop probe across six wall-adjacent
+sites (0 solid, 0 unreachable) + forced feet-fallback flip; gate 3/3 PASS
+(the first C-run's one-off combat-stall soft warn — a signature DISTINCT
+from the recorded cleared-floor class — did not recur on the clean rerun:
+23 descents, depth 10, 2 organic NG+ promotions). Next candidate: the
+main.js state machine + transitions cluster (newRun / loadDepth /
+promoteDifficulty / quitToMenu / death / victory / inv / paused / shop).
 Cycle 63 ran the companion practice on the summons cluster (cycle 62's
 named candidate) — the Bone Choir lifecycle's first full review (summon /
 follow / attack / hurt / death, Bone Armor, Corpse Explosion + the B-019
@@ -212,6 +237,44 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-084 (cycle 64): dropped gear stops landing inside the walls — the
+  B-076 lever, applied after its repro gate was satisfied.** The
+  inventory drop (`dropFromInv`) placed the item at a 1.3-tile random
+  scatter with NO validation — the game's only arbitrary-point drop site
+  (the others scatter ≤0.9 from an entity's position, and the cycle-64
+  center-never-in-wall probe proves those are safe by construction). Two
+  reproduced defects: the item lands INSIDE a wall tile (the sprite renders
+  in the geometry while the B-079 hover still promises "Click to take"),
+  and the extreme — a sealed pocket within 1.3 tiles — lands walkable but
+  UNREACHABLE, making the walk-to-pickup click a permanent no-op. KNOWN_
+  ISSUES had recorded "a deterministic repro first (ship-on-data)"; the
+  repro was built this cycle (node vm A/B on the real extracted functions:
+  scripted-angle solid landing + unreachable pocket landing) and the lever
+  shipped in its minimal recorded form. Fix: every candidate landing is
+  validated WALKABLE and REACHABLE — isSolid + the REAL findPath (no new
+  geometry code; own-tile landings are trivially reachable), up to 7 angle
+  re-rolls, and the PLAYER'S FEET as the absolute last resort when all 8
+  attempts fail — a real path, not theoretical: the live probe measured a
+  62.5%-solid scatter ring where 0.625⁸ ≈ 2.3% of drops fail all attempts
+  (the first reroll-only variant caught exactly that residue: 3/200 solid
+  landings — which drove the feet upgrade). mrand is the unseeded cosmetic
+  stream and findPath consumes no RNG — the seeded drop stream is untouched;
+  a walkable original landing is byte-identical (probe parity case). The
+  movement substrate itself audited clean (findPath validity/fallback/caps,
+  collision slide + corridor fit at every radius + center-never-in-wall,
+  LoS, nearestWalkable, path consumption symmetry, budget fairness — all
+  recorded in DEVELOPMENT_LOG cycle 64 so the cluster is not re-reviewed).
+  Verified: 32/32 HEAD + 34/34 WT node probes with a true git A/B, live
+  720-drop probe across six wall-adjacent sites (0 solid / 0 unreachable /
+  0 errors), forced feet-fallback flip, walk-to-pickup end-to-end through
+  the real click order, click-to-move regression, screenshot vision-clean,
+  gate 3/3 PASS (the first C-run's one-off combat-stall warn — distinct
+  from the recorded cleared-floor class — did not recur on the clean rerun:
+  23 descents, depth 10, 2 organic NG+ promotions). The cycle-61
+  oscillation lead's root cause (solid-tile items feeding the bot's loot/
+  descend branch fight) is closed at the source. See DEVELOPMENT_LOG cycle
+  64.
 
 - **B-083 (cycle 63): the shattered skeleton stops haunting its own grave —
   found by the first full review of the summons cluster.** `drawSkeleton`

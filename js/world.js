@@ -604,9 +604,51 @@ function dropFromInv(i) {
   const it = P.inv[i];
   if (!it) return;
   P.inv.splice(i, 1);
-  const a = mrand(0, Math.PI * 2);
+  // B-084: solidity- AND reachability-aware scatter — the 1.3-tile random
+  // drop had NO validation at all (B-076, cycle-58 audit; cycle-64
+  // movement-cluster review reproduced it deterministically): the item could
+  // land INSIDE a wall tile (sprite rendering in the geometry while the hover
+  // still promises "Click to take"), and at the extreme — a sealed pocket
+  // within 1.3 tiles — the walk-to-pickup click is a NO-OP (findPath [] to an
+  // unreachable tile), leaving the item permanently uncollectable. Fix:
+  // re-roll the angle up to 7 more times and keep the first landing that is
+  // WALKABLE and REACHABLE (validated with the real findPath — no new geometry
+  // code; a landing on the player's own tile is trivially reachable; drops are
+  // rare, so up to 8 A* runs on a ≤3600-tile grid is noise). If every attempt
+  // fails — a real geometry: the cycle-64 live probe found a 62.5%-solid
+  // scatter ring where 0.625^8 of drops fail all 8 (3/200 observed) — the
+  // last resort is the PLAYER'S FEET, walkable and reachable by definition,
+  // so the guarantee is absolute: a dropped item is never on a solid or
+  // unreachable tile. mrand is the unseeded cosmetic
+  // stream and findPath consumes no RNG, so the seeded drop stream is
+  // untouched; when the original landing was already good (the overwhelming
+  // majority) the behavior is byte-identical. The other drop sites
+  // (dropLoot/bossLoot/hoard) scatter ≤0.9 from an entity's position, and
+  // moveWithCollision's corner probes keep every entity center out of wall
+  // tiles (cycle-64 probe, all game radii) — dropFromInv was the only
+  // site that could place an item at an arbitrary, unvalidated point.
+  const dun = GAME.dun;
+  const siteOk = (x, y) => {
+    const tx = Math.floor(x), ty = Math.floor(y);
+    if (!dun || isSolid(dun, tx, ty)) return !dun; // no dun -> HEAD behavior
+    if (tx === Math.floor(P.x) && ty === Math.floor(P.y)) return true;
+    return findPath(dun, Math.floor(P.x), Math.floor(P.y), tx, ty).length > 0;
+  };
+  let a = mrand(0, Math.PI * 2);
+  let lx = clamp(P.x + Math.cos(a) * 1.3, 1, 1e9);
+  let ly = clamp(P.y + Math.sin(a) * 1.3, 1, 1e9);
+  if (dun && !siteOk(lx, ly)) {
+    let found = false;
+    for (let k = 0; k < 7; k++) {
+      a = mrand(0, Math.PI * 2);
+      const nx = clamp(P.x + Math.cos(a) * 1.3, 1, 1e9);
+      const ny = clamp(P.y + Math.sin(a) * 1.3, 1, 1e9);
+      if (siteOk(nx, ny)) { lx = nx; ly = ny; found = true; break; }
+    }
+    if (!found) { lx = P.x; ly = P.y; } // last resort: the feet are always valid
+  }
   groundItems.push({
-    x: clamp(P.x + Math.cos(a) * 1.3, 1, 1e9), y: clamp(P.y + Math.sin(a) * 1.3, 1, 1e9),
+    x: lx, y: ly,
     kind: "item", item: it, bob: mrand(0, 6), noPickup: 0.9,
   });
   UI.updateInv();

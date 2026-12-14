@@ -6406,3 +6406,168 @@ IS findPath's solid-target neighbour fallback — its first systematic look).
 After that: the main.js state machine + transitions (newRun / loadDepth /
 promoteDifficulty / quitToMenu / death / victory / inv / paused / shop).
 The gate stays the standing pre-ship practice.
+
+## Cycle 64 — 2026-12-14 — B-084: dropped gear stops landing inside the walls — pathfinding+collision+LoS cluster audit
+
+**Changed:**
+- **B-084 (js/world.js) — dropFromInv's unvalidated 1.3-tile scatter: the
+  B-076 lever, applied.** The inventory drop placed the item at
+  `P + 1.3·(cos a, sin a)` with NO validation — the only drop site in the
+  game that places an item at an arbitrary point (dropLoot/bossLoot/hoard
+  scatter ≤0.9 from an ENTITY's position, and the cycle-64 probe proves
+  moveWithCollision's corner probes keep every entity center out of wall
+  tiles at every game radius — so those sites are safe by construction).
+  The unvalidated site had two reproduced defects: (1) the item lands
+  INSIDE a wall tile (sprite rendering in the geometry while the B-079
+  hover still promises "Click to take"; deterministic node repro: scripted
+  angle 0.75·2π north into a wall block → landing on the VOID tile), and
+  (2) the extreme — a sealed pocket within 1.3 tiles — the landing is
+  walkable but UNREACHABLE: the walk-to-pickup click is a NO-OP (findPath
+  [] — no fallback fires because the target tile is floor), leaving the
+  item permanently uncollectable (repro: player at a tile's west edge,
+  pocket 2 tiles west behind a wall ring). KNOWN_ISSUES had recorded
+  "a deterministic repro first (ship-on-data)" as the gate for this lever —
+  the repro was built this cycle, so the lever shipped in its minimal
+  recorded form. Fix: every candidate landing is validated WALKABLE and
+  REACHABLE (isSolid + the REAL findPath — no new geometry code; a landing
+  on the player's own tile is trivially reachable, findPath's start===goal
+  [] is not a rejection); up to 7 angle re-rolls keep the first valid
+  landing; if all 8 fail, the last resort is the PLAYER'S FEET — walkable
+  and reachable by definition, so the guarantee is ABSOLUTE: a dropped
+  item is never on a solid or unreachable tile. The all-8-fail path is a
+  REAL geometry, not a theoretical one: the cycle-64 live probe measured a
+  62.5%-solid scatter ring at a wall-adjacent site where 0.625⁸ ≈ 2.3% of
+  drops fail all attempts — the first live probe (reroll + keep-original
+  fallback) caught exactly that residue (3/200 solid landings), which is
+  what drove the feet last-resort upgrade. mrand is the unseeded cosmetic
+  stream and findPath consumes no RNG — the seeded drop stream is untouched;
+  when the original landing was already valid (the overwhelming majority)
+  the behavior is byte-identical (probe-proven parity case).
+
+**Why:** cycle 63 named the pathfinding + collision + LoS cluster as the
+next focused-review candidate — the movement substrate had only ever had
+piecemeal reviews (B-004's A*, B-032's LoS, B-035/B-039's collision,
+B-074's speed rule) — and noted the review "doubles as B-076's first
+systematic look" since B-076's lever IS findPath's solid-target neighbour
+fallback. This cycle ran it: the substrate itself audited clean (below);
+the one real wart was the drop-scatter edge, now fixed at its recorded
+lever with its recorded repro gate satisfied.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- findPath: corner-cut prohibition holds (diagonal steps require both
+  orthogonals open — staircase-wall detour probe); the solid-target
+  fallback picks the FIRST open neighbour in the fixed 8-order (recorded
+  convention — for walk-to-pickup the item tile is now always validated by
+  B-084, and monster/shrine/stair targets are never solid); sealed-pocket
+  targets return [] (the no-op documented above); start===goal and
+  out-of-bounds start return []; a SOLID start still paths out (A* expands
+  neighbours regardless — robustness); every waypoint walkable, every step
+  8-adjacent, no corner cuts, across all probes. The 5000-iteration and
+  500-step caps can never bind at the game's sizes (42–60² grids, paths
+  ≪500 steps).
+- moveWithCollision: axis-separated slide works (diagonal push into a wall
+  slides on the open axis); 1-wide corridor fit proven at every game radius
+  (player 0.34, minion 0.32, imp 0.28, moveR 0.42); the brute's visual r
+  0.52 (the separation pass's radius) simply cannot push in a 1-wide
+  corridor — blocked, never jammed, never inside a wall; sustained 16-angle
+  × 200-step wall pressure at all five radii NEVER puts an entity center
+  inside a wall tile (the corner probes re-enter the tile before the center
+  can — which is also the proof that dropLoot/bossLoot/hoard drops at
+  entity positions are safe by construction).
+- hasLineOfSight: walls block, same-point true, target-inside-wall false
+  (the endpoint-adjacent sample lands inside the wall tile), long open
+  diagonals true. Corner graze: a ray passing exactly through a wall
+  block's corner point BETWEEN 0.24-step samples reads visible — the
+  recorded convention (a true geometric graze); no change.
+- Path consumption (followPath / followMonsterPath / minionSeek): the three
+  consumers share one shape — waypoint center + threshold shift (0.2 player
+  / 0.25 monster+minion), velocity lerp, moveWithCollision at the entity's
+  move radius — and the drift fallbacks (0.7× direct) are the recorded
+  last resort. B-074's playerSpeed() is the single player-speed rule both
+  player consumers read (cycle-58 record holds). The budget-exhaustion
+  retry (repathT goes negative → repaths the instant budget frees) is the
+  cycle-63 recorded self-correction.
+- nearestWalkable: Chebyshev-ring scan, best-of-first-nonempty-ring, border
+  ring excluded, null beyond maxR — click-to-move to scenery works (live
+  regression: path 5 → arrived, 0 errors).
+- pathBudget: monsters 8/frame set in updateMonsters, minions guaranteed
+  ≥4 on top in updateMinions (B-038) — cycle-63 record holds.
+- The soak bot's loot branch issues walk-to-pickup orders through the same
+  findPath rule — B-084 removes the solid-tile item source its declutter
+  branch could create (the cycle-61 oscillation lead's root cause); the
+  lead stays recorded as a hypothesis, but the edge it named is now closed
+  at the source.
+
+**Recorded judgment calls (no code change):**
+- **The reachability check reuses the real findPath** rather than a new
+  geometry search — drops are rare (inventory actions), so up to 8 A* runs
+  on a ≤3600-tile grid per drop is noise; one rule, one place (the B-082/
+  B-079 lesson).
+- **The feet last resort** — when all 8 angles fail, the item lands at the
+  player's feet: walkable+reachable by definition (the center-never-in-wall
+  probe), D2-faithful (drops land at your feet), and the guarantee is
+  absolute rather than statistical.
+- **isSolid's latent NaN behavior** — out-of-bounds is solid, but NaN
+  coordinates fail every comparison and read NOT solid (tiles[NaN] is
+  undefined) — a poisoning path IF a NaN ever reached a position. Every
+  producer was audited this cycle: castBolt uses atan2 (no 0/0), all
+  direction normalizations carry `|| 1`/`|| 0.001` guards, knockback is
+  isFinite-guarded (cycle 15). No source found — recorded, no change
+  (ship-on-data); the lever is a bounds test `!(tx >= 0 && ...)` in
+  isSolid if a NaN ever surfaces.
+- **findPath's fallback order stays fixed** (first-open-neighbour) — with
+  B-084 validating drop landings and monster/boss/shrine/stair targets
+  never solid, the fallback's only callers are degenerate clicks; a
+  distance-preference rewrite would change monster pathing for no measured
+  win.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (world.js edited).
+- Node vm probes **32/32 HEAD + 34/34 WT** with a TRUE git A/B (head mode
+  reads HEAD via `git show`): the substrate suite (findPath validity /
+  fallback / caps, collision slide + corridor fit + center-never-in-wall,
+  LoS, nearestWalkable) is identical across builds; the dropFromInv section
+  reproduces HEAD's two defects (solid landing; unreachable sealed-pocket
+  landing) and flips every one in WT (reroll avoids the wall; second
+  attempt lands open; enclosed player drops at the feet; sealed pocket
+  becomes walkable AND reachable; walkable-original parity byte-identical).
+- Live WT (local server, pre-push): the first 200-trial probe at a real
+  wall-adjacent site caught the keep-original residue (3/200 solid — the
+  62.5%-ring all-fail path); after the feet upgrade, the corrected
+  720-drop probe across SIX wall-adjacent sites (ring-solid fractions
+  0.375–0.625): **0 solid, 0 unreachable, 0 errors** (the four initially
+  flagged cases were own-tile landings — a probe artifact: findPath's
+  start===goal [] is by design, and siteOk treats own-tile as reachable
+  without the call). Forced feet fallback (Math.random patched to 0.75,
+  north solid): lands exactly at the feet, not solid. Walk-to-pickup
+  end-to-end through the real handleInput click order: ordered → walked →
+  claimed (inv +1, ground clean). Click-to-move regression: path 5 →
+  arrived. Screenshot vision-clean (dungeon, player, HUD orbs, minimap all
+  exact).
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, crowns 3/clears 3 (crown branch), audio ok (41.5 s
+  wall). B daily=1&4min — 14,401 steps, 0 errors, daily knob live, audio
+  ok (20 s wall). C defaults 30min — first run: 108,000 steps, 0 errors,
+  one SOFT warn (combat stall at simS 487: "depth 3, hp 106, target live,
+  path 44, monsters 4" — a signature DISTINCT from the recorded
+  cleared-floor class (monsters 0, target none); the sweep was shallow
+  (5 descents, maxDepth 4 — the bot died at depth 4; variance). Clean
+  rerun: 108,000 steps, 0 errors, 23 descents, depth 10, 2 organic NG+
+  promotions, NO stall warn, audio ok (173 s wall). The warn did not
+  recur — recorded as a one-off emergent combat stall per the
+  repro-or-don't-touch standard (the bot's own fight dynamics; it touches
+  none of the changed code — dropFromInv landing sites only, which the
+  bot's declutter branch exercised organically throughout all sweeps).
+
+**Next priorities:** the main.js state machine + transitions cluster
+(newRun / loadDepth / promoteDifficulty / quitToMenu / death / victory /
+inv / paused / shop — cycle 63's named follow-on) is the next focused-review
+candidate. Then the standing v1.0 items, which need signals not scope:
+real-device mobile + mouse feedback; audio sign-off (human ears — the mix
+knobs: the 0.085 combat-bed gain ceiling, the 0.055 drone level, the voice
+vol table); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears; B-020/B-063 re-evaluation on GPU-composited/
+real hardware; B-072 mute persistence + B-073 context-resume when a
+real-device report asks for them. The gate stays the standing pre-ship
+practice.

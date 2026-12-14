@@ -287,32 +287,38 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   unaffected; single knob: a visibilitychange/gesture resume hook inside
   AudioEngine.init(). Parked as backlog candidate B-073 — not
   end-to-end verifiable headless, so it waits for a real-device report.
-- [low] `dropFromInv`'s 1.3-tile random scatter has no solidity check
-  (cycle-58 player stats+defense audit) — in a corridor the dropped item can
-  land on a wall/void tile (up to ~2 tiles Chebyshev from the player). Most
-  geometries recover: the walk-to-pickup click paths through `findPath`'s
-  solid-target neighbour fallback and the 1.7-tile claim range lets the
-  player stand on an adjacent open tile and collect; a rare edge (the
-  fallback picks an unfavourable neighbour, the claim distance exceeds 1.7)
-  leaves the walk-to-pickup order dangling until a newer order — the item
-  itself stays on the ground and clickable, no permanent loss. Recorded
-  judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic
-  repro first (ship-on-data); the lever is a solidity-aware drop site in
-  `dropFromInv` (js/world.js). Parked as backlog watch item B-076.
-  Cycle-61 lead: the first stall-warn recurrence since the B-068 lever
-  (gate sweep C, depth 6, simS 1357, "monsters 0, target none, path 16")
-  matches this edge — the soak bot's own declutter drop (dropFromInv, no
-  solidity check) can scatter onto a solid tile, the loot branch
-  re-targets it every 1.2 s while the descend branch (1.0 s) re-issues the
-  stair path, and the two branches oscillate (each clears the other's
-  flags); the B-068 pack-full gate does not cover it (an item at an
-  unfavourable neighbour is uncollectable-by-position, not pack-blocked).
-  HYPOTHESIS, not proven — the clean rerun was stall-free (the state is
-  chaotic/emergent, per the cycle-51 record). A second recurrence with the
-  lever applied justifies the deterministic repro hunt: plant an item at
-  an unfavourable neighbour and watch the branches fight.
 
 ## Resolved
+
+- [low] **Dropped gear could land inside walls or unreachable sealed
+  pockets** — found + fixed cycle 64 (B-084, the movement-substrate cluster
+  review; the B-076 lever, applied after its recorded repro gate was
+  satisfied). `dropFromInv`'s 1.3-tile random scatter had NO validation —
+  the game's only arbitrary-point drop site (the cycle-64 probe proves
+  moveWithCollision's corner probes keep every entity center out of wall
+  tiles at every game radius, so the entity-position drops — dropLoot/
+  bossLoot/hoard — are safe by construction). Two defects reproduced
+  deterministically: (1) the item lands INSIDE a wall tile — the sprite
+  renders in the geometry while the B-079 hover still promises "Click to
+  take"; (2) the extreme — a sealed pocket within 1.3 tiles — lands
+  walkable but UNREACHABLE, so the walk-to-pickup click is a permanent
+  no-op (findPath [] with no fallback, the target tile being floor) — the
+  item uncollectable forever. The cycle-61 stall-warn oscillation
+  hypothesis (solid-tile items feeding the soak bot's loot/descend branch
+  fight) had its root cause closed at the source here. Fix: every candidate
+  landing is validated WALKABLE and REACHABLE — isSolid + the REAL findPath
+  (no new geometry code; own-tile landings are trivially reachable), up to
+  7 angle re-rolls, and the PLAYER'S FEET as the absolute last resort when
+  all 8 attempts fail — a real path, not a theoretical one: a live probe
+  measured a 62.5%-solid scatter ring (0.625⁸ ≈ 2.3% of drops fail all
+  attempts; the first reroll-only variant left exactly that residue —
+  3/200 solid landings). mrand is the unseeded cosmetic stream and findPath
+  consumes no RNG — the seeded drop stream is untouched; a valid original
+  landing is byte-identical. Verified: node vm probes 32/32 HEAD + 34/34 WT
+  (true git A/B), live 720-drop probe across six wall-adjacent sites (0
+  solid / 0 unreachable / 0 errors), forced feet-fallback flip,
+  walk-to-pickup end-to-end through the real click order, click-to-move
+  regression, gate 3/3 PASS. See DEVELOPMENT_LOG cycle 64.
 
 - [low] **Shattered skeletons kept rendering under their own death FX** —
   found + fixed cycle 63 (B-083, the summons cluster's first full review).

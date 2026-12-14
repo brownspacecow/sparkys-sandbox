@@ -259,6 +259,24 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       a warden's death while the choir brawls; the guard is the dispatcher
       mirror, alive renders byte-identical), plus the stale maxMinions cap
       comment as hygiene; gate 3/3 PASS with 2 organic NG+ promotions.
+      Cycle 64 continued it on the pathfinding + collision + LoS cluster —
+      the movement substrate's first full review, doubling as B-076's first
+      systematic look — and B-084 landed (the inventory drop's unvalidated
+      1.3-tile scatter, the game's only arbitrary-point drop site, could
+      place gear INSIDE a wall or — the extreme — in an unreachable sealed
+      pocket where the walk-to-pickup click is a permanent no-op; every
+      landing is now validated walkable AND reachable with the real
+      findPath, up to 7 angle re-rolls, the player's feet as the absolute
+      last resort when all 8 fail — a real path: a live-measured 62.5%-solid
+      scatter ring makes 0.625⁸ ≈ 2.3% of drops fail all attempts; seeded
+      RNG untouched, valid-original landings byte-identical), the substrate
+      itself audited clean (corner-cut prohibition, corridor fit at every
+      game radius, center-never-in-wall under sustained pressure — which
+      also proves the entity-position drop sites safe by construction, LoS,
+      budget fairness), gate 3/3 PASS with 2 organic NG+ promotions on the
+      clean rerun (the first C-run's one-off combat-stall soft warn — a
+      signature distinct from the recorded cleared-floor class — did not
+      recur).
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
