@@ -890,6 +890,34 @@ function updateGround(dt) {
 // walk over and claim. Gold and potions stay walk-over (consumable flow).
 const PICKUP_RANGE = 1.7;
 
+// B-079: ONE rule for "what does a click at this screen point do to ground
+// gear" — shared by the click order (main.js handleInput) and the hover
+// indicator (render.js drawGroundItems). The two consumers of this rule had
+// diverged (the B-074/B-077 class): the hover tested a 34px radius around the
+// BOBBING sprite under shake offsets with NO noPickup gate, the click tested
+// 40px around the nominal position under shake-free offsets and SKIPPED
+// noPickup — so a freshly dropped item (0.9 s grace; every NG+ hoard's unique
+// and scrolls ride 0.4 s at the conqueror's feet) promised "Click to take"
+// while the click walked, a pair of items both rang while only the nearer was
+// taken, and the 34–40 px band clicked with no indicator at all. The rule:
+// the nearest TAKEABLE item (kind "item", grace elapsed) within
+// GROUND_CLICK_R of the cursor wins; camera offsets are the click's shake-free
+// convention — the same one Input.world aims by (a shake-tracking indicator
+// would flicker at the boundary and disagree with the click again).
+const GROUND_CLICK_R = 40; // px, screen space — the D2-style generous radius
+function groundItemUnderCursor(px, py) {
+  const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
+  let best = null, bd = GROUND_CLICK_R * GROUND_CLICK_R;
+  for (const g of groundItems) {
+    if (g.kind !== "item" || g.noPickup > 0) continue;
+    const gx = isoX(g.x, g.y) + vox, gy = isoY(g.x, g.y) + voy - 5;
+    const ddx = gx - px, ddy = gy - py;
+    const dd = ddx * ddx + ddy * ddy;
+    if (dd < bd) { bd = dd; best = g; }
+  }
+  return best;
+}
+
 function pickupGroundItem(g) {
   const i = groundItems.indexOf(g);
   if (i < 0) return;

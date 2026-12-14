@@ -223,7 +223,22 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       funnel all five mutation paths share) — the cluster's other
       surfaces (DOM ids, cooldown-overlay contract, selRune/salvageArm
       lifecycles, toast cap, boss-bar gating, belt semantics) audited
-      clean; gate 3/3 PASS with 1 organic NG+ promotion.
+      clean; gate 3/3 PASS with 1 organic NG+ promotion. Cycle 61
+      continued it on the render + effects cluster — B-079 found and fixed
+      (the ground-item hover promise and the click hit-test were two
+      diverged rules: grace-period gear — every NG+ hoard's
+      unique/scrolls/runes at 0.4 s — promised "Click to take" while the
+      click walked, plus a 34–40 px dead band, a promise wording keyed to
+      3.74 tiles against the 1.7-tile claim range, pair ambiguity and
+      bob/shake activation divergence; one shared
+      `groundItemUnderCursor` rule now serves both consumers, the click
+      path proven behavior-identical at 300/300 parity) — the cluster's
+      other surfaces (depth-sort contract, aura-ring iso mapping, boss-zone
+      telegraphs, lifecycle caps, the B-062 governor contract, the lighting
+      mask, the occlusion ghost, gold-pile determinism, frame geometry)
+      audited clean; gate 3/3 PASS with 2 organic NG+ promotions on the
+      clean rerun (the first C-run stall warn investigated pre-existing +
+      unrelated — a B-076 oscillation lead recorded).
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

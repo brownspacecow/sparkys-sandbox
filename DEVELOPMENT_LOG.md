@@ -5897,3 +5897,191 @@ corpses/decals, the cursor layer; the largest single file, built across
 many cycles; the B-062/B-063 perf work touched its governor + lighting
 paths but the draw paths themselves have never had a full cluster review).
 The gate stays the standing pre-ship practice.
+
+## Cycle 61 — 2026-12-14 — B-079: the ground-item promise keeps — render+effects cluster audit
+
+**Changed:**
+- **B-079 (js/world.js + js/main.js + js/render.js) — the take-me ring and
+  the "Click to take" promise were two diverged rules; now one rule, one
+  place.** `drawGroundItems` (render.js) computed the hover with its OWN
+  test — a 34px radius around the BOBBING sprite under the SHAKE-bearing
+  camera offsets, with NO `noPickup` gate — while `handleInput` (main.js)
+  hit-tested the click with a DIFFERENT test — 40px around the nominal
+  center under shake-free offsets, skipping grace-period items. Two
+  consumers of one rule ("what does a click on this ground gear do"),
+  diverged six ways (the B-074/B-077 class):
+  1. **The grace lie (the big one):** items with `noPickup > 0` —
+     dropFromInv's 0.9 s re-drop guard, and every NG+ hoard's gear
+     (unique/set) + scrolls + runes at 0.4 s, re-dropped at the
+     conqueror's feet on every promotion (B-047) — showed the take-me ring
+     and "Click to take", while the click WALKED there instead (the click
+     test skips them). Live HEAD repro on the deployed site: hovering a
+     grace item captured the "Click to take" label, and HEAD's own click
+     rule returned bestG null for the same point.
+  2. **The dead band:** 34–40 px — the click worked with no indicator.
+  3. **The wording lie:** the promise line keyed on `near = dist2 < 14`
+     (3.74 tiles) while the instant claim is `PICKUP_RANGE` = 1.7 — items
+     1.7–3.74 tiles out were told to "take" what would walk.
+  4. **Pair ambiguity:** every item within 34 px got a ring; the click
+     takes only the nearest — the indicator could not say which.
+  5. **Bob-dependence:** activation tracked the ±2 px sprite bob
+     (boundary flicker); the click used the fixed center.
+  6. **Shake divergence:** hover used shake-inclusive offsets; the click
+     shake-free (up to ~13 px of disagreement during the 0.4 s shake
+     window).
+  Fix: one shared `groundItemUnderCursor(px, py)` in world.js (the owner
+  of groundItems / PICKUP_RANGE / pickupGroundItem) — the nearest TAKEABLE
+  item (kind "item", grace elapsed) within `GROUND_CLICK_R` = 40 px of the
+  cursor, on the shake-free camera convention `Input.world` aims by. Both
+  consumers now call it: main.js's click order (a PURE refactor — 300/300
+  random-state parity with HEAD's inline loop) and render.js's hover (the
+  ring marks exactly the item a click would take; the promise line tracks
+  `inReach = dist2 <= PICKUP_RANGE²` — "Click to take" only when the click
+  really does take instantly). Hygiene: `drawGroundItems`'s (ox, oy) params
+  came off the signature — the old hover test was their only consumer.
+
+**Why:** cycle 60 named the render + effects cluster as the next
+focused-review candidate (js/render.js — depth sorting, the lighting mask,
+ground-item drawing, damage numbers, corpses/decals, the cursor layer; the
+largest single file, built across many cycles; the B-062/B-063 perf work
+touched its governor + lighting paths but the draw paths themselves had
+never had a full cluster review). This cycle ran it. The divergence turned
+up reading the ground-item draw path against its click consumer — the
+B-074 lesson (one rule, one place) applied to the cursor seam.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Depth-sort contract: walls x+y, torches +1.25 (the B-004 flame bias),
+  shrine +0.15, ground items +0.1, monsters +0.2, minions +0.25, player
+  +0.3, projectiles 1e9 (always frontmost) — consistent with the recorded
+  bias convention; the +0.3 player-bias wart stays in KNOWN_ISSUES.
+- `wallVisible` (B-077's fix) serves both walls and door frames; the
+  floor's own-explored gate and the map's per-class visibility tests
+  (cycle 59) are separate rules by design — no third consumer diverged.
+- Champion aura rings: rx/ry = radius·√2·TW2 / radius·√2·TH2 (45.25/22.6
+  at TW2 = 32) — the exact world-circle→iso-ellipse mapping (derived);
+  the storm in-range rim is squared-vs-squared (no B-067 class); fire/
+  frost rings sit inside the bump-wake radius (cycle 55's audit holds).
+- `drawBossZones` telegraph math: pr = 1 − t/maxT grows the fill 0.35→1.0
+  and quickens the rim skitter 8→22 Hz — monotone, clamped, no div-by-
+  zero (the single spawn site uses the constant maxT 1.05).
+- Lifecycle caps: corpses 24 (shift), blood decals 70 (shift), burst
+  particles 700 (burstParticles guard), texts self-expire at 0.95 s, dust
+  motes recycle off-screen, menu embers cap 60 — no unbounded growth;
+  every array resets in newRun AND loadDepth.
+- `qualityTick` (B-062): steps against the EFFECTIVE scale, honest logs,
+  6 s cooldown, 1× floor — the fix's contract holds; `resize` records
+  baseDpr and rebuilds mask + vignette on every DPR change.
+- Lighting: the half-res mask transform (B-014) maps CSS px correctly at
+  every DPR; torch/shrine/king light holes are explored-gated; the warm
+  glow pass is viewport-culled; the B-063 culling experiment stays parked
+  (timing-neutral, reverted on data).
+- `playerOccluded` + `drawPlayerGhost` (B-013): the three camera-facing
+  offsets + the depth-key gate (`wx + wy <= pk` skip) + the overlap
+  heuristic — sound; the x-ray ghost draws only when a wall block truly
+  sorts in front.
+- Gold piles: the mound layout is a deterministic LCG of (amount,
+  quantized position) — no per-frame shimmer; a merge re-seeds honestly
+  (a new amount is a new pile).
+- `isoBox` face quads (top/south/east) vertex-verified against the
+  drawWall convention; `pushDoorFrame` lintel keys are per-axis correct
+  (the cycle-20 double-offset bug stays fixed).
+- `drawCursor`: monsterAt (B-067's nearest-wins) + the tile diamond's
+  isSolid gate (out-of-bounds reads solid — no diamond off-map); the
+  through-fog exemptions (ground loot, cursor aids) stay the recorded
+  cycle-59 judgments.
+- Corpse/decal/particle/text draw passes: alpha = life/maxLife curves
+  clamped; the corpse fade (hold ~18 s, fade the last 7 s of a 25 s life)
+  matches the spawn constants.
+
+**Recorded judgment calls (no code change):**
+- **The shared rule is shake-free.** The click and `Input.world` both aim
+  by the un-shaken camera; a shake-tracking hover would flicker at the
+  boundary and disagree with the click again — the exact divergence being
+  fixed. During the 0.4 s shake window the ring can trail the drawn sprite
+  by ≤13 px — recorded trade: click stability beats indicator tracking,
+  and the amplitude decays exponentially.
+- **The name label keeps the 3.74-tile proximity rule** (`near = dist2 <
+  14`): nearby loot announcing its name is information, not a promise —
+  only the "Click to take" line moved to the real claim range. Grace-
+  period items still show their name when near; they just make no promise
+  they cannot keep.
+- **The promise describes the ORDER, not the outcome.** A pack-full click
+  still reads "Click to take"; the refusal toast (cycle 54's rate cap)
+  speaks the outcome. Gating the promise on INV_MAX would duplicate the
+  refusal's job in a second surface.
+
+**Harness lessons (recorded, cycle-57/60 class):**
+- The probe's first A/B run failed four checks on PROBE artifacts: (1) the
+  headHover stand-in needs the REAL camera offsets (passing 0,0 put the
+  item 720 px from the cursor); (2) the "exactly 1.7 tiles" wording
+  boundary is float noise (1.7² vs (6.7−5)² differ at the 16th digit) —
+  the wording uses the click's IDENTICAL `dist2 <= PICKUP_RANGE²`
+  expression, so it can never contradict the click; probe clearly-inside
+  values instead; (3) the bob-flip geometry needs dx > 33.941 (sqrt(33.9²
+  + 4) = 33.96 < 34 — the first guess did not flip); (4) execute_code is
+  BLOCKED in unattended cron sessions — patch probe files directly.
+- The live player DIED mid-probe-sequence (a husk found them during the
+  long walk) — the death-screen screenshot still vision-verified the hover
+  stack behind the overlay; a Rise Again + re-plant gave the clean in-game
+  shot. Standing rule: re-check GAME.state/P.alive before every probe
+  batch, not just combat.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (world.js/main.js/render.js
+  edited).
+- Node A/B probes 22/22: HEAD's two rules VERBATIM reproduce every
+  divergence (grace promise + click refusal; the 37 px dead band; the
+  2.5-tile wording lie; the pair double-ring; bob-dependent activation)
+  and the WT shared rule flips each, with click-path parity 300/300 random
+  states (the main.js change is behavior-identical) and non-gear-kind
+  parity (potion/rune/scroll fields never promised or clicked).
+- Live WT probes: grace @1.0 tile → name label only, NO promise (helper
+  null); takeable @2.2 → "Click — walk over & take"; @1.0 → "Click to
+  take"; cursor+37 px (the old dead band) → rings + promises; control
+  cursor+200 px → no promise. Clicks: grace item NOT picked up (item
+  stays, inv unchanged, no pickup order); near item → instant pickup
+  ("Picked up: Probe Blade"); far item (6.5 tiles) → walk order set
+  (P.pickupItem + 6-step path) → claimed on arrival (inv +1, ground 0).
+- LIVE HEAD A/B on the DEPLOYED site (pre-push): hovering a grace item
+  captured "Click to take" while HEAD's own click rule returned bestG
+  null — the lie was live in the shipped build; the WT build flips it.
+- Screenshots vision-verified twice: the hover stack renders clean (name
+  + white take-me ring + promise, legible, no tofu/overlap) — once behind
+  the death overlay, once in-game.
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, 0 warns, crowns 3/clears 3 (crown branch), audio ok
+  (32 s wall). B daily=1&4min — 14,401 steps, 0 errors, 0 warns, daily
+  knob live, audio ok (21.2 s wall). C defaults 30min — FIRST run: 108,000
+  steps, 0 errors, but ONE stall warn (depth 6, simS 1357, "monsters 0,
+  target none, path 16") — the known cleared-floor class (cycles 42/43/
+  51/53/55). Investigated per the repro-or-don't-touch standard: soak.js
+  has ZERO references to Input./clicks/groundItemUnderCursor/render fns
+  (the bot issues orders directly via findPath), so B-079's render-only +
+  proven-identical-click changes cannot reach it — pre-existing +
+  unrelated; the leading hypothesis recorded in KNOWN_ISSUES (B-076): the
+  bot's own declutter drop (dropFromInv, no solidity check) lands on a
+  solid tile, the loot branch re-targets it every 1.2 s while the descend
+  branch (1.0 s) re-issues the stair path, each clearing the other's
+  flags — an oscillation the B-068 pack-full gate does not cover (this
+  item was uncollectable-by-position, not pack-blocked). CLEAN RERUN:
+  108,000 steps, 0 errors, 27 descents, depth 10, 2 organic NG+
+  promotions (Normal→Torment→Hell→Crown), the two warn entries are both
+  promotion info records (cycle-55 counting convention), NO stall warn
+  (195 s wall).
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal
+arrives; B-023b set pity only if dupe frustration appears; B-020/B-063
+re-evaluation on GPU-composited/real hardware; B-072 mute persistence +
+B-073 context-resume when a real-device report asks for them; B-076
+(drop-scatter solid-tile edge, KNOWN_ISSUES) — the cycle-61 soak
+oscillation is the first observed bot-side lead; a second stall-warn
+recurrence with the B-068 lever applied justifies the deterministic repro
+hunt. Next focused-review candidate: the bosses cluster (js/bosses.js —
+the Whisperer's whisper-nova geometry + summon waves + enrage, the King's
+ember-rain scatter + crown charge + Crown of Cinders enrage, the ward/
+stair-reveal lifecycle, bossLoot hoards; cycle 50 audited the focus/
+de-aggro/leash layer, but the specials + fight choreography have never
+had a full cluster review). The gate stays the standing pre-ship practice.

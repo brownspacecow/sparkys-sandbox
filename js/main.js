@@ -407,15 +407,10 @@ function handleInput() {
     }
     // B-007: ground gear is click-pickup (D2-style) — hit-test items first,
     // so a click on loot never doubles as a move/attack order
-    const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
-    let bestG = null, bestGD = 40 * 40;
-    for (const g of groundItems) {
-      if (g.kind !== "item" || g.noPickup > 0) continue;
-      const gx = isoX(g.x, g.y) + vox, gy = isoY(g.x, g.y) + voy - 5;
-      const ddx = gx - Input.leftClick.px, ddy = gy - Input.leftClick.py;
-      const dd = ddx * ddx + ddy * ddy;
-      if (dd < bestGD) { bestGD = dd; bestG = g; }
-    }
+    // B-079: the hit-test is the shared groundItemUnderCursor rule — the hover
+    // indicator (render.js) reads the SAME function, so the take-me ring and
+    // the "Click to take" promise can never again disagree with the click.
+    const bestG = groundItemUnderCursor(Input.leftClick.px, Input.leftClick.py);
     if (bestG) {
       if (dist2(bestG.x, bestG.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE) {
         pickupGroundItem(bestG); // in reach — take it now

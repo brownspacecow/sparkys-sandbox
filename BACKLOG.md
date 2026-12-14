@@ -11,11 +11,23 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 | 5 | B-072 | Mute-state persistence (candidate) — the mute flag is in-memory; a reload resets to unmuted | Found by the cycle-57 audio cluster audit. D2 persists audio settings; the lever is 3 lines (read `emberfall.mute` in `ensure()`, write it in `toggleMute`, sync the button class at UI.init via the new `UI.syncMute`). A behavior change (persistent state) — ship when a real-device report or the user asks | todo (candidate) |
 | 6 | B-073 | Mid-run AudioContext-resume recovery (candidate) — `resume()` runs only at init (run-start clicks); a suspended context (mobile interruption) has no recovery path until the next run start | Found by the cycle-57 audio cluster audit. Desktop unaffected; mobile-only wart. Lever: a visibilitychange/gesture `AudioEngine.resume()` hook inside init(). Not implemented — an iOS interruption cannot be simulated headless (ship-on-data discipline) | todo (candidate — needs real-device signal) |
-| 7 | B-076 | dropFromInv scatter can land on a solid tile (watch) — the 1.3-tile random drop has no solidity check; the neighbour-fallback path + 1.7 pickup range recover most geometries, but a rare edge leaves the walk-to-pickup order dangling (item stays clickable — no permanent loss) | Found by the cycle-58 player stats+defense cluster audit. Recorded judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic repro first (ship-on-data); the lever is a solidity-aware drop site in `dropFromInv` (js/world.js) | todo (watch — needs repro) |
+| 7 | B-076 | dropFromInv scatter can land on a solid tile (watch) — the 1.3-tile random drop has no solidity check; the neighbour-fallback path + 1.7 pickup range recover most geometries, but a rare edge leaves the walk-to-pickup order dangling (item stays clickable — no permanent loss) | Found by the cycle-58 player stats+defense cluster audit. Recorded judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic repro first (ship-on-data); the lever is a solidity-aware drop site in `dropFromInv` (js/world.js). Cycle-61 lead: the first stall-warn recurrence since the B-068 lever matches this edge — the soak bot's own declutter drop scatters onto a solid tile and its loot branch (1.2 s) and descend branch (1.0 s) oscillate on it (the bot issues orders directly; it touches none of the click/render code B-079 changed) | todo (watch — needs repro; cycle-61 lead recorded) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
-Cycle 60 ran the companion practice on the UI/DOM cluster (cycle 59's named
+Cycle 61 ran the companion practice on the render + effects cluster (cycle
+60's named candidate) — found and fixed B-079 (the ground-item hover
+promise and the click hit-test were TWO diverged rules: grace-period gear
+— every NG+ hoard's unique/scrolls/runes at 0.4 s — promised "Click to
+take" while the click walked, plus a 34–40 px dead band, a promise wording
+keyed to 3.74 tiles against the 1.7-tile claim range, pair ambiguity, and
+bob/shake activation divergence; one shared `groundItemUnderCursor` rule
+now serves both consumers, the click path proven behavior-identical), plus
+the dead (ox, oy) params removed as hygiene; the cluster's other surfaces
+audited clean, gate 3/3 PASS (the first C-run stall warn investigated
+pre-existing + unrelated per the repro-or-don't-touch standard — a B-076
+oscillation lead recorded; clean rerun). Cycle 60 ran the companion
+practice on the UI/DOM cluster (cycle 59's named
 candidate) — found and fixed B-078 (a tooltip survived the innerHTML
 re-render that detached its cell: equipping/identifying/dropping an item
 from a hover left a stale ghost tooltip pinned to the cursor; the hide now
@@ -160,6 +172,50 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-079 (cycle 61): the ground-item promise keeps — found by the first
+  review of the render + effects cluster (the cursor seam).** The take-me
+  ring and the "Click to take" hint were computed by `drawGroundItems`
+  with its OWN hover test — 34 px around the BOBBING sprite under the
+  shake-bearing camera offsets, no `noPickup` gate — while `handleInput`
+  hit-tested the click with a DIFFERENT rule — 40 px around the nominal
+  center, shake-free, skipping grace-period items. Two consumers of one
+  rule ("what does a click on this ground gear do"), diverged six ways (the
+  B-074/B-077 class). The big one was the grace lie: dropFromInv's 0.9 s
+  re-drop guard and every NG+ hoard's gear/scrolls/runes (0.4 s, re-dropped
+  at the conqueror's feet on every promotion — B-047) showed "Click to
+  take" while clicking walked (live HEAD repro on the deployed site: the
+  label captured on a grace item, HEAD's own click rule returning bestG
+  null for the same point); plus a 34–40 px dead band (click worked, no
+  indicator), a promise wording keyed to the 3.74-tile `near` flag against
+  the real 1.7-tile instant-claim range, pairs both ringing while only the
+  nearer was taken, and activation tracking the ±2 px bob + shake offsets
+  (boundary flicker + up to ~13 px of click disagreement). Fix: one shared
+  `groundItemUnderCursor(px, py)` in world.js — the nearest TAKEABLE item
+  (kind "item", grace elapsed) within GROUND_CLICK_R 40 px, on the
+  shake-free camera convention `Input.world` aims by — read by BOTH the
+  click order (a pure refactor: 300/300 random-state parity with HEAD's
+  inline loop) and the hover; the promise line now tracks
+  `inReach = dist2 <= PICKUP_RANGE²`. Hygiene: `drawGroundItems`'s (ox, oy)
+  params came off (the old hover test was their only consumer). The
+  cluster's other surfaces audited clean (depth-sort contract, aura-ring
+  iso mapping, boss-zone telegraph math, lifecycle caps 24/70/700, the
+  B-062 governor contract, the lighting-mask transform, the occlusion
+  ghost, gold-pile determinism, isoBox/frame geometry — all recorded in
+  DEVELOPMENT_LOG cycle 61 so the cluster is not re-reviewed). Judgment
+  calls: the shared rule is shake-free (click stability beats indicator
+  tracking — a shake-tracking hover would disagree with the click again);
+  the name label keeps the proximity rule (information, not a promise);
+  the promise describes the ORDER, not the outcome (the pack-full refusal
+  toast stays the outcome's voice). Verified: 22/22 node probes with a
+  HEAD A/B (all six divergences reproduced verbatim + every WT flip), live
+  WT hover/click probes (grace → name only; wording bands exact; the dead
+  band now rings; instant pickup; the walk-claim loop), live HEAD repro on
+  the DEPLOYED site, screenshots vision-clean, gate 3/3 PASS — the first
+  C-run stall warn investigated pre-existing + unrelated (soak.js touches
+  none of the changed code; the B-076 oscillation lead recorded in
+  KNOWN_ISSUES), clean rerun 108k steps / depth 10 / 2 organic promotions /
+  no stall warn. See DEVELOPMENT_LOG cycle 61.
 
 - **B-078 (cycle 60): the tooltip stops haunting the cursor — found by the
   UI/DOM cluster's first review.** `attachTooltip` binds mouseleave→hide to

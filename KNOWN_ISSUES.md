@@ -299,9 +299,59 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic
   repro first (ship-on-data); the lever is a solidity-aware drop site in
   `dropFromInv` (js/world.js). Parked as backlog watch item B-076.
+  Cycle-61 lead: the first stall-warn recurrence since the B-068 lever
+  (gate sweep C, depth 6, simS 1357, "monsters 0, target none, path 16")
+  matches this edge — the soak bot's own declutter drop (dropFromInv, no
+  solidity check) can scatter onto a solid tile, the loot branch
+  re-targets it every 1.2 s while the descend branch (1.0 s) re-issues the
+  stair path, and the two branches oscillate (each clears the other's
+  flags); the B-068 pack-full gate does not cover it (an item at an
+  unfavourable neighbour is uncollectable-by-position, not pack-blocked).
+  HYPOTHESIS, not proven — the clean rerun was stall-free (the state is
+  chaotic/emergent, per the cycle-51 record). A second recurrence with the
+  lever applied justifies the deterministic repro hunt: plant an item at
+  an unfavourable neighbour and watch the branches fight.
 
 ## Resolved
 
+- [low] **The ground-item hover promise broke the click's own rule** — found
+  + fixed cycle 61 (B-079, the render + effects cluster's first review). The
+  take-me ring and "Click to take" hint were computed by `drawGroundItems`
+  with its own hover test — 34 px around the BOBBING sprite under the
+  shake-bearing offsets, NO `noPickup` gate — while `handleInput` hit-tested
+  the click with a different rule — 40 px around the nominal center,
+  shake-free, skipping grace-period items. Two consumers of one rule
+  ("what does a click on this ground gear do"), diverged six ways (the
+  B-074/B-077 class). The big one: grace-period gear — dropFromInv's 0.9 s
+  re-drop guard and every NG+ hoard's unique/set/scrolls/runes at 0.4 s
+  (re-dropped at the conqueror's feet on every promotion, B-047) — showed
+  "Click to take" while the click WALKED (live HEAD repro on the deployed
+  site: the label captured on a grace item, HEAD's own click rule returning
+  bestG null for the same point). Plus: a 34–40 px dead band (click worked,
+  no indicator); the promise wording keyed to the 3.74-tile `near` flag
+  against the real 1.7-tile instant-claim range (PICKUP_RANGE); pairs both
+  ringing while only the nearer was taken; activation tracking the ±2 px
+  bob + shake offsets (boundary flicker, up to ~13 px of click
+  disagreement). Fix: one shared `groundItemUnderCursor(px, py)` in
+  world.js — the nearest TAKEABLE item (kind "item", grace elapsed) within
+  GROUND_CLICK_R 40 px, on the shake-free camera convention `Input.world`
+  aims by — read by BOTH the click order (a pure refactor: 300/300
+  random-state parity with HEAD's inline loop) and the hover; the promise
+  line now tracks `inReach = dist2 <= PICKUP_RANGE²`. Hygiene:
+  `drawGroundItems`'s (ox, oy) params came off (the old hover test was
+  their only consumer). Judgment calls recorded: shake-free convention
+  (click stability beats indicator tracking); the name label keeps the
+  proximity rule (information, not a promise); the promise describes the
+  ORDER, not the outcome (the pack-full refusal toast stays the outcome's
+  voice). Verified: 22/22 node probes with a HEAD A/B (all six divergences
+  reproduced verbatim + every WT flip + click-path parity), live WT
+  hover/click probes (grace → name only, no promise; wording bands exact;
+  the dead band rings; instant pickup; the walk-claim loop), live HEAD
+  repro on the DEPLOYED site, screenshots vision-clean, gate 3/3 PASS (the
+  first C-run stall warn investigated pre-existing + unrelated — soak.js
+  touches none of the changed code; a B-076 oscillation lead recorded in
+  the Active section; clean rerun: 108k steps, depth 10, 2 organic NG+
+  promotions, no stall warn). See DEVELOPMENT_LOG cycle 61.
 - [low] **A tooltip survived the re-render that removed its cell and followed
   the cursor showing stale gear** — found + fixed cycle 60 (B-078, the UI/DOM
   cluster's first review). `attachTooltip` binds mouseleave→hide to inventory

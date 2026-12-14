@@ -1183,7 +1183,17 @@ function goldPileLayout(seed, n, spread, height) {
   return out;
 }
 
-function drawGroundItems(c, list, ox, oy) {
+// B-079: the (ox, oy) camera-offset params came off this signature with the
+// hover fix — the old per-item hover test was their only consumer; the shared
+// groundItemUnderCursor rule resolves screen positions from Render.camX/Y
+// itself (the click's shake-free convention).
+function drawGroundItems(c, list) {
+  // B-079: the hover indicator reads the click's OWN hit-test — one rule, one
+  // place (the two consumers had diverged: 34px vs 40px, bobbing vs nominal
+  // center, shake offsets vs shake-free, and the hover ignored the noPickup
+  // grace the click enforces). The item the ring marks is exactly the item a
+  // click would take; grace-period gear makes no promise it cannot keep.
+  const hovG = groundItemUnderCursor(Input.mouse.x, Input.mouse.y);
   for (const g of groundGold) {
     const sx = isoX(g.x, g.y), sy = isoY(g.x, g.y) - 4 + Math.sin(g.bob) * 1.5;
     const tier = goldPileTier(g.amount);
@@ -1297,9 +1307,11 @@ function drawGroundItems(c, list, ox, oy) {
       });
     } else {
       const col = RARITY_COLOR[g.item.rarity];
-      // B-007: hover hit-test in screen space — hovered gear gets a hint line
-      // and a brighter ring; nearby gear keeps its name label as before
-      const hov = Math.hypot(Input.mouse.x - (sx + ox), Input.mouse.y - (sy + oy)) < 34;
+      // B-007/B-079: hover hit-test via the shared click rule — hovered gear
+      // gets a hint line and a brighter ring; nearby gear keeps its name label
+      // as before (the proximity rule is information; the ring is a click
+      // promise, and only the shared rule may make the promise)
+      const hov = g === hovG;
       list.push({
         k: g.x + g.y + 0.1,
         f: () => {
@@ -1324,6 +1336,14 @@ function drawGroundItems(c, list, ox, oy) {
           }
           c.restore();
           const near = dist2(g.x, g.y, P.x, P.y) < 14;
+          // B-079: the promise tracks the REAL claim range — "Click to take"
+          // only inside PICKUP_RANGE (1.7 tiles, the instant-claim test the
+          // click runs); beyond it the click walks over first. The old `near`
+          // flag measured 3.74 tiles (dist2 < 14) — more than twice the claim
+          // range — so mid-band items were told to take what would walk.
+          // (`near` itself stays the label-proximity rule: nearby loot
+          // announces its name — information, not a promise.)
+          const inReach = dist2(g.x, g.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE;
           if (hov || near) {
             lootLabel(c, sx, sy - 15, dispName(g.item), col);
             let ly = sy - 27;
@@ -1349,7 +1369,7 @@ function drawGroundItems(c, list, ox, oy) {
               ly -= 12;
             }
             if (hov) {
-              lootLabel(c, sx, ly, near ? "Click to take" : "Click — walk over & take", "#cfc9ba");
+              lootLabel(c, sx, ly, inReach ? "Click to take" : "Click — walk over & take", "#cfc9ba");
             }
           }
         },
@@ -1699,7 +1719,7 @@ function drawDepthSorted(c, dun, ox, oy) {
     if (fsx < -90 || fsx > Render.W + 90 || fsy < -140 || fsy > Render.H + 140) continue;
     pushDoorFrame(c, fr, list);
   }
-  drawGroundItems(c, list, ox, oy);
+  drawGroundItems(c, list);
   for (const m of monsters) {
     if (!dun.explored[Math.floor(m.y) * dun.w + Math.floor(m.x)]) continue;
     list.push({ k: m.x + m.y + 0.2, f: () => drawMonster(c, m) });
