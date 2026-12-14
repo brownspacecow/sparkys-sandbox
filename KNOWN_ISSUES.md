@@ -98,7 +98,15 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   where a corridor grazes a room wall for several tiles, each tile gets
   its own small frame (a row of frames instead of one wide span-frame) —
   current look verified clean in screenshots; a merged span-frame for
-  wide openings is the follow-up lever if it ever reads cluttered.
+  wide openings is the follow-up lever if it ever reads cluttered. Cycle
+  56 addendum: a vision pass on a wide 2-tile mouth read the kept frames
+  as "posts without a visible lintel / not joined to the wall" — a pixel
+  A/B vs HEAD proved the render byte-unchanged (0.059% crop diff = ambient
+  dust; those frames exist in both builds), and three vision passes gave
+  three verdicts on the same dark-scene geometry; treated as a vision
+  reliability artifact + this entry's known join imprecision, no code
+  change. If a human eye ever confirms a lintel/join defect, frameGeom is
+  the knob.
 - [low] Tier numbers (Torment ×1.9/×1.45/×1.5/×1.35, Hell ×3.1/×2.1/×2.2/
   ×1.8) are tuned on paper against depth-1..10 scaling, not playtested —
   the single constants live in the `TIERS` table (js/monsters.js); the
@@ -251,6 +259,27 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Freestanding door frames on ordinary floors** — found + fixed
+  cycle 56 (B-069, the dungeon-generator cluster's first review). B-017's
+  mouth scan framed every corridor tile touching a room 4-way, but a mouth
+  only reads as a doorway when a wall block shares the tile's edge: the
+  posts stand ON the mouth tile's edge, and only an ORTHOGONAL (4-way) VOID
+  neighbour puts a wall block beside them. Measured over 3,000 audited
+  floors: 1,011 frames with NO VOID anywhere in the 8-neighbourhood (corridor
+  crossings / wide junctions eating every flank — a doorway through a wall
+  that was never there; ~10% of floors carried one) and 2,859 with only
+  DIAGONAL voids (2.8% — the wall a full tile away; vision: "a clear gap of
+  one or more floor tiles"). Same defect class as B-048 (arena variant),
+  on every depth. Fix: the frame scan requires ≥1 in-bounds orthogonal VOID
+  neighbour; the B-048 arena-circle skip stays. Pure render data, no RNG
+  consumed — seeds, torch phases and every downstream roll untouched; the
+  cycle-20 row look preserved by construction (3/3 grounded rows kept in
+  probe). Verified: node A/B (HEAD 102,649 frames / 3,870 no-ortho → WT
+  98,779 / 0; removed set exactly the no-ortho class, order preserved,
+  everything else byte-identical), in-page 500 floors / 0 floats, live
+  vision + pixel A/B on the staged float-row geometry (central band cleans;
+  kept frames render identically to HEAD), regressions green, gate 3/3 PASS
+  with 3 organic NG+ promotions. See DEVELOPMENT_LOG cycle 56.
 - [low] **The soak bot's cleared-floor stall warn — the parked lever APPLIED**
   — resolved cycle 55 (B-068, harness-only). Occurred three times: cycle 51
   (depth 6, ~22 sim-min), cycle 53 (depth 2, ~27 sim-min), cycle 55 (depth 2,

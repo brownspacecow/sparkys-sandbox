@@ -171,6 +171,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       as B-068 (harness-only pack-full pickup gate, zero coverage loss by
       construction); gate C re-ran clean (27 descents, depth 10, 2 organic
       promotions, no stall warn), gate 3/3 PASS.
+      Cycle 56 ran it on the dungeon-generation cluster — the generator's
+      first full review (placement, connectivity, arena/entry semantics,
+      torches, fog, collision, RNG hygiene all audited clean) and B-069
+      landed: the door-frame scan now requires an orthogonal wall
+      neighbour, eliminating 3,870 of 102,649 freestanding frames across
+      3,000 audited floors (pure floaters + diagonal-only walls alike)
+      with seeds untouched and the cycle-20 row look preserved; live
+      vision + pixel A/B, gate 3/3 PASS with 3 organic NG+ promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

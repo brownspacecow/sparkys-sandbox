@@ -134,6 +134,30 @@ function generateDungeon(depth, seed) {
       else if (inRoom(x, y + 1)) dir = "s";
       else if (inRoom(x - 1, y)) dir = "w";
       if (!dir) continue;
+      // B-069: a frame only stands where a wall does — B-048's own principle,
+      // generalized beyond the arena. A wall block exists exactly at an
+      // in-bounds VOID tile; the posts stand ON the mouth tile's edge, so the
+      // frame only reads as a doorway when a wall block shares that edge —
+      // i.e. an ORTHOGONAL (4-way) VOID neighbour. A diagonal wall block is
+      // a full tile away and the posts read as freestanding in open floor
+      // (cycle-56 vision check: "a clear gap of one or more floor tiles").
+      // The two defect classes, measured over 3000 floors: 1011 frames with
+      // NO void anywhere in the 8-neighbourhood (corridor crossings / wide
+      // junctions eating every flank — a doorway through a wall that was
+      // never there) and 2859 with only diagonal voids (2.8%). Both are
+      // skipped; frames with an orthogonal wall neighbour — the corridor-
+      // along-a-wall rows cycle 20 vision-verified as clean (wall block
+      // behind/beside every post) — are untouched. The arena-circle skip
+      // above is the arena variant of the same rule and stays. Pure render
+      // data; the scan consumes no RNG, so seeds and every downstream pass
+      // are untouched.
+      let wallNear = false;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue; // OOB is not a wall
+        if (tiles[ny * w + nx] === T.VOID) { wallNear = true; break; }
+      }
+      if (!wallNear) continue;
       framed.add(key);
       frames.push({ x, y, dir });
     }

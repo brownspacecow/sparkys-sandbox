@@ -94,9 +94,53 @@ reproduced the cleared-floor stall warn for the THIRD time (cycles 51, 53,
 (the loot branch's pickup order gated on pack-not-full — zero coverage loss
 by construction, full-pack pickup orders are always refused), gate C re-ran
 clean (27 descents, depth 10, 2 organic promotions, no stall warn), gate
-3/3 PASS.
+3/3 PASS. Cycle 56 continued it on the dungeon-generation cluster (cycle
+55's named candidate) — the generator itself audited for the first time
+(placement, connectivity, entry/stairs/arena semantics, frames, torches,
+fog, collision, RNG hygiene — all clean except the frame scan) and found
+and fixed B-069: 3,870 of 102,649 frames across 3,000 audited floors stood
+freestanding in open floor (1,011 with no wall block anywhere in the
+8-neighbourhood + 2,859 with only diagonal wall blocks — the posts touch
+nothing); the frame scan now requires an orthogonal wall neighbour, the
+cycle-20 row look is preserved (3/3 grounded rows kept), the arena skip
+stays, seeds untouched (the scan consumes no RNG); live vision + pixel A/B
+(the central band cleans, the kept frames render identically to HEAD —
+0.059% = dust), gate 3/3 PASS with 3 organic NG+ promotions.
 
 ## Done (this file's history)
+
+- **B-069 (cycle 56): the door frames stop standing in open floor — found
+  by the first cluster review of the dungeon generator.** B-017's mouth
+  scan framed every corridor tile touching a room 4-way, but a mouth only
+  reads as a doorway when a wall block shares the tile's edge (the posts
+  stand ON the mouth tile's edge; only an ORTHOGONAL VOID neighbour puts a
+  wall block beside them). Two defect classes over 3,000 audited floors:
+  1,011 frames with NO VOID anywhere in the 8-neighbourhood (corridor
+  crossings / wide junctions eating every flank — a doorway through a wall
+  that was never there; ~10% of floors) and 2,859 with only DIAGONAL voids
+  (2.8% — the wall a full tile away; vision: "a clear gap of one or more
+  floor tiles"). Fix: the frame scan requires ≥1 in-bounds orthogonal VOID
+  neighbour; both classes skipped; the B-048 arena-circle skip stays (the
+  arena variant of the same rule). Pure render data, no RNG consumed —
+  seeds, torch phases and every downstream roll untouched. The cycle-20
+  corridor-along-wall rows (vision-verified clean) are preserved by
+  construction (a wall block behind every frame = 1 orthogonal VOID; probe:
+  3/3 grounded rows kept). Verified: node A/B (HEAD 102,649 frames / 3,870
+  no-ortho → WT 98,779 / 0; removed set exactly the no-ortho class, order
+  preserved, everything else byte-identical via Buffer compare — and a
+  harness lesson recorded: the cycle-20 probe's JSON.stringify comparison
+  of the Uint8Array tiles was vacuous), in-page 500 floors / 0 floats,
+  live vision + pixel A/B on the staged float-row geometry (central band
+  cleans; the kept frames render identically to HEAD — 0.059% crop diff =
+  ambient dust; the vision model's "no lintel" reading of the kept frames
+  was pixel-resolved as the pre-existing frameGeom join imprecision, not a
+  regression), regressions green, gate 3/3 PASS with 3 organic NG+
+  promotions (Normal→Torment→Hell→Crown 1) and no stall warn. The audit's
+  null results (placement min 7 rooms, 0 BFS failures, arena never swallows
+  the entry, R∈{7,8} not the recorded 7..11, shrine candidates never empty,
+  collision sound — the audit's first collision probe failure was a probe
+  artifact, recorded) are in DEVELOPMENT_LOG cycle 56 so the cluster is not
+  re-reviewed.
 
 - **B-067 + B-068 (cycle 55): the hover ellipse tells the truth, and the
   parked stall lever finally fires.** B-067: `monsterAt` (the hover-target

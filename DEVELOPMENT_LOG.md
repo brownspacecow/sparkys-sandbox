@@ -5110,3 +5110,136 @@ generation cluster (js/dungeon.js — room/corridor connectivity, prop/decor
 placement, fog memory; B-015/B-017/B-044/B-048 touched it piecemeal — the
 generator itself has never been cluster-reviewed). The gate stays the
 standing pre-ship practice.
+
+## Cycle 56 — 2026-12-14 — B-069: the door frames stop standing in open floor — dungeon-generation cluster audit
+
+**Changed:**
+- **B-069 (js/dungeon.js) — freestanding door frames on ordinary floors.**
+  The B-017 mouth scan framed every corridor tile touching a room 4-way —
+  but a mouth only READS as a doorway when a wall block shares the tile's
+  edge: the posts stand ON the mouth tile's edge, and only an ORTHOGONAL
+  (4-way) VOID neighbour puts a wall block beside them. Two defect classes,
+  measured over 3,000 floors: **1,011 frames with NO VOID anywhere in the
+  8-neighbourhood** (corridor crossings / wide junctions eating every flank —
+  a doorway through a wall that was never there; ~10% of floors carried at
+  least one) and **2,859 with only DIAGONAL voids** (2.8% — the wall block a
+  full tile away, the posts reading as freestanding; the cycle-56 vision pass
+  called it "a clear gap of one or more floor tiles"). Fix: the frame scan
+  now requires ≥1 in-bounds orthogonal VOID neighbour; both classes are
+  skipped. The arena-circle skip (B-048) stays — it is the arena variant of
+  the same rule and also catches deep-inside-circle mouths whose whole
+  neighbourhood is arena floor. Pure render data; the scan consumes no RNG,
+  so seeds and every downstream pass are untouched.
+
+**Why:** cycle 55 named the dungeon-generation cluster as the next
+focused-review candidate; this cycle ran it (findings below). B-069 fell out
+of the frame-integrity probes; the vision pass on the first (8-VOID) cut
+confirmed the diagonal-only class still read freestanding and the rule was
+tightened to the orthogonal-wall test before shipping.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Placement: roomTarget 8–11 with guard 500 — minimum observed room count
+  across 3,000 floors was **7**; the guard never failed, rooms.length never
+  dropped below 2, every room rect was FLOOR.
+- Connectivity: BFS from entry reached EVERY floor tile on all 3,000 floors
+  (0 failures) — the chain + extra-loops guarantee holds, boss floors
+  included (the arena carve only adds floor).
+- Entry/stairs: the arena never swallowed the entry (0/3,000 — the farthest
+  room is always >8 tiles from the entry; entryInCircle and
+  entryRoomInCircle both 0), stairs ≠ entry always, sealed-stair semantics
+  exact (boss → FLOOR + stairsRevealed=false; non-boss → STAIRS_DOWN + true).
+- Arena: R ∈ {7, 8} only (590/10 split — the clamp's 11 ceiling is
+  unreachable because min(far.w, far.h) ≤ 10 → floor(10/2)+3 = 8; the B-036
+  record's "clamp(7..11)" overstates the range — harmless dead ceiling);
+  the far room's rect is fully covered on every floor; every circle tile
+  FLOOR.
+- Frame validity (post-fix): every frame on a FLOOR tile, unique, valid dir,
+  dir-side neighbour always in a room. Determinism byte-identical — and a
+  harness lesson: the cycle-20 probe's JSON.stringify comparison of the
+  Uint8Array tiles was VACUOUS ({} === {}); this cycle's harness uses
+  Buffer.compare.
+- Torches: every room torch on a room-rect FLOOR tile with a VOID neighbour;
+  rim torches 6–8 per boss floor, one per 45° sector, none on the stair;
+  phases ride the seeded stream.
+- floorTiles contract (count + ascending order), explored fresh at
+  generation, exploredVersion increments by newly-marked tiles only, fog
+  marks through walls by design (radius 6.5).
+- Shrine candidates (main.js consumer, depths 1/4): never empty across 600
+  floors — the KNOWN_ISSUES "never observed" holds at 120× scale.
+- Collision: moveWithCollision sound in the game's small-delta regime
+  (4,800 steps, 0 legal moves into solid). The audit's FIRST collision probe
+  reported 1 failure — a PROBE artifact (it pre-teleported the test position
+  into a wall before calling); retested properly, clean. Recorded so the
+  artifact is not misread as a covered-up failure.
+- RNG hygiene: no Math.random in dungeon.js; the frame scan consumes no RNG
+  — B-069 changes no seed, no torch phase, no downstream roll.
+- The 1-orthogonal class (38,710 frames) is kept by design: it includes the
+  cycle-20 corridor-along-wall rows (wall block behind every frame) that the
+  cycle-20 vision pass verified clean. Histogram over the post-8-VOID build:
+  {0: 2,859 / 1: 38,710 / 2: 60,069 / 3+: 0}.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (dungeon.js edited).
+- B-069 node A/B probe (the REAL generateDungeon, HEAD vs WT, 300 seeds ×
+  10 depths = 3,000 floors): HEAD 102,649 frames (3,870 no-ortho = 1,011
+  pure floaters + 2,859 diagonal-only); WT 98,779 frames, **0 no-ortho**;
+  removed exactly the 3,870 (0 removed-with-ortho-wall, 0 added, relative
+  order preserved); everything except frames byte-identical (tiles/rooms/
+  walls/torches/floorTiles/entry/stairs/arena/explored — Buffer + JSON);
+  determinism + all validity invariants green; 3/3 grounded rows fully
+  preserved.
+- In-page (live WT): 500 floors / 17,300 frames / 0 floats through the real
+  generateDungeon.
+- Live vision A/B (seed 12345 depth 2 — the staged float-row geometry at
+  (14–18, 34)): HEAD live renders the 5-frame wall-less band; WT renders it
+  clean (only the legitimate (20,33)/(20,34) dir-e mouths remain near the
+  row); pixel diff — central region 2.08% (the frames, gone), right region
+  (frames present in BOTH builds) **0.059% = ambient dust drift only**.
+- The vision model's "posts without lintel / misaligned" reading of the kept
+  right-side frames was investigated, not waved off: the pixel A/B vs HEAD
+  proves the render unchanged (those frames exist in both builds; render code
+  byte-identical); three vision passes gave three verdicts on the same
+  geometry in a dark scene; it reads as the already-recorded frameGeom join
+  imprecision ("could be tightened by a pixel or two") — recorded in
+  KNOWN_ISSUES, no code change.
+- Regressions green on the live WT page: click-to-move (path issued, player
+  arrived at the clicked tile), Tab open/close, I open/close, 0 errors.
+- Standing gate (B-045 protocol), fresh origin per sweep (dedicated ports):
+  **3/3 PASS**. A promote=3&8min: 28,800 steps, 0 errors, 0 warns, crowns
+  3/clears 3 (crown branch). B daily=1&4min: 14,401 steps, 0 errors, daily
+  knob live, depth 5. C defaults 30min: 108,000 steps, 0 errors, 30
+  descents, depth 10, **3 organic NG+ promotions** (Normal→Torment→Hell→
+  Crown 1), 767 kills — and the three warn entries are all promotion info
+  records (cycle-55's counting convention), **no stall warn** (the B-068
+  lever holds). Every floor the sweeps generated rode the new frame filter.
+
+**Judgment calls (recorded):**
+- **The rule is the orthogonal-wall test, not the 8-VOID test.** The first
+  implementation (skip frames with no VOID in the 8-neighbourhood) removed
+  the 1,011 pure floaters, but the vision pass flagged the surviving
+  diagonal-only frames ("a clear gap of one or more floor tiles"). The posts
+  stand ON the mouth tile's edge; only an orthogonal VOID neighbour puts a
+  wall block beside a post. The tightened rule is dir-independent and
+  provably preserves the cycle-20 row look (those rows carry a wall block
+  behind every frame — 1 orthogonal VOID each).
+- **The arena-circle skip stays.** It is the arena variant of the same
+  principle and also catches deep-inside-circle mouths whose 8-neighbourhood
+  is all arena floor — the orthogonal test alone would keep rim-adjacent
+  inside-circle frames with an outside VOID neighbour.
+- **1-orthogonal frames kept, recorded, not re-reviewed** — they include the
+  cycle-20 vision-verified-clean rows; the histogram above is the record.
+- **The vision reading of the kept frames was pixel-resolved, not argued**:
+  the HEAD-vs-WT crop diff (0.059%, dust only) is the proof B-069 changed
+  nothing about their render; the join imprecision stays recorded as the
+  pre-existing frameGeom knob.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only
+if dupe frustration appears; B-020/B-063 re-evaluation on GPU-composited/
+real hardware. Next focused-review candidate: the audio cluster (js/audio.js
+— the sfx graph, the combat-intensity bed, per-type monster voices, the
+biome ambient-event schedulers; structurally verified in cycles 8/11 but
+never cluster-reviewed — KNOWN_ISSUES records the mix as awaiting human
+ears, but code-level honesty warts are findable without ears). The gate
+stays the standing pre-ship practice.
