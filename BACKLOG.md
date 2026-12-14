@@ -9,6 +9,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
+| 5 | B-096 | **Soak coverage: peddler visit + gamble** (candidate) — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | todo (candidate — new this cycle) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
@@ -322,6 +323,22 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-095 (cycle 69): The Odds Peddler — a gambling NPC — USER REQUEST.**
+  "include a npc you can find that allows you to gamble items." A second
+  wanderer (depths 2 & 6; the shrine keeps 1 & 4 — found, not fished for):
+  hooded amethyst figure with coin-glint eyes, three spinning coins, own
+  light, map marker + legend. Click contract mirrors the shrine (46px
+  hit-test; act-at-once within 2.6 tiles, walk-to otherwise, cancelled by
+  every competing order). The table: one GAMBLE button ((25 + depth*15) ×
+  tier.gold), a pity meter (the 10th dry coin = guaranteed rare), and a
+  recent-finds list (last six, rarity-colored). Identified reveal; NG+
+  lootDepth scaling rides free. Frozen "gamble" state mirrors "shop" — and
+  the handleGlobalKeys gate missed it (found mid-cycle: a leaked Esc walked
+  into the next playing frame and pauseGame ate it — one-line gate fix,
+  re-verified). Verified: placement, announcement, both open paths, gamble
+  math, pity, guards, finds cap, all three close paths, shrine regression,
+  0 errors. See DEVELOPMENT_LOG cycle 69.
 
 - **B-094 (cycle 68): the boss bar stops riding the corner minimap on
   portrait phones.** B-088 (cycle 67) moved the boss bar to top:100px at

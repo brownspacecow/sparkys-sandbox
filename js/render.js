@@ -1612,6 +1612,61 @@ function drawShrine(c, sh) {
   c.restore();
 }
 
+// ---------- B-095: The Odds Peddler ----------
+// A second wanderer (depths 2 & 6): a hooded figure with coins in the air.
+// Same contract as the shrine: own light, explored-gated, depth-sorted,
+// names himself within reach. Clicking opens the gamble table.
+function drawPeddler(c, p) {
+  const sx = isoX(p.x, p.y), sy = isoY(p.x, p.y);
+  const bob = Math.sin(Render.time * 1.5) * 1.5;
+  c.save();
+  // ground shadow
+  c.fillStyle = "rgba(0,0,0,0.4)";
+  c.beginPath(); c.ellipse(sx, sy + 3, 15, 7, 0, 0, TAU); c.fill();
+  // robe — tapered column, amethyst dark
+  c.fillStyle = "#241d30";
+  c.beginPath();
+  c.moveTo(sx - 11, sy + 2);
+  c.lineTo(sx - 7, sy - 20 + bob);
+  c.quadraticCurveTo(sx, sy - 30 + bob, sx + 7, sy - 20 + bob);
+  c.lineTo(sx + 11, sy + 2);
+  c.closePath(); c.fill();
+  // lit face of the robe (east light, same convention as walls)
+  c.fillStyle = "#332947";
+  c.beginPath();
+  c.moveTo(sx + 2, sy - 26 + bob);
+  c.lineTo(sx + 7, sy - 20 + bob);
+  c.lineTo(sx + 11, sy + 2);
+  c.lineTo(sx + 4, sy + 2);
+  c.closePath(); c.fill();
+  // hood + face void
+  c.fillStyle = "#1a1524";
+  c.beginPath(); c.ellipse(sx, sy - 22 + bob, 6.5, 7.5, 0, 0, TAU); c.fill();
+  // two coin-glint eyes
+  c.fillStyle = "rgba(232,195,77," + (0.55 + 0.35 * Math.sin(Render.time * 2.6)).toFixed(2) + ")";
+  c.fillRect(sx - 3, sy - 23 + bob, 1.6, 1.6);
+  c.fillRect(sx + 1.4, sy - 23 + bob, 1.6, 1.6);
+  // three coins orbiting the head — the pitch never stops (spinning ellipses)
+  for (let i = 0; i < 3; i++) {
+    const a = Render.time * 2.1 + (i * TAU) / 3;
+    const cx2 = sx + Math.cos(a) * 12, cy2 = sy - 26 + bob + Math.sin(a) * 5;
+    c.fillStyle = "#e8c34d";
+    c.beginPath(); c.ellipse(cx2, cy2, 2.6, 2.6 * Math.abs(Math.cos(a * 1.7)) + 0.6, 0, 0, TAU); c.fill();
+    c.fillStyle = "rgba(255,240,190,0.8)";
+    c.beginPath(); c.arc(cx2 - 0.7, cy2 - 0.7, 0.7, 0, TAU); c.fill();
+  }
+  // trading-range label — the peddler only speaks when you can act on it
+  if (P.alive && dist2(p.x, p.y, P.x, P.y) <= 2.6 * 2.6) {
+    c.font = "italic 700 12px Georgia, serif";
+    c.textAlign = "center";
+    c.fillStyle = "rgba(0,0,0,0.7)";
+    c.fillText("The Odds Peddler — click to gamble", sx + 1, sy - 41);
+    c.fillStyle = "#d9a2ff";
+    c.fillText("The Odds Peddler — click to gamble", sx, sy - 42);
+  }
+  c.restore();
+}
+
 // ---------- B-017: corridor-mouth door frames ----------
 // Posts + lintel at every room-corridor opening (dun.frames, computed in
 // dungeon.js). Pure decoration: no collision, no gameplay. The visible
@@ -1727,6 +1782,10 @@ function drawDepthSorted(c, dun, ox, oy) {
   if (dun.shrine && dun.explored[Math.floor(dun.shrine.y) * dun.w + Math.floor(dun.shrine.x)]) {
     list.push({ k: dun.shrine.x + dun.shrine.y + 0.15, f: () => drawShrine(c, dun.shrine) });
   }
+  // B-095: the peddler is a floor fixture too
+  if (dun.peddler && dun.explored[Math.floor(dun.peddler.y) * dun.w + Math.floor(dun.peddler.x)]) {
+    list.push({ k: dun.peddler.x + dun.peddler.y + 0.15, f: () => drawPeddler(c, dun.peddler) });
+  }
   // B-017: corridor-mouth door frames — explored-gated like walls, drawn
   // as separate depth-sorted parts (posts, then lintel halves)
   for (const fr of dun.frames || []) {
@@ -1790,6 +1849,11 @@ function drawLighting(c, dun, ox, oy) {
   if (dun.shrine && dun.explored[Math.floor(dun.shrine.y) * dun.w + Math.floor(dun.shrine.x)]) {
     const fl = 1 + 0.05 * Math.sin(Render.time * 2.3);
     lightHole(m, isoX(dun.shrine.x, dun.shrine.y) + ox, isoY(dun.shrine.x, dun.shrine.y) + oy, 170 * fl);
+  }
+  // B-095: the peddler's coins glint — a small amber light in the dark
+  if (dun.peddler && dun.explored[Math.floor(dun.peddler.y) * dun.w + Math.floor(dun.peddler.x)]) {
+    const fl = 1 + 0.08 * Math.sin(Render.time * 3.1);
+    lightHole(m, isoX(dun.peddler.x, dun.peddler.y) + ox, isoY(dun.peddler.x, dun.peddler.y) + oy, 130 * fl);
   }
   // B-005: the Ashen King carries his own light — you see the crown before the fight
   for (const mb of monsters) {

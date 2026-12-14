@@ -1070,6 +1070,12 @@ function updatePlayer(dt, dun) {
   if (sh && P.inv.length >= 3 && dist2(sh.x, sh.y, P.x, P.y) < 64) {
     hint("salvage", "The shrine also SALVAGES unwanted gear — click it to break junk into gold", "#e8c34d");
   }
+  // B-095: the peddler announces himself once per visit when first approached
+  const pd = dun.peddler;
+  if (pd && !GAME.peddlerSeen && dist2(pd.x, pd.y, P.x, P.y) < 64) {
+    GAME.peddlerSeen = true;
+    UI.toast("A hooded figure counts coins in the dark — click to gamble", "#d9a2ff");
+  }
   P.attackCd = Math.max(0, P.attackCd - dt);
   P.boltCd = Math.max(0, P.boltCd - dt);
   P.novaCd = Math.max(0, P.novaCd - dt);
@@ -1164,6 +1170,11 @@ function updatePlayer(dt, dun) {
       if (P.shopWalk) {
         P.shopWalk = false;
         if (sh && dist2(sh.x, sh.y, P.x, P.y) <= 2.6 * 2.6) openShop();
+      }
+      // B-095: arriving at the peddler opens his table
+      if (P.peddlerWalk) {
+        P.peddlerWalk = false;
+        if (pd && dist2(pd.x, pd.y, P.x, P.y) <= 2.6 * 2.6) openGamble();
       }
     }
   } else {

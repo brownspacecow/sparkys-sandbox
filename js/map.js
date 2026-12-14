@@ -95,6 +95,17 @@ function drawMapMarkers(c, dun, ox, oy, s) {
     c.lineTo(mx, my + r); c.lineTo(mx - r, my);
     c.closePath(); c.fill();
   }
+  // B-095: the Odds Peddler — an amethyst diamond, once seen
+  const pd = dun.peddler;
+  if (pd && dun.explored[Math.floor(pd.y) * dun.w + Math.floor(pd.x)]) {
+    const mx = ox + pd.x * s, my = oy + pd.y * s;
+    const r = Math.max(2.4, s * 0.44);
+    c.fillStyle = "#d9a2ff";
+    c.beginPath();
+    c.moveTo(mx, my - r); c.lineTo(mx + r, my);
+    c.lineTo(mx, my + r); c.lineTo(mx - r, my);
+    c.closePath(); c.fill();
+  }
   for (const m of monsters) {
     if (!m.boss || m.dead || m.state === "idle") continue;
     const mx = ox + m.x * s, my = oy + m.y * s;
@@ -176,6 +187,7 @@ function drawMapFull(c, dt) {
     { dot: false, color: "#e8c34d", label: "stairs down" },
   ];
   if (dun.shrine) entries.push({ dot: false, color: "#ffd9a0", label: "shrine" }); // B-018
+  if (dun.peddler) entries.push({ dot: false, color: "#d9a2ff", label: "peddler" }); // B-095
   if (BOSS_DEPTH[dun.depth]) entries.push({ dot: true, color: "#ff4d6b", label: "warden" });
   c.font = "12.5px Georgia, serif";
   c.textAlign = "left";

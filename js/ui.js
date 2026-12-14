@@ -40,6 +40,8 @@ const UI = {
       tierRow: $("tier-row"), // B-012b: difficulty tier picker
       shopPanel: $("shop-panel"), shopGold: $("shop-gold"), shopRows: $("shop-rows"), // B-018
       salvageList: $("salvage-list"), // B-021: the salvage bench
+      gamblePanel: $("gamble-panel"), gambleGold: $("gamble-gold"), // B-095: the Odds Peddler
+      gambleRows: $("gamble-rows"), gambleFinds: $("gamble-finds"),
       bossbar: $("bossbar"), bossName: $("boss-name"), bossFill: $("boss-hp-fill"), // B-005
     };
     // buttons
@@ -79,6 +81,12 @@ const UI = {
     this.el.shopRows.addEventListener("click", (e) => {
       const row = e.target.closest("[data-buy]");
       if (row && !row.disabled) buyShopItem(row.dataset.buy);
+    });
+    // B-095: the Odds Peddler — one button, one coin, one maybe
+    $("gamble-close").addEventListener("click", () => closeGamble());
+    this.el.gambleRows.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-gamble]");
+      if (row && !row.disabled) gambleOnce();
     });
     // B-021: the salvage bench — one click arms a row (the misfire guard),
     // a second click on the armed row confirms the breakdown for gold
@@ -565,12 +573,47 @@ const UI = {
     this.el.chronicle.classList.toggle("hidden", name !== "chronicle"); // B-012
     this.el.codex.classList.toggle("hidden", name !== "codex"); // B-028
     // B-018: the shop keeps the HUD visible, like the inventory does
-    this.el.hud.style.display = name === "none" || name === "inv" || name === "shop" ? "block" : "none";
+    // B-095: ...and so does the peddler's table
+    this.el.hud.style.display = name === "none" || name === "inv" || name === "shop" || name === "gamble" ? "block" : "none";
     this.invOpen = name === "inv";
     this.el.invPanel.classList.toggle("hidden", !this.invOpen);
     this.el.shopPanel.classList.toggle("hidden", name !== "shop"); // B-018
+    this.el.gamblePanel.classList.toggle("hidden", name !== "gamble"); // B-095
     if (this.invOpen) this.updateInv();
     if (name === "shop") this.updateShop(); // B-018
+    if (name === "gamble") this.updateGamble(); // B-095
+  },
+
+  // ---------- B-095: the Odds Peddler's table ----------
+  // One button, one price, one maybe. The pity meter speaks when the streak
+  // runs dry; recent finds keep the last six rolls on the panel.
+  updateGamble() {
+    if (!this.el.gambleRows) return;
+    const e = this.el;
+    e.gambleGold.textContent = P.gold.toLocaleString() + " g";
+    const cost = gambleCost();
+    const full = P.inv.length >= INV_MAX;
+    const ok = P.gold >= cost && !full;
+    let html = '<button class="shop-row' + (ok ? "" : " cant") + '" data-gamble="1"' + (ok ? "" : " disabled") +
+      ' title="' + (full ? "Pack full" : P.gold >= cost ? "One coin, one maybe" : "Not enough gold") + '">' +
+      '<span class="shop-glyph" style="color:#d9a2ff">&#127922;</span>' +
+      '<span class="shop-name">GAMBLE<em>one item from these depths — identified, rarity rolled fresh</em></span>' +
+      '<span class="shop-price">' + cost + " g</span></button>";
+    if (GAME.gamblePity > 0) {
+      html += '<div class="gamble-pity">' + (GAME.gamblePity >= 9
+        ? "The dice are warm — the next coin is <b>guaranteed rare</b>."
+        : "Odds grow keener: " + GAME.gamblePity + "/10 — a rare is coming.") + "</div>";
+    }
+    e.gambleRows.innerHTML = html;
+    let fh = "";
+    if (GAME.gambleFinds.length) {
+      fh = '<div class="shop-divider"><span>RECENT FINDS</span><em>the peddler remembers</em></div>';
+      for (const f of GAME.gambleFinds) {
+        fh += '<div class="gamble-find"><span style="color:' + RARITY_COLOR[f.rarity] + '">' + f.name +
+          "</span><em>" + slotLabelOf(f) + " · iLvl " + f.ilvl + "</em></div>";
+      }
+    }
+    e.gambleFinds.innerHTML = fh;
   },
 
   // ---------- B-018: the Wandering Shrine's wares ----------
@@ -713,6 +756,52 @@ function closeShop() {
   UI.showScreen("none");
   UI.hideTooltip();
   AudioEngine.sfx.uiClick();
+}
+
+// ---------- B-095: The Odds Peddler ----------
+// A second wanderer (depths 2 & 6): gold in, a random item from these
+// depths out. Same frozen-state contract as the shop. The pity of ten
+// coins guarantees a rare — the odds are cruel, not arbitrary. Finds
+// arrive identified (recorded judgment: the payoff is instant; the
+// identify loop keeps its own mystery for drops).
+function gambleCost() {
+  return Math.round((25 + GAME.depth * 15) * tierOf(GAME.tier).gold);
+}
+function openGamble() {
+  if (GAME.state !== "playing") return;
+  GAME.mapOpen = false;
+  GAME.state = "gamble";
+  UI.showScreen("gamble");
+  AudioEngine.sfx.uiClick();
+}
+function closeGamble() {
+  if (GAME.state !== "gamble") return;
+  GAME.state = "playing";
+  UI.showScreen("none");
+  UI.hideTooltip();
+  AudioEngine.sfx.uiClick();
+}
+function gambleOnce() {
+  if (GAME.state !== "gamble") return;
+  const cost = gambleCost();
+  if (P.gold < cost) { UI.toast("The peddler shakes his head — not enough gold"); return; }
+  if (P.inv.length >= INV_MAX) { UI.toast("Pack full — the peddler cannot hand over more"); return; }
+  P.gold -= cost;
+  AudioEngine.sfx.gold();
+  const pityCoin = GAME.gamblePity >= 9; // the tenth dry coin lands rare
+  const it = rollItem(lootDepth(GAME.depth), pityCoin ? "rare" : null);
+  it.unid = false; // identified reveal
+  P.inv.push(it);
+  if (pityCoin) GAME.gamblePity = 0;
+  else if (it.rarity === "rare" || it.rarity === "unique" || it.rarity === "set") GAME.gamblePity = 0;
+  else GAME.gamblePity++;
+  GAME.gambleFinds.unshift(it);
+  if (GAME.gambleFinds.length > 6) GAME.gambleFinds.pop();
+  AudioEngine.sfx.pickup(it.rarity);
+  UI.toast("The peddler's find: " + it.name, RARITY_COLOR[it.rarity]);
+  UI.updateGamble();
+  UI.updateTop();
+  UI.updateInv();
 }
 
 // B-011: player-facing cause-of-death line from a ledger record

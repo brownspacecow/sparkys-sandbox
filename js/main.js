@@ -21,6 +21,8 @@ const GAME = {
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
   combatHeat: 0, // B-010: recent-bloodshed heat (0..1), decays ~3 s — feeds the combat audio bed
   shrineSeen: false, // B-018: the shrine's greeting has fired this run
+  peddlerSeen: false, // B-095: the peddler's greeting has fired this visit
+  gamblePity: 0, gambleFinds: [], // B-095: dry-streak pity + recent finds (panel display)
   lastRunRec: null, // B-011: the ledger record for the run that just ended
   dun: null,
   fade: null, // {phase:"out"|"in", t, to}
@@ -116,9 +118,10 @@ function newRun(classId, mode) {
   P.invulnT = 0; P.hitFlash = 0; // B-075: the death screen stops updatePlayer, so the fatal blow's
   // i-frames (0.5 s, set on the killing frame) and hitFlash FREEZE there — without this reset
   // they ride into the next run: a fresh run started with up to 0.5 s of spawn invulnerability.
-  P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
+  P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; P.peddlerWalk = false; // B-011/B-018/B-095
   P.descendOnArrival = false; // B-034: a fresh run starts at the entry, not on a stair order
   GAME.shrineSeen = false; GAME.lastRunRec = null; // B-011/B-018
+  GAME.peddlerSeen = false; GAME.gamblePity = 0; GAME.gambleFinds = []; // B-095
   GAME.pendingHoard = null; // B-047: hygiene — a hoard stashed mid-promotion can never leak into a fresh run
   projectiles = []; particles = []; texts = []; groundItems = []; groundGold = [];
   bloodDecals = [];
@@ -173,6 +176,23 @@ function loadDepth(d) {
     // B-021: a returning shrine re-announces itself on the new depth
     if (GAME.dun.shrine && d > 1) GAME.shrineSeen = false;
   }
+  // B-095: the Odds Peddler wanders a different beat than the shrine —
+  // depths 2 & 6 (found, not fished for). Same placement rules: 2.5-11
+  // tiles from the entry, clear of the stair. Re-announces each visit.
+  GAME.dun.peddler = null;
+  if (d === 2 || d === 6) {
+    const e = GAME.dun.entry;
+    const cands = [];
+    for (const idx of GAME.dun.floorTiles) {
+      const x = (idx % GAME.dun.w) + 0.5, y = Math.floor(idx / GAME.dun.w) + 0.5;
+      const de = dist2(x, y, e.x + 0.5, e.y + 0.5);
+      if (de < 6.25 || de > 121) continue; // 2.5..11 tiles from the entry
+      if (dist2(x, y, GAME.dun.stairs.x + 0.5, GAME.dun.stairs.y + 0.5) < 9) continue;
+      cands.push({ x, y });
+    }
+    if (cands.length) GAME.dun.peddler = pick(cands);
+    if (GAME.dun.peddler) GAME.peddlerSeen = false;
+  }
   AudioEngine.setZone(zoneIndex(d)); // B-006: the ambient drone shifts with the biome
   spawnMonsters(GAME.dun, d);
   // B-005: boss depths — the warden stands upon the stair and the stair is
@@ -194,7 +214,7 @@ function loadDepth(d) {
   P.pickupItem = null; // B-007: the choir descends; so does the loot order — reset
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
   P.invulnT = 0; P.hitFlash = 0; // B-075: clean slate — descending mid-i-frame no longer carries the frames onto the new floor
-  P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
+  P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; P.peddlerWalk = false; // B-011/B-018/B-095
   P.descendOnArrival = false; // B-034: every floor's stair waits for a click
   GAME.combatHeat = 0; // B-010: tension resets with the floor
   // B-003: the choir descends with you — reposition minions around the entry
@@ -416,6 +436,23 @@ function handleInput() {
         return;
       }
     }
+    // B-095: the Odds Peddler — same click contract as the shrine (46px
+    // screen radius; walk-to when out of reach; act-at-once when on top of him)
+    const pd = GAME.dun.peddler;
+    if (pd) {
+      const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
+      const plx = isoX(pd.x, pd.y) + vox, pdy = isoY(pd.x, pd.y) + voy - 16;
+      const ddx = plx - Input.leftClick.px, ddy = pdy - Input.leftClick.py;
+      if (ddx * ddx + ddy * ddy < 46 * 46) {
+        Input.leftClick = null;
+        if (dist2(pd.x, pd.y, P.x, P.y) <= 2.6 * 2.6) { openGamble(); return; }
+        P.target = null; P.pickupItem = null; P.descendOnArrival = false;
+        P.shopWalk = false; P.peddlerWalk = false; // B-053/B-095: replace any NPC walk
+        const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(pd.x), Math.floor(pd.y));
+        if (path.length) { P.path = path; P.peddlerWalk = true; }
+        return;
+      }
+    }
     // B-007: ground gear is click-pickup (D2-style) — hit-test items first,
     // so a click on loot never doubles as a move/attack order
     // B-079: the hit-test is the shared groundItemUnderCursor rule — the hover
@@ -429,7 +466,7 @@ function handleInput() {
         // out of reach — walk over and claim it on arrival
         P.target = null;
         P.descendOnArrival = false; // B-034: a new path order replaces the stair walk
-        P.shopWalk = false; // B-053: ...and the shrine walk
+        P.shopWalk = false; P.peddlerWalk = false; // B-053/B-095: ...and the shrine/peddler walks
         const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
         if (path.length) { P.pickupItem = bestG; P.path = path; }
         else if (dist2(bestG.x, bestG.y, P.x, P.y) <= PICKUP_RANGE * PICKUP_RANGE) pickupGroundItem(bestG);
@@ -453,14 +490,14 @@ function handleInput() {
       P.path = [];
       P.pickupItem = null; // B-007: a new order cancels any walk-to-pickup
       P.descendOnArrival = false; // B-034: ...and any walk-to-stair
-      P.shopWalk = false; // B-053: ...and any walk-to-shrine
+      P.shopWalk = false; P.peddlerWalk = false; // B-053/B-095: ...and any walk-to-shrine/peddler
     } else if (GAME.dun && tileTypeAt(GAME.dun, Math.floor(w.x), Math.floor(w.y)) === T.STAIRS_DOWN) {
       // B-034: the stair is a CLICK order now — walk over and descend on
       // arrival; standing on it while already there acts at once.
       P.target = null;
       P.pickupItem = null;
       P.descendOnArrival = false;
-      P.shopWalk = false; // B-053: a stair order replaces the shrine walk
+      P.shopWalk = false; P.peddlerWalk = false; // B-053/B-095: a stair order replaces the NPC walks
       if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
         tryDescend();
       } else {
@@ -473,7 +510,7 @@ function handleInput() {
       P.target = null;
       P.pickupItem = null; // B-007
       P.descendOnArrival = false; // B-034: a plain move order replaces the stair walk
-      P.shopWalk = false; // B-053: ...and the shrine walk
+      P.shopWalk = false; P.peddlerWalk = false; // B-053/B-095: ...and the shrine/peddler walk
       let dest = { x: Math.floor(w.x), y: Math.floor(w.y) };
       if (isSolid(GAME.dun, dest.x, dest.y)) {
         const near = nearestWalkable(GAME.dun, dest.x, dest.y, 8);
@@ -524,7 +561,8 @@ function handleGlobalKeys() {
     return;
   }
   // B-018: the shop panel owns the screen — I/esc/P/Tab all close it
-  if (GAME.state === "shop") {
+  // B-095: ...and so does the peddler's table (same frozen-state contract)
+  if (GAME.state === "shop" || GAME.state === "gamble") {
     // B-086: M mutes here too — the HUD (and its mute button) stays visible in
     // the shop (showScreen), and B-070's rule is that EVERY mute path syncs the
     // indicator. Before, the shop branch never consumed KeyM: the flag sat in
@@ -533,7 +571,7 @@ function handleGlobalKeys() {
     if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); UI.syncMute(); }
     if (k.KeyI || k.Escape || k.KeyP || k.Tab) {
       k.KeyI = k.Escape = k.KeyP = k.Tab = false;
-      closeShop();
+      if (GAME.state === "shop") closeShop(); else closeGamble();
     }
     return;
   }
@@ -592,7 +630,7 @@ function frame(now) {
   }
   if (!GAME.dun) return;
 
-  if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "paused" || GAME.state === "shop") handleGlobalKeys(); // B-018: shop is a frozen state too
+  if (GAME.state === "playing" || GAME.state === "inv" || GAME.state === "paused" || GAME.state === "shop" || GAME.state === "gamble") handleGlobalKeys(); // B-018/B-095: shop and the peddler's table are frozen states too
 
   if (GAME.state === "playing") {
     if (GAME.hitStop > 0) {

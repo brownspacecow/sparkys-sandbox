@@ -301,17 +301,23 @@
     letter-spacing:.06em;margin-top:-6px;min-height:1em}
 
   /* ---------- B-018: the Wandering Shrine's wares ---------- */
-  #shop-panel{position:fixed;top:42px;left:50%;transform:translateX(-50%); /* B-021: top-anchored so a tall bench never reaches the skill bar */
+  /* B-095: the peddler's table shares the shrine panel's chrome (selectors extended) */
+  #shop-panel, #gamble-panel{position:fixed;top:42px;left:50%;transform:translateX(-50%); /* B-021: top-anchored so a tall bench never reaches the skill bar */
     width:min(440px,92vw);background:linear-gradient(180deg,#161020,#100c16);
     border:1px solid #3a3048;border-radius:12px;padding:18px 20px;z-index:9;
     box-shadow:0 24px 80px rgba(0,0,0,.8);max-height:calc(100vh - 180px);overflow-y:auto} /* B-021: scrolls on short viewports (cycle-19 lesson) */
-  #shop-panel h2{font-family:Georgia,serif;color:var(--gold);font-size:1.02rem;
+  #shop-panel h2, #gamble-panel h2{font-family:Georgia,serif;color:var(--gold);font-size:1.02rem;
     letter-spacing:.12em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-  #shop-panel .shop-title{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.10em} /* B-021: shrinks before it can overflow (the header used to push the close button 4px past the panel edge) */
-  #shop-gold{color:#e8c34d;font-size:.85rem;letter-spacing:.04em;margin-left:auto;white-space:nowrap}
-  #shop-close{pointer-events:auto;cursor:pointer;background:none;border:1px solid var(--line);
+  #shop-panel .shop-title, #gamble-panel .shop-title{white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;letter-spacing:.10em} /* B-021: shrinks before it can overflow (the header used to push the close button 4px past the panel edge) */
+  #shop-gold, #gamble-gold{color:#e8c34d;font-size:.85rem;letter-spacing:.04em;margin-left:auto;white-space:nowrap}
+  #shop-close, #gamble-close{pointer-events:auto;cursor:pointer;background:none;border:1px solid var(--line);
     color:var(--dim);border-radius:6px;padding:3px 10px;font-size:.75rem;white-space:nowrap}
-  #shop-close:hover{color:var(--text);border-color:var(--gold-dim)}
+  #shop-close:hover, #gamble-close:hover{color:var(--text);border-color:var(--gold-dim)}
+  /* B-095: the pity meter + recent finds */
+  .gamble-pity{margin-top:10px;font-size:.72rem;color:#d9a2ff;font-style:italic;line-height:1.5}
+  .gamble-pity b{color:#ffe9a8;font-style:normal}
+  .gamble-find{display:flex;justify-content:space-between;gap:10px;padding:3px 2px;font-size:.76rem}
+  .gamble-find em{font-style:normal;color:#57506a;font-size:.64rem;white-space:nowrap}
   #shop-rows{display:flex;flex-direction:column;gap:8px}
   .shop-row{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:12px;
     background:rgba(8,6,12,.5);border:1px solid var(--line);border-radius:8px;
@@ -472,6 +478,13 @@
   <div class="shop-divider"><span>SALVAGE</span><em>break unwanted gear into gold — click twice to confirm</em></div>
   <div id="salvage-list"></div>
   <div class="shop-hint">Gold earned by the blade buys the fuel for the next descent. The shrine wanders — it waits at the threshold, and again on the fourth depth, before the first warden. It never haggles.</div>
+</div>
+
+<div id="gamble-panel" class="hidden">
+  <h2><span class="shop-title">The Odds Peddler</span> <span id="gamble-gold">0 g</span><button id="gamble-close">leave [esc]</button></h2>
+  <div id="gamble-rows"></div>
+  <div id="gamble-finds"></div>
+  <div class="shop-hint">"Every coin buys a maybe," says the peddler, and never says more. Finds arrive identified; the pity of ten coins guarantees a rare. He wanders — second depth and sixth — and his odds are the depths' own.</div>
 </div>
 
 <div id="banner"></div>

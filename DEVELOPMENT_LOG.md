@@ -7122,3 +7122,70 @@ it should confirm; audio sign-off — human ears; balance via death
 telemetry once real runs accumulate). New watch item: the transient
 banner×bossbar phone overlap. The gate stays the standing pre-ship
 practice.
+
+---
+
+## Cycle 69 — 2026-12-14 — B-095: The Odds Peddler — a gambling NPC (USER REQUEST)
+
+**Changed:**
+- **User request:** "include a npc you can find that allows you to gamble
+  items." A second wanderer joins the Wandering Shrine: **The Odds
+  Peddler**, found at depths 2 & 6 (the shrine keeps 1 & 4 — found, not
+  fished for). Click him and gold buys a random item from the current
+  depths.
+- **Placement (main.js loadDepth):** the shrine's seeded rules exactly —
+  2.5-11 tiles from the entry, clear of the stair, on floor tiles.
+  `GAME.dun.peddler`, re-announced per visit (`GAME.peddlerSeen`, reset in
+  newRun/loadDepth alongside the shrine's flags).
+- **World presence (render.js):** `drawPeddler` — hooded amethyst figure,
+  coin-glint eyes, three spinning gold coins orbiting his head, own light
+  hole (130px, flickering), depth-sorted floor fixture, proximity label
+  "The Odds Peddler — click to gamble" within 2.6 tiles. Map (map.js):
+  amethyst diamond marker + legend entry, explored-gated like the shrine's.
+- **Interaction (main.js handleInput + world.js):** the shrine's click
+  contract — 46px screen hit-test, act-at-once within 2.6 tiles, walk-to
+  otherwise (`P.peddlerWalk`, cancelled at all four B-053 sites, arrival
+  opens the table via the same followPath hook). Announcement toast within
+  8 tiles, once per visit.
+- **The table (ui.js + index.html):** `#gamble-panel` shares the shrine
+  panel's chrome (CSS selectors extended, pity/finds styles added). One
+  GAMBLE button — price `(25 + depth*15) * tierOf(tier).gold` (55g at
+  depth 2 Normal) — a pity meter ("Odds grow keener: N/10" → "the next
+  coin is GUARANTEED rare" at 9), and a RECENT FINDS list (last six,
+  rarity-colored). Frozen state "gamble" mirrors "shop" (world pauses,
+  HUD stays visible, I/Esc/P/Tab close, M mutes with the B-086 sync).
+- **The gamble (ui.js gambleOnce):** gold check → pack-full check →
+  `rollItem(lootDepth(GAME.depth))` (NG+ tier/crown scaling rides free) →
+  **identified reveal** (recorded judgment: the payoff is instant; drops
+  keep the identify mystery). Pity: the tenth dry coin lands rare; any
+  rare+ resets the streak. `gold()` sfx on payment, `pickup(rarity)` on
+  the reveal. Guards: broke + full-pack toasts, button disabled state.
+
+**Bug found & fixed mid-cycle:** the frame loop's handleGlobalKeys gate
+enumerated playing/inv/paused/shop — **gamble was missing**. An Esc set
+during the table went unconsumed, leaked into the next playing frame, and
+pauseGame() ate it — the game paused itself. The first test run caught it
+as three cascading failures (Esc close, walk-to, shrine regression — the
+last read state "paused"). One-line gate fix; all three re-verified green.
+
+**Results (headless playtest, 0 JS errors):**
+- Placement: depths 2 & 6 placed (entryDist 9.1 / 8.5 — inside 2.5-11;
+  stairsDist 24.8 / 34.4; walkable); depths 1/5/10 null ✓.
+- Announcement toast + peddlerSeen ✓. Open paths: act-at-once ✓ and
+  walk-to (5 tiles, path 5, arrival auto-opened) ✓.
+- Gamble: 1000→945 (55g at depth 2), identified item in pack, finds DOM
+  row ✓. Pity coin: rarity rare, pity reset ✓. Guards: broke (gold held) +
+  pack-full (gold/inv held) ✓. Finds cap 6 over 8 gambles ✓.
+- Close: button ✓, Esc ✓ (consumed — no leak), I-key ✓.
+- Shrine regression: depth-1 shop opens + Esc closes ✓.
+- node --check clean, 18 files. Screenshots: world (label + coins + glow)
+  and table (button + pity + finds) — clean-state captures (the first two
+  attempts were contaminated by an idle-player death and the pause leak;
+  cleared-floor + invuln photos are the real ones).
+
+**Follow-ups recorded:** B-096 candidate — soak.js visits the shrine via
+shopWalk; extend it to the peddler (walk + open + one gamble when
+affordable) so the autonomous gate exercises B-095 at scale.
+
+**Next priorities:** real-device pass (the standing next-evidence source),
+B-096 soak coverage, B-031 per-champion inspect (needs signal).
