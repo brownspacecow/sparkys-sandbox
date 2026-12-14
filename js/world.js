@@ -13,7 +13,7 @@ const P = {
   runes: {},                              // B-007b: held runes by id (rune pouch)
   setCounts: {},                          // B-023: worn pieces per set id (recalcStats-owned)
   equip: null, inv: [],
-  stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
+  stats: { maxHp: 55, maxMp: 30, dmgMin: 2, dmgMax: 5, fireMin: 0, fireMax: 0, frostMin: 0, frostMax: 0, shockMin: 0, shockMax: 0, resFire: 0, resFrost: 0, resShock: 0, def: 0, crit: 5, spd: 4.3, lifesteal: 0 },
   path: [], target: null, repathT: 0,
   attackCd: 0, attackCdMax: 0, swingT: 0, swingDir: 1, // attackCdMax: the cd the last swing ACTUALLY used (B-055: Rending Flurry swings faster than the button's base cd — the overlay must read the truth)
   boltCd: 0, novaCd: 0,
@@ -51,12 +51,19 @@ function recalcStats() {
   let dmgMax = b.dmg[1] + (P.level - 1) * b.dmgMaxLvl;
   let def = 0, crit = b.crit, spd = b.spd, lifesteal = 0;
   let fireMin = 0, fireMax = 0, dmgP = 0;
+  let frostMin = 0, frostMax = 0, shockMin = 0, shockMax = 0; // B-098
+  let resFire = 0, resFrost = 0, resShock = 0; // B-098
   for (const slot of EQUIP_SLOTS) {
     const it = eq[slot];
     if (!it) continue;
     const s = it.stats;
     if (s.dmgMin != null) { dmgMin += s.dmgMin; dmgMax += s.dmgMax; }
     if (s.fireMin != null) { fireMin += s.fireMin; fireMax += s.fireMax; }
+    if (s.frostMin != null) { frostMin += s.frostMin; frostMax += s.frostMax; } // B-098
+    if (s.shockMin != null) { shockMin += s.shockMin; shockMax += s.shockMax; } // B-098
+    if (s.resFire) resFire += s.resFire; // B-098
+    if (s.resFrost) resFrost += s.resFrost; // B-098
+    if (s.resShock) resShock += s.resShock; // B-098
     if (s.def) def += s.def;
     if (s.hp) hp += s.hp;
     if (s.mp) mp += s.mp;
@@ -81,6 +88,11 @@ function recalcStats() {
       const s = bn.stats;
       if (s.dmgMin != null) { dmgMin += s.dmgMin; dmgMax += s.dmgMax; }
       if (s.fireMin != null) { fireMin += s.fireMin; fireMax += s.fireMax; }
+      if (s.frostMin != null) { frostMin += s.frostMin; frostMax += s.frostMax; } // B-098
+      if (s.shockMin != null) { shockMin += s.shockMin; shockMax += s.shockMax; } // B-098
+      if (s.resFire) resFire += s.resFire; // B-098
+      if (s.resFrost) resFrost += s.resFrost; // B-098
+      if (s.resShock) resShock += s.resShock; // B-098
       if (s.def) def += s.def;
       if (s.hp) hp += s.hp;
       if (s.mp) mp += s.mp;
@@ -96,6 +108,13 @@ function recalcStats() {
     dmgMin: Math.max(1, Math.round(dmgMin * mult)),
     dmgMax: Math.max(1, Math.round(dmgMax * mult)),
     fireMin, fireMax, def, crit, spd, lifesteal,
+    // B-098: frost/shock ride fire's contract (raw — the element is its own
+    // payoff, not a dmgP multiplier target); resistances cap at 75% (D2's
+    // ceiling — stacking past it is greedy, not smart)
+    frostMin, frostMax, shockMin, shockMax,
+    resFire: Math.min(75, Math.round(resFire)),
+    resFrost: Math.min(75, Math.round(resFrost)),
+    resShock: Math.min(75, Math.round(resShock)),
   };
   P.hp = Math.min(P.hp, P.stats.maxHp);
   P.mp = Math.min(P.mp, P.stats.maxMp);
@@ -230,7 +249,9 @@ function playerDamageRoll() {
   const crit = chance(P.stats.crit / 100);
   if (crit) dmg = Math.round(dmg * 1.8);
   const fire = P.stats.fireMax > 0 ? randInt(P.stats.fireMin, P.stats.fireMax) : 0;
-  return { total: dmg + fire, phys: dmg, fire, crit };
+  const frost = P.stats.frostMax > 0 ? randInt(P.stats.frostMin, P.stats.frostMax) : 0; // B-098
+  const shock = P.stats.shockMax > 0 ? randInt(P.stats.shockMin, P.stats.shockMax) : 0; // B-098
+  return { total: dmg + fire + frost + shock, phys: dmg, fire, frost, shock, crit };
 }
 
 function tryStrike(dun) {
@@ -266,10 +287,10 @@ function tryStrike(dun) {
     const dealt = phys + fire;
     GAME.hitStop = Math.max(GAME.hitStop, roll.crit ? 0.045 : 0.02);
     damageMonster(m, dealt, isBone
-      ? { crit: roll.crit } // no burn DoT — the choir does blunt damage
+      ? { crit: roll.crit, frost: roll.frost > 0, shock: roll.shock > 0 } // no burn DoT — the choir does blunt damage (B-098: frost/shock still ride the staff as element flags)
       // B-009 Sear ignites unconditionally — it is the fire-identity form and
       // its burns must read true even on a pure-phys blade (fire=0 roll)
-      : { crit: roll.crit, fire: sear || fire > 0, burnDps: (2 + P.level * 0.5) * (sear ? 2 : 1) });
+      : { crit: roll.crit, fire: sear || fire > 0, frost: roll.frost > 0, shock: roll.shock > 0, burnDps: (2 + P.level * 0.5) * (sear ? 2 : 1) });
     addText(m.x, m.y - m.r - 0.35, String(dealt),
       roll.crit ? "#ffe14d" : fire > 0 ? "#ff9a4d" : isBone ? "#d8d2b8" : "#e8e2d0", roll.crit);
     if (P.stats.lifesteal > 0) {
@@ -306,6 +327,7 @@ function castBolt(aimX, aimY) {
         vx: Math.cos(aa) * 11, vy: Math.sin(aa) * 11,
         r: 0.22, life: 1.4, dmg: Math.max(1, Math.round((roll.total + 2) * 0.75)),
         from: "player", fire: true, crit: roll.crit, // B-064: every bolt carries its own roll's crit
+        frost: roll.frost > 0, shock: roll.shock > 0, // B-098: the bolt carries the roll's elements
       });
     }
     return;
@@ -315,6 +337,7 @@ function castBolt(aimX, aimY) {
     x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,
     vx: Math.cos(a) * 11, vy: Math.sin(a) * 11,
     r: 0.22, life: 1.4, dmg: roll.total + 2, from: "player", fire: true,
+    frost: roll.frost > 0, shock: roll.shock > 0, // B-098: the bolt carries the roll's elements
     crit: roll.crit, // B-064: the crit roll was always baked into the damage;
     // this is what makes it READ as a crit (crit sfx, fat blood burst, gold pop)
   };
@@ -386,6 +409,7 @@ function fireShot(aimX, aimY) {
     vx: Math.cos(a) * 13, vy: Math.sin(a) * 13,
     r: 0.2, life: 0.95, dmg: roll.total + 1,
     from: "player", fire: false, arrow: true, basic: true, crit: roll.crit,
+    frost: roll.frost > 0, shock: roll.shock > 0, // B-098: element gear rides the arrow
   };
   if (v && v.id === "keenshot" && !roll.crit && chance(0.15)) {
     // B-025 Keenshot: the Eye's precision re-rolls a crit on top of the
@@ -427,6 +451,7 @@ function castVolley(aimX, aimY) {
       r: 0.2, life: 0.85,
       dmg: Math.max(1, Math.round((roll.total + 2) * pct)),
       from: "player", fire: false, arrow: true, kb, crit: roll.crit,
+      frost: roll.frost > 0, shock: roll.shock > 0, // B-098
     });
   }
 }
@@ -511,7 +536,7 @@ function drinkPotion(which) {
   UI.updateBelt();
 }
 
-function hurtPlayer(dmg, src) {
+function hurtPlayer(dmg, src, elem, elemFrac) {
   if (!P.alive) return;
   if (P.invulnT > 0) {
     // B-035: an absorbed blow still READS as a blow — pale spark + clank so
@@ -520,7 +545,22 @@ function hurtPlayer(dmg, src) {
     AudioEngine.sfx.boneBlock();
     return;
   }
-  const reduced = Math.max(1, Math.round(dmg * (1 - P.stats.def / (P.stats.def + 60))));
+  // B-098: the elemental split — resistance softens ONLY the elemental
+  // portion of a blow; the physical half still answers to Defense. Legacy
+  // 2-arg calls (elem undefined) take the pure-physical path, unchanged.
+  let physPart = dmg, elemPart = 0;
+  if (elem && elemFrac > 0) {
+    elemPart = dmg * elemFrac;
+    physPart = dmg - elemPart;
+  }
+  const defRed = 1 - P.stats.def / (P.stats.def + 60);
+  let reduced = physPart * defRed;
+  if (elemPart > 0) {
+    const resKey = elem === "fire" ? "resFire" : elem === "frost" ? "resFrost" : "resShock";
+    const res = Math.min(75, P.stats[resKey] || 0) / 100;
+    reduced += elemPart * defRed * (1 - res);
+  }
+  reduced = Math.max(1, Math.round(reduced));
   // B-003: Bone Armor plates absorb damage before life does
   let absorbed = 0;
   // B-065: the shroud's state is captured BEFORE the plate absorbs — the hit
@@ -560,7 +600,11 @@ function hurtPlayer(dmg, src) {
       const kd = Math.hypot(kdx, kdy) || 1;
       moveWithCollision(P, (kdx / kd) * 0.34, (kdy / kd) * 0.34, P.r, GAME.dun);
     }
-    addText(P.x, P.y - 0.9, "-" + thru, "#ff4d6b", false);
+    // B-098: elemental blows read in their own color — the player learns
+    // "cyan means frost, yellow means shock" before reading a single tooltip
+    const elemCol = elem === "fire" ? "#ff9a4d" : elem === "frost" ? "#9fd8ff" : elem === "shock" ? "#ffe14d" : "#ff4d6b";
+    addText(P.x, P.y - 0.9, "-" + thru, elemCol, false);
+    if (elemPart > 0) sparkBurst(P.x, P.y - 0.4, elemCol);
     AudioEngine.sfx.playerHurt();
     shakeCamera(0.42);
     bloodBurst(P.x, P.y, 10);
@@ -677,10 +721,11 @@ function updateProjectiles(dt, dun) {
         if (b.hitSet && b.hitSet.has(m)) continue; // B-009: pierce bolts don't re-hit
         const rr = b.r + m.r;
         if (dist2(b.x, b.y, m.x, m.y) < rr * rr) {
-          damageMonster(m, b.dmg, { fire: b.fire, burnDps: 2 + P.level * 0.4, crit: b.crit });
+          damageMonster(m, b.dmg, { fire: b.fire, frost: b.frost, shock: b.shock, burnDps: 2 + P.level * 0.4, crit: b.crit });
           // B-025: arrows read silver (gold on crit); fire bolts keep their ember orange
+          // B-098: frost/shock gear tints the number (crit stays king)
           addText(m.x, m.y - m.r - 0.35, String(b.dmg),
-            b.crit ? "#ffe14d" : b.arrow ? "#cfe0f0" : "#ff9a4d", !!b.crit);
+            b.crit ? "#ffe14d" : b.frost ? "#9fd8ff" : b.shock ? "#fff2a0" : b.arrow ? "#cfe0f0" : "#ff9a4d", !!b.crit);
           if (b.kb) { // B-025: heavy arrows shove — away from the bow
             const kd = Math.hypot(m.x - P.x, m.y - P.y) || 1;
             m.vx += ((m.x - P.x) / kd) * b.kb;
@@ -713,7 +758,7 @@ function updateProjectiles(dt, dun) {
       let hit = false;
       if (P.alive) {
         const rr = b.r + P.r;
-        if (dist2(b.x, b.y, P.x, P.y) < rr * rr) { hurtPlayer(b.dmg, b.owner); hit = true; } // B-011: arrows carry their archer
+        if (dist2(b.x, b.y, P.x, P.y) < rr * rr) { hurtPlayer(b.dmg, b.owner, b.elem, b.ef); hit = true; } // B-011: arrows carry their archer; B-098: their element
       }
       if (!hit) {
         for (const s of minions) {
@@ -1140,7 +1185,7 @@ function updatePlayer(dt, dun) {
   // behind the 88% opaque map (monsters still swing) contradicts that intent.
   const jm = Math.hypot(Input.joystick.x, Input.joystick.y);
   if (jm > 0.15 && !GAME.mapOpen) {
-    P.path = []; P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; // B-034/B-053: steering cancels the stair + shrine walks
+    P.path = []; P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.peddlerWalk = false; // B-034/B-053/B-099: steering cancels the stair + shrine + peddler walks (B-097 taken by the belt fix, B-098 by the elemental work — a concurrent-session note)
     let wx = (Input.joystick.x / TW2 + Input.joystick.y / TH2) / 2;
     let wy = (Input.joystick.y / TH2 - Input.joystick.x / TW2) / 2;
     const wm = Math.hypot(wx, wy) || 1;

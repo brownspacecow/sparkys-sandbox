@@ -7229,3 +7229,93 @@ B-096 soak coverage, B-031 per-champion inspect (needs signal).
 **Next priorities:** real-device pass (the standing next-evidence source),
 B-096 soak coverage (peddler visit + gamble), B-031 per-champion inspect
 (needs signal).
+
+---
+
+## Cycle 71 — 2026-12-14 — B-098: elemental damage & resistances (USER REQUEST)
+
+**Changed:**
+- **User request:** "introduce elemental damages and elemental resistances.
+  stacking items with resistances should be a key mechanic of beating the
+  harder dificulties."
+- **The triad:** FIRE / FROST / SHOCK join physical. Fire half-existed
+  (fireMin/fireMax affixes, Emberheart, the Ashen Court set, the Ember Rune,
+  Sear/Pyre/Immolate Nova); frost and shock generalize the same contract,
+  and resistances are the new defensive axis.
+- **Design backbone — the rider SPLITS, never adds:** a monster's damage is
+  divided into a physical part and an elemental part (the tier's `elem`
+  fraction). The split changes NO totals on Normal (frac 0 → the legacy
+  physical path, byte-identical), and resistance only ever REDUCES the
+  elemental part. Hard tiers therefore "feel" cruelesser through the split
+  (more of your damage becomes resistable-but-deadly), not through inflated
+  numbers — and stacking resist gear is exactly the counter the request asked
+  for.
+- **Tier fractions (monsters.js TIERS + tierOf):** Normal 0 — except Cinder
+  Imps, which always chip 25% fire (the name is the warning; it teaches the
+  mechanic at depth 1). Torment 45%, Hell 75%, +5% per Clock (cap 90%).
+  Wardens floor at 35% on every tier (the first boss teaches resistance);
+  the King's ember rain is fire ≥ 50%; storm champion auras are 100% shock.
+- **Type elements:** husk/imp fire, rattler frost, brute shock; whisperer
+  frost, king fire (the King's #ff8a3d already said so).
+- **Player side (world.js):** playerDamageRoll now rolls fire+frost+shock on
+  top of phys (total = sum — consistent by construction); every player
+  projectile (bolt, scattershot, arrow, volley) carries its roll's element
+  flags; melee passes them to damageMonster for tinted hit sparks; damage
+  numbers tint (frost cyan #9fd8ff, shock yellow #fff2a0; crit stays king).
+  hurtPlayer(dmg, src, elem, elemFrac) splits and applies resistance
+  (cap 75%) to the elemental part only; defense still answers the physical
+  part; legacy 2-arg calls take the unchanged physical path. Elemental blows
+  land with element-colored numbers + sparks.
+- **Champion auras (monsters.js):** the fire aura's burn DoT is now softened
+  by fire resistance (the ring you can read is the ring you can resist);
+  storm aura zaps are fully resistible shock.
+- **Stacking surfaces (items.js + ui.js):**
+  - 5 new affixes: resists (Tempered/of the Hearth, Insulated/of the Glacier,
+    Grounded/of the Storm — 8-20%, minDepth 2, a little ahead of the threat)
+    and damage elements (Chilled/of Rime, Charged/of Sparks — 2-6, minDepth 3,
+    mirroring fire's Ember/of Cinders).
+  - 3 elemental uniques: The Last Furnace (chest, +22% fire resist),
+    The Frozen Hour (amulet, +18% frost resist + frost damage), Eye of the
+    Tempest (helm, +18% shock resist + shock damage + crit).
+  - 5 new runes riding the B-007b socket mechanic: hearth/glacier/storm
+    (+12% resist each) and rime/spark (+2-5 frost/shock damage) — socketed
+    resists stack with affixes and uniques toward the 75% cap.
+  - recalcStats sums frost/shock damage (raw, fire's contract) and resistances
+    (capped 75 — D2's ceiling; stacking past it is greedy, not smart).
+  - Attributes column: resist rows ALWAYS visible (even at 0% — the empty
+    slots are the invite), element-tinted when nonzero; frost/shock damage
+    rows join fire's. Comparison tooltip (B-042) gained frost/shock damage +
+    all three resist rows. itemStatLines shows them all.
+- **Tier cards** now read "· 45% of damage elemental" / "· 75% …" (the desc
+  strings carry it to the menu automatically).
+
+**Results (headless test battery, 0 JS errors):**
+- Generation (400 rolls, depth 8): frost 35 / shock 39 / resFire 40 /
+  resFrost 34 / resShock 36 items (~9% per new affix); a new unique
+  (Eye of the Tempest) dropped in the sample; tooltip lines correct.
+- Cap math: 40+40 resFire → stats 75 (capped); resFrost 30; frost 3-7; shock 2-4.
+- playerDamageRoll: 200/200 rolls carried frost+shock with gear, 0 without,
+  total = phys+fire+frost+shock always consistent.
+- hurtPlayer split: 100 fire dmg @ 75% frac → **44 taken at 75% resist**
+  (25 phys + 18.75 resist-softened elem), 100 at 0% resist, legacy 2-arg call
+  unchanged (100); with def 60: 50 → 22 at 75% resist. Every value matched
+  the hand-computed expectation.
+- Rider fractions: normal husk 0 / imp 0.25 / torment 0.45 / hell 0.75 /
+  hell+2 clocks 0.85; spawned monsters carry their type element.
+- Rune socketing: hearth rune → item +12% fire resist, recalc picks it up.
+- Boss elements: whisperer frost, king fire.
+- UI: Attributes resist rows + comparison rows verified in-DOM and by
+  screenshot (Fire 40% / Frost 35% / Shock 20% rendered, element-tinted).
+- `node --check` clean, 18 files.
+
+**Recorded judgments:** monster elemental RESISTANCES were deliberately left
+out (the request's focus is the player's resist stack as the hard-tier
+counter; monster resists would fight the player's elemental damage instead —
+logged as B-099 candidate, gated on B-096 soak coverage + a balance pass).
+Frost aura's slow and the frost/shock "no status effect on monsters" choice
+keep the element system readable: elements on the PLAYER side are damage
+types; on the MONSTER side they are resistible damage.
+
+**Next priorities:** real-device pass (the standing next-evidence source),
+B-096 soak coverage (peddler + now elements: soak should verify a resist
+drop + a torment-tier elemental hit), B-099 candidate.

@@ -54,6 +54,14 @@ const AFFIXES = [
   { stat: "spd", pre: "Swift", suf: "of the Fox", range: [4, 12], minDepth: 2 },
   { stat: "fire", pre: "Ember", suf: "of Cinders", range: [2, 6], minDepth: 3 },
   { stat: "lifesteal", pre: "Vile", suf: "of Leeching", range: [2, 5], minDepth: 4 },
+  // B-098: the elemental triad — damage elements (minDepth 3, mirroring fire)
+  // and resistance elements (minDepth 2, a little earlier: the defensive answer
+  // should be in the pack BEFORE the hard tiers demand it)
+  { stat: "frost", pre: "Chilled", suf: "of Rime", range: [2, 6], minDepth: 3 },
+  { stat: "shock", pre: "Charged", suf: "of Sparks", range: [2, 6], minDepth: 3 },
+  { stat: "resFire", pre: "Tempered", suf: "of the Hearth", range: [8, 20], minDepth: 2 },
+  { stat: "resFrost", pre: "Insulated", suf: "of the Glacier", range: [8, 20], minDepth: 2 },
+  { stat: "resShock", pre: "Grounded", suf: "of the Storm", range: [8, 20], minDepth: 2 },
 ];
 
 const UNIQUES = [
@@ -63,6 +71,10 @@ const UNIQUES = [
   { n: "Gravebound Chains", slot: "chest", stats: { def: 11, hp: 22, lifesteal: 3 }, flavor: "Woven by the patient dead." },
   { n: "Wanderer's Last Step", slot: "boots", stats: { def: 4, spd: 14 }, flavor: "You were almost across." },
   { n: "The Ashen Vow", slot: "ring", stats: { dmgP: 15, fireMin: 2, fireMax: 5 }, flavor: "Burn them all. Swear it again." },
+  // B-098: elemental chase items — one per element, resist-forward
+  { n: "The Last Furnace", slot: "chest", stats: { def: 12, resFire: 22, hp: 15 }, flavor: "It burned so you wouldn't have to." },
+  { n: "The Frozen Hour", slot: "amulet", stats: { resFrost: 18, frostMin: 3, frostMax: 7 }, flavor: "Time stood still, and it noticed." },
+  { n: "Eye of the Tempest", slot: "helm", stats: { crit: 7, resShock: 18, shockMin: 2, shockMax: 6 }, flavor: "It blinks last." },
 ];
 
 // B-023: set pieces — named gear bound to a set. Fixed stats (no random
@@ -121,6 +133,13 @@ const RUNES = {
   gale: { n: "Rune of the Gale", glyph: "✦", color: "#8fd8ff", stats: { spd: 8 }, desc: "+8% Movement Speed" },
   ward: { n: "Rune of Warding", glyph: "■", color: "#9aa7c7", stats: { def: 5 }, desc: "+5 Defense" },
   eye: { n: "Rune of the Eye", glyph: "✚", color: "#c882ff", stats: { crit: 6 }, desc: "+6% Critical Strike" },
+  // B-098: the socket stacking game — resistance stones ride the same
+  // seat-a-rune mechanic the offense stones use (B-007b)
+  rime: { n: "Rune of Rime", glyph: "❄", color: "#9fd8ff", stats: { frostMin: 2, frostMax: 5 }, desc: "+2–5 Frost Damage" },
+  spark: { n: "Rune of Sparks", glyph: "↯", color: "#ffe14d", stats: { shockMin: 2, shockMax: 5 }, desc: "+2–5 Shock Damage" },
+  hearth: { n: "Rune of the Hearth", glyph: "▓", color: "#e86a3a", stats: { resFire: 12 }, desc: "+12% Fire Resistance" },
+  glacier: { n: "Rune of the Glacier", glyph: "❆", color: "#a8d8f0", stats: { resFrost: 12 }, desc: "+12% Frost Resistance" },
+  storm: { n: "Rune of the Storm", glyph: "ϟ", color: "#f5e663", stats: { resShock: 12 }, desc: "+12% Shock Resistance" },
 };
 const RUNE_IDS = Object.keys(RUNES);
 
@@ -157,6 +176,14 @@ function applyAffixValue(item, stat, v) {
     case "fire":
       s.fireMin = (s.fireMin || 0) + v;
       s.fireMax = (s.fireMax || 0) + v + 2;
+      break;
+    case "frost": // B-098
+      s.frostMin = (s.frostMin || 0) + v;
+      s.frostMax = (s.frostMax || 0) + v + 2;
+      break;
+    case "shock": // B-098
+      s.shockMin = (s.shockMin || 0) + v;
+      s.shockMax = (s.shockMax || 0) + v + 2;
       break;
     default:
       s[stat] = (s[stat] || 0) + v;
@@ -273,6 +300,8 @@ function itemStatLines(it) {
   const s = it.stats, lines = [];
   if (s.dmgMin != null) lines.push(`+${s.dmgMin}–${s.dmgMax} Damage`);
   if (s.fireMin != null) lines.push(`+${s.fireMin}–${s.fireMax} Fire Damage`);
+  if (s.frostMin != null) lines.push(`+${s.frostMin}–${s.frostMax} Frost Damage`); // B-098
+  if (s.shockMin != null) lines.push(`+${s.shockMin}–${s.shockMax} Shock Damage`); // B-098
   if (s.dmgP) lines.push(`+${s.dmgP}% Damage`);
   if (s.def) lines.push(`+${s.def} Defense`);
   if (s.hp) lines.push(`+${s.hp} Life`);
@@ -280,6 +309,10 @@ function itemStatLines(it) {
   if (s.crit) lines.push(`+${s.crit}% Critical Strike`);
   if (s.spd) lines.push(`+${s.spd}% Movement Speed`);
   if (s.lifesteal) lines.push(`+${s.lifesteal}% Life Steal`);
+  // B-098: resistances — the hard-tier counter, readable on every piece
+  if (s.resFire) lines.push(`+${s.resFire}% Fire Resistance`);
+  if (s.resFrost) lines.push(`+${s.resFrost}% Frost Resistance`);
+  if (s.resShock) lines.push(`+${s.resShock}% Shock Resistance`);
   // B-040: sockets belong in the tooltip — the surface players actually read.
   // (User report: "never found an item with sockets" — the rolls were fine;
   // the only surface showing them was the tiny inventory sub-line.)

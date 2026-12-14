@@ -23,7 +23,9 @@
 //  - A bot plays: hunts the nearest living monster on the depth (chase +
 //    auto-attack ride the real target AI), class-aware tap-cast skills
 //    (mobileCastSkill — the touch-button path), potions under pressure,
-//    click-pickup loot orders, shrine visits (buy + salvage), inventory
+//    click-pickup loot orders, NPC detours (B-096: shrine buy+salvage and
+//    peddler gamble — time-boxed cleared-floor visits; the descend/loot
+//    branches hold off while a visit walk is in flight), inventory
 //    management (identify / socket / equip / drop), descend orders on
 //    cleared floors (the real click-to-descend path via descendOnArrival),
 //    and Rise Again on death with class rotation + occasional dailies.
@@ -68,6 +70,9 @@ window.Soak = (function () {
     promotions: 0,
     maxCrowns: 0,         // B-045: highest GAME.crowns seen (Crown Reforges coverage)
     maxClears: 0,         // B-045: highest GAME.clears seen (NG+ ladder coverage)
+    peddlerVisits: 0,     // B-096: peddler tables opened (gamble-state entries)
+    gambles: 0,           // B-096: gambles that actually charged gold
+    shrineVisits: 0,      // B-096: shrine shops opened (shop-state entries)
     audioInit: "not-attempted",
   };
 
@@ -129,6 +134,7 @@ window.Soak = (function () {
   function resetBot() {
     B = {
       targetT: 0, skillT: 0, wanderT: 0, descendT: 0, invT: 8, mapT: 12, shopT: 6,
+      peddlerT: 6, npcHold: 0, gambleDwell: 0, gambleSeen: false, shopSeen: false, // B-096
       invDwell: 0, shopDwell: 0, deadT: 0,
       lastDepth: GAME.depth, lastKills: P.kills, progressT: 0, progressLock: false,
     };
@@ -152,6 +158,10 @@ window.Soak = (function () {
 
   function botStep() {
     const st = GAME.state;
+    // B-096: visit-edge flags — reset the moment the state leaves, so the
+    // next opening counts as a fresh visit (the counters live on S).
+    if (st !== "gamble") B.gambleSeen = false;
+    if (st !== "shop") B.shopSeen = false;
 
     if (st === "playing" && P.alive) {
       // --- potions under pressure ---
@@ -178,7 +188,7 @@ window.Soak = (function () {
         if (!tm || tm.dead || dist2(tm.x, tm.y, P.x, P.y) > 900) tm = nearestLiving(); // 30 tiles
         if (tm !== P.target) {
           P.target = tm;
-          if (tm) { P.path = []; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; }
+          if (tm) { P.path = []; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.peddlerWalk = false; } // B-096: ...and the peddler walk (B-053's soak hygiene, extended)
         }
       }
 
@@ -191,11 +201,16 @@ window.Soak = (function () {
         }
       }
 
+      // --- B-096: the NPC hold decays here. While it stands, the descend +
+      // loot branches hold off so their 1 s / 1.2 s cadences cannot overwrite
+      // an in-flight NPC walk (the shrine branch below owns the hold). ---
+      if (B.npcHold > 0) B.npcHold = Math.max(0, B.npcHold - DT);
+
       // --- descend on a cleared floor (the real click-to-descend order) ---
       B.descendT -= DT;
       if (B.descendT <= 0 && GAME.dun && GAME.dun.stairs) {
         B.descendT = 1.0;
-        if (floorCleared) {
+        if (floorCleared && B.npcHold <= 0) { // B-096: an NPC detour in flight owns the path
           const sh = GAME.dun.stairs;
           if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
             tryDescend();
@@ -250,13 +265,37 @@ window.Soak = (function () {
       }
 
       // --- shrine visit: walk it up (the real shopWalk path opens the wares) ---
+      // B-096: the visit is a TIME-BOXED detour on a CLEARED floor. The
+      // measurement that motivated it: on the pre-B-096 harness this branch
+      // fired but NEVER completed — the descend branch's 1 s stair path won
+      // every race against the walk (and on uncleared floors the target
+      // branch killed it within 0.4 s), and a 3-floor sweep logged 0
+      // openShop calls. The fix: cleared-floor only (no target branch to
+      // cancel the walk) + B.npcHold parks the descend/loot branches while
+      // the walk is in flight (capped 15 s, released on arrival — it cannot
+      // stall the descent).
       const shr = GAME.dun && GAME.dun.shrine;
       B.shopT -= DT;
-      if (shr && B.shopT <= 0 && !P.shopWalk) {
+      if (shr && floorCleared && B.npcHold <= 0 && B.shopT <= 0) {
         B.shopT = 20;
-        if (dist2(shr.x, shr.y, P.x, P.y) > 2.6 * 2.6) {
+        if (dist2(shr.x, shr.y, P.x, P.y) <= 2.6 * 2.6) {
+          openShop(); // standing on top of it — the click contract's near branch
+        } else {
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(shr.x), Math.floor(shr.y));
-          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.path = path; P.shopWalk = true; }
+          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.peddlerWalk = false; P.path = path; P.shopWalk = true; B.npcHold = 15; }
+        }
+      }
+
+      // --- B-096: the peddler's beat (depths 2 & 6) — same contract, same hold ---
+      const ped = GAME.dun && GAME.dun.peddler;
+      B.peddlerT -= DT;
+      if (ped && floorCleared && B.npcHold <= 0 && B.peddlerT <= 0) {
+        B.peddlerT = 20;
+        if (dist2(ped.x, ped.y, P.x, P.y) <= 2.6 * 2.6) {
+          openGamble(); // the act-at-once branch of the click contract
+        } else {
+          const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(ped.x), Math.floor(ped.y));
+          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.path = path; P.peddlerWalk = true; B.npcHold = 15; }
         }
       }
 
@@ -273,8 +312,25 @@ window.Soak = (function () {
       if (B.invDwell <= 0) { B.invDwell = 0.4; manageInventory(); toggleInventory(false); }
     }
     else if (st === "shop") {
+      // B-096: count the visit once; the walk's job is done — release the hold
+      if (!B.shopSeen) { B.shopSeen = true; S.shrineVisits++; B.npcHold = 0; }
       B.shopDwell -= DT;
       if (B.shopDwell <= 0) { B.shopDwell = 0.6; manageShop(); closeShop(); }
+    }
+    // B-096: the peddler's table — the shop branch's shape: count the visit
+    // once, gamble once when affordable and there is room, then close.
+    else if (st === "gamble") {
+      if (!B.gambleSeen) { B.gambleSeen = true; S.peddlerVisits++; B.npcHold = 0; }
+      B.gambleDwell -= DT;
+      if (B.gambleDwell <= 0) {
+        B.gambleDwell = 0.6;
+        if (P.gold >= gambleCost() && P.inv.length < INV_MAX) { // gambleOnce re-checks both; the pre-check keeps its toasts quiet
+          const g0 = P.gold;
+          try { gambleOnce(); } catch (e) { record("gamble", e); }
+          if (P.gold < g0) S.gambles++; // the coin charged: a real gamble landed
+        }
+        try { closeGamble(); } catch (e) { record("gamble.close", e); }
+      }
     }
     else if (st === "paused") {
       resumeGame();
@@ -519,6 +575,7 @@ window.Soak = (function () {
     S.errorCount = 0; S.errors = []; S.warns = []; S.runs = []; S.runCount = 0;
     S.maxDepth = 0; S.descents = 0; S.promotions = 0;
     S.maxCrowns = 0; S.maxClears = 0; // B-045
+    S.peddlerVisits = 0; S.gambles = 0; S.shrineVisits = 0; // B-096
     deathShown = false; victoryShown = false; renderCount = 0;
     installOverrides();
     // audio graph build is itself worth soaking (guarded everywhere if it fails)
@@ -553,6 +610,9 @@ window.Soak = (function () {
       promotions: S.promotions,
       maxCrowns: S.maxCrowns,   // B-045: ≥1 = the Crown Reforges loop ran
       maxClears: S.maxClears,   // B-045: ≥2 = the full Normal→Torment→Hell ladder ran
+      peddlerVisits: S.peddlerVisits, // B-096: >0 = the gate exercised the peddler's table
+      gambles: S.gambles,             // B-096: >0 = gambles charged gold
+      shrineVisits: S.shrineVisits,   // B-096: >0 = the shrine branch completes end-to-end
       promote: opts ? opts.promote : 0,
       daily: !!(opts && opts.daily),
       errorCount: S.errorCount,

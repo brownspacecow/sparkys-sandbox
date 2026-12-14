@@ -18,6 +18,7 @@ const BOSS_DEFS = {
     title: "warden of the fifth dark",
     hp: 620, dmg: [10, 16], speed: 2.0, xp: 260, r: 0.6,
     color: "#8fa37a", glow: "#b8ffb0",
+    elem: "frost", // B-098: the fifth dark is cold — the warden's grasp lands frost
     atkRange: 1.9, atkCd: 1.6, windup: 0.6,
     novaCd: 6.5, novaDmg: 10, novaShots: 14,
     summons: [["husk", 2], ["imp", 2]], // wave composition per threshold
@@ -31,6 +32,7 @@ const BOSS_DEFS = {
     title: "crown of the final depth",
     hp: 1350, dmg: [14, 22], speed: 2.15, xp: 620, r: 0.68,
     color: "#ff8a3d", glow: "#ffd27a",
+    elem: "fire", // B-098: the color IS the element — the King burns
     atkRange: 2.1, atkCd: 1.5, windup: 0.55,
     rainCd: 5.5, rainZones: 5, rainDmg: 30, rainR: 1.6,
     dashCd: 6.5,
@@ -231,7 +233,10 @@ function updateBossAI(m, dt, dun, P) {
           hurtMinion(fm, randInt(m.dmg[0], m.dmg[1]));
         }
       } else {
-        if (d < def.atkRange + 0.5) hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
+        // B-098: wardens always lean elemental (floor 0.35) — the first boss
+        // teaches resistance before the hard tiers demand it
+        const bef = Math.max(0.35, tierOf(GAME.tier).elem || 0);
+        if (d < def.atkRange + 0.5) hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m, def.elem || null, bef);
         let bs = null, bd = 1e9;
         const sr = def.atkRange + 0.5;
         for (const s of minions) {
@@ -399,7 +404,7 @@ function updateBossZones(dt) {
     if (P.alive) {
       const rr = z.r + P.r;
       if (dist2(z.x, z.y, P.x, P.y) < rr * rr) {
-        hurtPlayer(randInt(z.dmg - 4, z.dmg + 4), z.src); // B-011: ember rain is attributed
+        hurtPlayer(randInt(z.dmg - 4, z.dmg + 4), z.src, "fire", Math.max(0.5, tierOf(GAME.tier).elem || 0)); // B-011: ember rain is attributed; B-098: it IS fire
       }
     }
     bossZones.splice(i, 1);

@@ -7,18 +7,22 @@ const MTYPES = {
   husk: {
     n: "Husk", hp: 14, dmg: [3, 6], speed: 1.7, xp: 8, r: 0.36,
     color: "#6a7a5a", melee: true, atkRange: 1.25, atkCd: 1.3, windup: 0.45,
+    elem: "fire", // B-098: the emberfall dead burn — fire is the default element
   },
   rattler: {
     n: "Rattler", hp: 10, dmg: [4, 7], speed: 2.3, xp: 10, r: 0.32,
     color: "#c9c2a6", ranged: true, atkRange: 6.5, minRange: 3.5, atkCd: 1.9, windup: 0.55,
+    elem: "frost", // B-098: cold-blooded — its spit lands frostbitten
   },
   imp: {
     n: "Cinder Imp", hp: 8, dmg: [2, 5], speed: 3.3, xp: 7, r: 0.28,
     color: "#ff7a45", melee: true, atkRange: 1.15, atkCd: 1.0, windup: 0.3, charger: true,
+    elem: "fire", // B-098: the name is the warning — imps ALWAYS chip with fire (elemFracFor)
   },
   brute: {
     n: "Gravebound Brute", hp: 42, dmg: [8, 14], speed: 1.25, xp: 30, r: 0.52,
     color: "#8a5a3a", melee: true, atkRange: 1.6, atkCd: 1.8, windup: 0.7, minDepth: 3,
+    elem: "shock", // B-098: the graves hum — brutes land shock damage
   },
 };
 
@@ -54,18 +58,18 @@ let pathBudget = 0; // per-frame cap on monster A* repaths (perf guard)
 // balance stays untouched.
 const TIERS = {
   normal: {
-    id: "normal", n: "Normal", hp: 1, dmg: 1, xp: 1, gold: 1,
+    id: "normal", n: "Normal", hp: 1, dmg: 1, xp: 1, gold: 1, elem: 0,
     unlock: null, hint: "", desc: "the tuned baseline",
   },
   torment: {
-    id: "torment", n: "Torment", hp: 1.9, dmg: 1.45, xp: 1.5, gold: 1.35,
+    id: "torment", n: "Torment", hp: 1.9, dmg: 1.45, xp: 1.5, gold: 1.35, elem: 0.45,
     unlock: "whisperer", hint: "Slay The Whisperer Below (depth 5)",
-    desc: "monster life ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35",
+    desc: "monster life ×1.9 · damage ×1.45 · xp ×1.5 · gold ×1.35 · 45% of damage elemental",
   },
   hell: {
-    id: "hell", n: "Hell", hp: 3.1, dmg: 2.1, xp: 2.2, gold: 1.8,
+    id: "hell", n: "Hell", hp: 3.1, dmg: 2.1, xp: 2.2, gold: 1.8, elem: 0.75,
     unlock: "king", hint: "Slay The Ashen King (depth 10)",
-    desc: "monster life ×3.1 · damage ×2.1 · xp ×2.2 · gold ×1.8",
+    desc: "monster life ×3.1 · damage ×2.1 · xp ×2.2 · gold ×1.8 · 75% of damage elemental",
   },
 };
 const TIER_IDS = ["normal", "torment", "hell"];
@@ -83,6 +87,7 @@ const tierOf = (id) => {
   return {
     id: t.id, n: t.n, unlock: t.unlock, hint: t.hint,
     hp: t.hp * m, dmg: t.dmg * m, xp: t.xp * m, gold: t.gold * m,
+    elem: Math.min(0.9, (t.elem || 0) + c * 0.05), // B-098: each Clock leans a little more elemental
     desc: t.desc + " · Clock " + c,
   };
 };
@@ -100,6 +105,18 @@ function unlockTier(id) {
 function scaleForDepth(depth) {
   const t = tierOf(GAME.tier); // B-012b: the tier multiplies the depth curve
   return { hp: (1 + depth * 0.22) * t.hp, dmg: (1 + depth * 0.14) * t.dmg };
+}
+
+// B-098: the elemental rider fraction — how much of a monster's damage is
+// elemental. The rider SPLITS existing damage (it never adds), so Normal's
+// tuned baseline stays byte-identical and resistance only ever REDUCES.
+// Torment/Hell lean elemental; resist gear is the counter. Cinder Imps are
+// the exception that teaches the mechanic early: they always chip with a
+// little fire, even on Normal.
+function elemFracFor(m) {
+  const f = tierOf(GAME.tier).elem || 0;
+  if (m && m.type === "imp") return Math.max(f, 0.25);
+  return f;
 }
 
 function spawnMonsters(dun, depth) {
@@ -130,6 +147,7 @@ function spawnMonsters(dun, depth) {
       moveR: Math.min(t.r, 0.42), // B-039: corridor-fitting MOVE radius — visual/combat r stays for rendering, push-out, attack reach (see spawnBoss)
       hp: Math.round(t.hp * scale.hp), maxHp: Math.round(t.hp * scale.hp),
       dmg: [t.dmg[0] * tierDmg, t.dmg[1] * tierDmg], // B-012b: fresh array — never share the base
+      elem: t.elem || null, // B-098: the type's element rides the spawn
       xp: t.xp, speed: t.speed * rand(0.9, 1.1),
       state: "idle", windupT: 0, attackCd: rand(0, 1), dashT: 0, dashVX: 0, dashVY: 0,
       hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
@@ -263,7 +281,9 @@ function updateMonsters(dt, dun, P) {
         if (af.id === "fire") {
           if (pd2 < af.radius * af.radius) {
             P.burnT = Math.max(P.burnT, 1.4);
-            P.burnDps = Math.max(P.burnDps, (2 + GAME.depth * 0.6) * tierOf(GAME.tier).dmg); // B-012b: the tier bites the aura too
+            // B-012b: the tier bites the aura too; B-098: fire resist softens the burn —
+            // the ring you can read is the ring you can resist
+            P.burnDps = Math.max(P.burnDps, (2 + GAME.depth * 0.6) * tierOf(GAME.tier).dmg * (1 - Math.min(75, P.stats.resFire || 0) / 100));
             P.burnBy = m; // B-011: the ledger knows whose fire is eating you
             if (Math.random() < dt * 5 && particles.length < 650) {
               particles.push({ x: P.x + mrand(-0.25, 0.25), y: P.y + mrand(-0.25, 0.25), vx: 0, vy: -0.8, life: 0.4, maxLife: 0.4, color: "#ff8a3d", size: 2 });
@@ -288,7 +308,7 @@ function updateMonsters(dt, dun, P) {
           if (m.auraT <= 0) {
             m.auraT = 2.4;
             if (pd2 < af.radius * af.radius && hasLineOfSight(dun, m.x, m.y, P.x, P.y)) {
-              hurtPlayer(randInt(3, 5) + GAME.depth, m);
+              hurtPlayer(randInt(3, 5) + GAME.depth, m, "shock", 1); // B-098: the storm aura IS shock — fully resistible
               sparkBurst(P.x, P.y, "#ffe14d");
               AudioEngine.sfx.zap();
             }
@@ -390,6 +410,7 @@ function updateMonsters(dt, dun, P) {
             x: m.x, y: m.y, vx: Math.cos(a) * 8.5, vy: Math.sin(a) * 8.5,
             r: 0.18, life: 2.2, dmg: randInt(m.dmg[0], m.dmg[1]), from: "monster",
             owner: m, // B-011: arrows remember their archer for death telemetry
+            elem: m.elem, ef: elemFracFor(m), // B-098: the spit carries its element
           });
           AudioEngine.sfx.arrowShot();
         } else {
@@ -398,7 +419,10 @@ function updateMonsters(dt, dun, P) {
             if (dist(m.x, m.y, tgt.x, tgt.y) < t.atkRange + 0.4) hurtMinion(tgt, randInt(m.dmg[0], m.dmg[1]));
           } else {
             if (dist(m.x, m.y, P.x, P.y) < t.atkRange + 0.4) {
-              hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m);
+              // B-098: the elemental rider — harder tiers lean elemental;
+              // resist gear is the counter. frac 0 => pure physical (legacy path).
+              const ef = elemFracFor(m);
+              hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m, ef > 0 ? m.elem : null, ef);
             }
             // B-003: skeletons caught in the swing take the hit too (nearest first)
             let bs = null, bd = 1e9;
@@ -529,6 +553,10 @@ function damageMonster(m, dmg, opts) {
     m.loseT = 0;
   }
   if (opts.fire) { m.burnT = Math.max(m.burnT, 2); m.burnDps = Math.max(m.burnDps, opts.burnDps || 2); }
+  // B-098: elemental hit feedback — frost reads cyan, shock reads yellow
+  // (visual only; the element is already baked into the damage number)
+  if (opts.frost) sparkBurst(m.x, m.y - 0.2, "#9fd8ff");
+  if (opts.shock) sparkBurst(m.x, m.y - 0.2, "#ffe14d");
   bloodBurst(m.x, m.y, opts.crit ? 14 : 8);
   if (opts.crit) AudioEngine.sfx.crit(); else AudioEngine.sfx.hit();
   GAME.combatHeat = Math.max(GAME.combatHeat, 0.85); // B-010: blades connecting = tension

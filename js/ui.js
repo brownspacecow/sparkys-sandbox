@@ -408,12 +408,19 @@ const UI = {
       "<div><span>Experience</span><b>" + P.xp + " / " + P.xpNeed + "</b></div>" +
       "<div><span>Damage</span><b>" + s.dmgMin + "–" + s.dmgMax + "</b></div>" +
       (s.fireMax > 0 ? "<div><span>Fire damage</span><b>" + s.fireMin + "–" + s.fireMax + "</b></div>" : "") +
+      (s.frostMax > 0 ? "<div><span>Frost damage</span><b>" + s.frostMin + "–" + s.frostMax + "</b></div>" : "") + // B-098
+      (s.shockMax > 0 ? "<div><span>Shock damage</span><b>" + s.shockMin + "–" + s.shockMax + "</b></div>" : "") + // B-098
       "<div><span>Defense</span><b>" + s.def + "</b></div>" +
       "<div><span>Life</span><b>" + Math.ceil(P.hp) + " / " + s.maxHp + "</b></div>" +
       "<div><span>Mana</span><b>" + Math.floor(P.mp) + " / " + s.maxMp + "</b></div>" +
       "<div><span>Critical</span><b>" + s.crit + "%</b></div>" +
       "<div><span>Movement</span><b>" + s.spd.toFixed(1) + "</b></div>" +
       (s.lifesteal > 0 ? "<div><span>Life steal</span><b>" + s.lifesteal + "%</b></div>" : "") +
+      // B-098: resistances always shown — the hard-tier counter must be visible
+      // from the first inventory open, even at 0% (the empty slots are the invite)
+      "<div><span>Fire resist</span><b" + (s.resFire > 0 ? ' style="color:#ff9a4d"' : "") + ">" + s.resFire + "%</b></div>" +
+      "<div><span>Frost resist</span><b" + (s.resFrost > 0 ? ' style="color:#9fd8ff"' : "") + ">" + s.resFrost + "%</b></div>" +
+      "<div><span>Shock resist</span><b" + (s.resShock > 0 ? ' style="color:#ffe14d"' : "") + ">" + s.resShock + "%</b></div>" +
       "<div class='inv-hint'>Click item: identify (scroll) / equip · With a rune in hand: click gear to socket · Right-click: drop · Scrolls: " + P.scrolls + "</div>";
   },
 
@@ -505,12 +512,17 @@ const UI = {
         // against a plain one with equal flat damage.
         add("Damage %", "dmgP", "%");
         range("Fire damage", "fireMin", "fireMax");
+        range("Frost damage", "frostMin", "frostMax"); // B-098
+        range("Shock damage", "shockMin", "shockMax"); // B-098
         add("Defense", "def");
         add("Life", "hp");
         add("Mana", "mp");
         add("Critical", "crit", "%");
         add("Movement", "spd", "%");
         add("Life steal", "lifesteal", "%");
+        add("Fire resist", "resFire", "%"); // B-098: the hard-tier counter, read at the cursor
+        add("Frost resist", "resFrost", "%"); // B-098
+        add("Shock resist", "resShock", "%"); // B-098
         html += '<div class="tt-compare"><div class="tt-cmp-head">vs ' + dispName(cur) + "</div>";
         if (rows.length) {
           for (const r of rows) {

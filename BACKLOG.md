@@ -10,6 +10,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 | 5 | B-096 | **Soak coverage: peddler visit + gamble** (candidate) — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | todo (candidate — new this cycle) |
+| 6 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass + B-096 soak coverage first | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion | todo (candidate — new this cycle) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
@@ -323,6 +324,28 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-098 (cycle 71): elemental damage & resistances — USER REQUEST.**
+  "introduce elemental damages and elemental resistances. stacking items with
+  resistances should be a key mechanic of beating the harder dificulties."
+  The triad FIRE/FROST/SHOCK joins physical (fire half-existed — fireMin/fireMax
+  affixes, Emberheart, the Ashen Court set, the Ember Rune; frost/shock
+  generalize it, resistances are new). Design backbone: the tier's elemental
+  rider **SPLITS a monster's existing damage, never adds** — Normal stays
+  byte-identical and resistance only ever REDUCES. Fractions: Normal 0 (Cinder
+  Imps chip 25% fire to teach the mechanic early), Torment 45%, Hell 75%,
+  +5%/Clock (cap 90%); wardens floor at 35% (the first boss teaches resistance),
+  storm auras are 100% shock, ember rain fire ≥ 50%. Resist cap 75% (D2's
+  ceiling). Stacking surfaces: 5 new affixes (resists 8-20% from depth 2;
+  frost/shock damage 2-6 from depth 3), 3 elemental uniques (The Last Furnace,
+  The Frozen Hour, Eye of the Tempest), 5 new runes (hearth/glacier/storm
+  +12% resist; rime/spark damage), always-visible resist rows in the
+  Attributes column, comparison-tooltip rows, and colored elemental damage
+  numbers (orange/cyan/yellow) + hit sparks. Verified: 400-roll generation
+  (~9% per new affix), cap math (80→75), hurtPlayer split (100 fire @75% frac
+  → 44 at 75% resist / 100 at 0 / legacy path unchanged), rider fractions per
+  tier, spawn elements, rune socketing, boss elements, UI surfaces, 0 errors.
+  See DEVELOPMENT_LOG cycle 71.
 
 - **B-097 (cycle 70): the belt-full refusal speaks once — USER REPORT.**
   "picking up an item with a full potion belt shows the message multiple
