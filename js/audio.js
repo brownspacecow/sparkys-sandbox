@@ -6,7 +6,12 @@
 
 const AudioEngine = (() => {
   let ctx = null, master = null, sfxBus = null, noiseBuf = null;
-  let muted = false;
+  // B-072: the mute flag persists across reloads — D2 stores audio settings,
+  // an in-memory flag reset every page load to "unmuted" against the player's
+  // choice. Read once at load (guarded: storage can throw in private modes);
+  // every toggle writes it back (toggleMute). ensure() builds the master gain
+  // from this flag, so a persisted mute is silent from the first note.
+  let muted = (() => { try { return localStorage.getItem("emberfall.mute") === "1"; } catch (e) { return false; } })();
   let drone = null;       // {g, nodes[]}
   let bellTimer = null;
 
@@ -447,11 +452,31 @@ const AudioEngine = (() => {
   function toggleMute() {
     muted = !muted;
     if (master) master.gain.value = muted ? 0 : 0.5;
+    // B-072: persist the choice (guarded — a storage failure degrades to the
+    // old session-only behavior, never breaks the toggle)
+    try { localStorage.setItem("emberfall.mute", muted ? "1" : "0"); } catch (e) { /* session-only */ }
     return muted;
+  }
+
+  // B-073: a suspended context gets a recovery path. resume() ran only at
+  // init (the run-start clicks), so a browser suspension MID-RUN — the mobile
+  // interruptions: screen lock, phone call, app switch — left the run silent
+  // until the next run start. Two hooks, both self-guarding (resume() no-ops
+  // unless state === "suspended", so they are free on healthy desktops):
+  // the visibility return, and the next user gesture (iOS requires a gesture
+  // for resume() after an interruption). Installed once, from init().
+  let recoveryInstalled = false;
+  function installRecovery() {
+    if (recoveryInstalled) return;
+    recoveryInstalled = true;
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) resume(); });
+    document.addEventListener("pointerdown", resume, { passive: true });
+    document.addEventListener("keydown", resume, { passive: true });
   }
 
   return {
     init() {
+      installRecovery(); // B-073: one-shot; harmless even before a ctx exists
       if (ensure()) {
         resume();
         startAmbient();

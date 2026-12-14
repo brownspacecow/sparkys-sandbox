@@ -288,6 +288,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       swallowed M key — the queued mute fired LATE on shop close), B-087
       (newRun resets the B-055 attackCdMax field); every js module has now
       had its full review; gate 3/3 PASS with 2 organic NG+ promotions.
+      Cycle 66 closed the two parked audio candidates — B-072 (the mute
+      flag persists across reloads: read `emberfall.mute` at module load,
+      written by every toggle, button painted at UI.init via syncMute) and
+      B-073 (a suspended AudioContext recovered: one-shot installRecovery()
+      hooks visibilitychange + pointerdown + keydown into the existing
+      self-guarding resume(), so a mobile interruption no longer silences a
+      run until the next run start) — verified live on the real context
+      (every hook flips suspended → running; the healthy-context control
+      logs zero resume calls), gate 3/3 PASS with 1 organic NG+ promotion.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

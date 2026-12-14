@@ -148,6 +148,7 @@ const UI = {
       }
     });
     this.updateBest();
+    this.syncMute(); // B-072: the persisted flag paints the button on load (the engine reads storage at module load; the indicator must follow)
   },
 
   updateBest() {

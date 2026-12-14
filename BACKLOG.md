@@ -9,12 +9,29 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
-| 5 | B-072 | Mute-state persistence (candidate) — the mute flag is in-memory; a reload resets to unmuted | Found by the cycle-57 audio cluster audit. D2 persists audio settings; the lever is 3 lines (read `emberfall.mute` in `ensure()`, write it in `toggleMute`, sync the button class at UI.init via the new `UI.syncMute`). A behavior change (persistent state) — ship when a real-device report or the user asks | todo (candidate) |
-| 6 | B-073 | Mid-run AudioContext-resume recovery (candidate) — `resume()` runs only at init (run-start clicks); a suspended context (mobile interruption) has no recovery path until the next run start | Found by the cycle-57 audio cluster audit. Desktop unaffected; mobile-only wart. Lever: a visibilitychange/gesture `AudioEngine.resume()` hook inside init(). Not implemented — an iOS interruption cannot be simulated headless (ship-on-data discipline) | todo (candidate — needs real-device signal) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
-Cycle 65 ran the companion practice on the main.js state machine +
+Cycle 66 ran the "own look" the cycle-57 audio audit's parked candidates
+were waiting for — and closed BOTH: B-072 (the mute flag persisted to
+`emberfall.mute` — read at module load, written by every toggle, button
+painted at UI.init via syncMute, so the choice survives reloads on all
+three mute paths) and B-073 (a suspended AudioContext got a recovery path —
+one-shot `installRecovery()` from init() hooks visibilitychange + pointerdown
++ keydown, all calling the existing self-guarding resume(), so a mobile
+interruption no longer silences a run until the next run start). Both
+verified live on the real AudioContext (wrapped-constructor capture: every
+hook flips suspended → running; the healthy-context control logs ZERO
+resume calls) + full reload-persistence matrix, gate 3/3 PASS (108k steps,
+depth 10, 1 organic NG+ promotion, 0 errors). Judgment calls recorded (the
+real-device gates were over-cautious for these two — the mechanisms are
+headless-verifiable; the document-target vs window-target hook subtlety;
+M-in-menu inertness is design). The remaining backlog is ALL signal- or
+hardware-gated (B-031 playtest, B-023b dupe frustration, B-020/B-063
+hardware); the only unreviewed surface left is the CSS/viewport/DOM-layout
+layer (index.html — thin ROI, needs real-device + viewport verification).
+Standing guidance governs: v1.0 polish items and user signal take priority
+over manufactured scope. Cycle 65 ran the companion practice on the main.js state machine +
 transitions cluster (cycle 64's named candidate) — newRun / loadDepth /
 promoteDifficulty / quitToMenu / death / victory / inv / paused / shop, the
 state layer's first full review — and found and fixed three warts: B-085
@@ -261,6 +278,33 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
 
+- **B-073 (cycle 66): mid-run AudioContext-resume recovery.** A suspended
+  context had no recovery path — `resume()` ran only at init (the run-start
+  clicks), so a mobile interruption (screen lock, phone call, app switch)
+  left the run silent until the next run start. Fix: one-shot
+  `installRecovery()` from `AudioEngine.init()` hooks `visibilitychange`
+  (when not hidden) + `pointerdown` + `keydown` (passive, on `document` —
+  real events bubble there), all calling the EXISTING self-guarding
+  `resume()` (no-op unless `ctx.state === "suspended"`). Verified live on
+  the real context (wrapped-constructor capture via
+  `Page.addScriptToEvaluateOnNewDocument`): each hook flips suspended →
+  running; the healthy-context control logs ZERO resume calls (no
+  busy-resume). The OS-level interruption itself remains unsimulatable
+  headless — the hook is the only place it can be addressed; a real-device
+  report still closes the loop. See DEVELOPMENT_LOG cycle 66.
+- **B-072 (cycle 66): mute-state persistence.** The mute flag was
+  in-memory; every page load reset to "unmuted" against the player's choice
+  (D2 stores audio settings). Fix: `emberfall.mute` read at module load +
+  written by every `toggleMute` (both guarded — a storage failure degrades
+  to session-only, never breaks the toggle); `ensure()` builds the master
+  gain from the flag (a persisted mute is silent from the first note);
+  `UI.init` calls `UI.syncMute()` so the button paints the persisted state
+  on load (B-070's every-path rule extended to the load path). Verified
+  live on all paths: menu button, in-run M (both directions), reload
+  persistence both directions. Judgment call: cycle 57's "wait for a
+  real-device report" gate was over-cautious — this is the same class of
+  localStorage persistence the game already does for tier/class/best-scores.
+  See DEVELOPMENT_LOG cycle 66.
 - **B-084 (cycle 64): dropped gear stops landing inside the walls — the
   B-076 lever, applied after its repro gate was satisfied.** The
   inventory drop (`dropFromInv`) placed the item at a 1.3-tile random

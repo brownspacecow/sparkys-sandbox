@@ -273,22 +273,31 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   separation pass is a new mechanic with feel/balance implications —
   deliberately left out of a thin cycle; the lever is an updateMinions pass
   mirroring the B-004 loop.
-- [low] Mute state does not persist across reloads (cycle-57 audio audit) —
-  the engine flag is in-memory; a page load resets to unmuted (the button
-  class now follows the engine on every path — B-070b — so the indicator is
-  at least honest about the current state). D2 persists audio settings; the
-  lever is 3 lines (read/write `emberfall.mute`, sync the button at UI.init).
-  Deliberately parked as backlog candidate B-072 — a persistent-state
-  behavior change deserves its own look.
-- [low] A suspended AudioContext has no mid-run recovery path (cycle-57
-  audio audit) — `resume()` runs only at init (the run-start clicks); if the
-  browser suspends the context mid-run (mobile interruption: screen lock,
-  phone call), the run stays silent until the next run start. Desktop
-  unaffected; single knob: a visibilitychange/gesture resume hook inside
-  AudioEngine.init(). Parked as backlog candidate B-073 — not
-  end-to-end verifiable headless, so it waits for a real-device report.
 
 ## Resolved
+
+- [low] **Mute state did not persist across reloads** — found cycle 57,
+  fixed cycle 66 (B-072). The engine flag was in-memory; a page load reset
+  to unmuted against the player's choice. The flag now reads `emberfall.mute`
+  at module load and every `toggleMute` writes it back (both guarded — a
+  storage failure degrades to session-only); `ensure()` builds the master
+  gain from the flag, so a persisted mute is silent from the first note;
+  `UI.init` calls `UI.syncMute()` so the button paints the persisted state
+  on load (B-070's every-path indicator rule extended to the load path).
+  Verified live on all paths (menu button, in-run M both directions, reload
+  persistence both directions); gate 3/3 PASS. See DEVELOPMENT_LOG cycle 66.
+- [low] **A suspended AudioContext had no mid-run recovery path** — found
+  cycle 57, fixed cycle 66 (B-073). `resume()` ran only at init (the
+  run-start clicks), so a browser suspension mid-run (mobile interruption:
+  screen lock, phone call, app switch) left the run silent until the next
+  run start. One-shot `installRecovery()` from `AudioEngine.init()` hooks
+  `visibilitychange` (when not hidden) + `pointerdown` + `keydown` (passive,
+  on `document`), all calling the existing self-guarding `resume()`. Verified
+  live on the real context (wrapped-constructor capture): each hook flips
+  suspended → running; the healthy-context control logs zero resume calls.
+  The OS-level interruption itself remains unsimulatable headless — the hook
+  is the only place it can be addressed; a real-device report still closes
+  the loop. Gate 3/3 PASS. See DEVELOPMENT_LOG cycle 66.
 
 - [low] **Death during a depth transition completed on a corpse — the death
   screen lied about the floor** — found + fixed cycle 65 (B-085, the state

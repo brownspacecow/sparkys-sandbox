@@ -6746,3 +6746,99 @@ only if dupe frustration appears; B-020/B-063 re-evaluation on
 GPU-composited/real hardware; B-072 mute persistence + B-073 context-resume
 when a real-device report asks for them. The gate stays the standing pre-ship
 practice.
+
+---
+
+## Cycle 66 — 2026-12-14 — Audio remembers and recovers: B-072 mute persistence + B-073 context-resume recovery
+
+**Changed:**
+- **B-072 — the mute flag persists across reloads.** `AudioEngine`'s
+  `muted` flag was in-memory: every page load reset to "unmuted" against the
+  player's choice (D2 stores audio settings). The flag now reads
+  `emberfall.mute` once at module load (guarded — storage can throw in
+  private modes) and every `toggleMute` writes it back (guarded — a storage
+  failure degrades to the old session-only behavior, never breaks the
+  toggle). `ensure()` already builds the master gain from the flag, so a
+  persisted mute is silent from the first note. `UI.init` now calls
+  `UI.syncMute()` at the end of init, so the persisted flag paints the
+  button on load — B-070's every-path indicator rule extended to the load
+  path. All three mute paths (menu button, in-run M key, shop/codex M) ride
+  the same persisting toggle, so all of them persist.
+- **B-073 — a suspended AudioContext gets a recovery path.** `resume()` ran
+  only at init (the run-start clicks), so a browser suspension MID-RUN —
+  the mobile interruptions: screen lock, phone call, app switch — left the
+  run silent until the next run start. `installRecovery()` (one-shot,
+  called from `init()`) hooks `visibilitychange` (when not hidden),
+  `pointerdown` and `keydown` (passive, on `document` — real key/pointer
+  events bubble there from the focused element); all three call the EXISTING
+  self-guarding `resume()`, which no-ops unless `ctx.state === "suspended"`
+  — the hooks are free on healthy desktops and add no new audio code path.
+- **Judgment calls recorded:** (1) Both items carried cycle-57 "wait for a
+  real-device report" gates; this run IS the "own look" those gates asked
+  for — B-072's persistence is a localStorage read/write of exactly the kind
+  the game already does for tier/class/best-scores (the gate was
+  over-cautious for a 3-line standard-UX change, fully verifiable headless);
+  B-073's hook MECHANISM is fully verifiable headless (the only
+  unsimulatable part is the OS-level interruption itself, and the hook is the
+  only place it can be addressed) — shipped with the mechanism verified live
+  and the real-device caveat kept honest in KNOWN_ISSUES. (2) The gesture
+  hooks bind on `document`, not `window`: a synthetic dispatch on `window`
+  never reaches a document listener (window is the event's last stop in the
+  bubble path, not its route) — a test artifact found this cycle, recorded
+  so future probes don't misread it as a dead hook. (3) M is inert in the
+  MENU state by design (frame() returns before handleGlobalKeys —
+  pre-existing, not touched); the menu's mute control is the button, and
+  both paths persist.
+
+**Why:** Pillar 1 (feel) — audio is half the feel, and both warts were
+silence-where-sound-should-be: a mute choice erased by every reload, and a
+run that stays silent after a mobile interruption until the next run start.
+Both were the top two actionable items on the (deliberately thin) backlog
+after cycle 65 exhausted the named js-cluster queue; everything else ranked
+needs a signal (playtest/dupe/hardware) or is blocked.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (audio.js + ui.js edited; 27
+  insertions, 1 deletion).
+- **Live B-072** (all paths): menu button click → engine muted + store "1"
+  + button class "muted"; reload → engine loads muted + button painted muted
+  (the UI.init sync); in-run M (real rhythm: keydown, a frame, keyup) →
+  toggle + store flip + class sync both directions; reload → the unmuted
+  state persists. The M-in-menu inertness is the recorded design, not a
+  regression.
+- **Live B-073** (the real AudioContext, captured via a wrapped constructor
+  installed with `Page.addScriptToEvaluateOnNewDocument`; suspend/resume
+  calls logged on the instance): suspended → `visibilitychange` → running;
+  suspended → `pointerdown` → running; suspended → `keydown` → running;
+  CONTROL — all three hooks fired on a healthy running context → ZERO
+  `ctx.resume()` calls on the log, state stays running (the self-guard
+  holds; no busy-resume). 0 window errors throughout.
+- Regressions green: run start (trusted click), Tab map open/close, I
+  inventory open/close, click-to-move, 0 errors. Screenshot vision-clean
+  (dungeon geometry, torch glow, HUD orbs 55/30, skill bar, belt, minimap,
+  seed label all exact; the mute button reads unmuted after the toggle-back
+  — the indicator tells the truth).
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, 0 warns, crowns 3/clears 3 (crown branch), audio ok.
+  B daily=1&4min — 14,401 steps, 0 errors, 0 warns, daily knob live, audio
+  ok. C defaults 30min — 108,000 steps, 0 errors, 21 descents, depth 10, 1
+  organic NG+ promotion (the one warn is the promotion info line, not a
+  stall signal), audio ok.
+- Test-harness notes recorded for future runs: a synchronous keydown+keyup
+  dispatch pair clears the Input flag before the frame loop consumes it
+  (keydown → wait ≥1 frame → keyup is the real rhythm — this briefly
+  masqueraded as a dead M path); the soak report needs `json.loads`, not
+  `eval` (eval chokes on JSON `null` — the false stall detector nearly cut a
+  healthy gate-C poll short; the soak itself was fine).
+
+**Next priorities:** the backlog is thinner still — every remaining item
+needs a signal or hardware: B-031 per-champion inspect (playtest signal),
+B-023b set pity (dupe frustration), B-020/B-063 (GPU/real-hardware
+re-evaluation), and the standing v1.0 items (real-device mobile + mouse
+feedback; audio sign-off — human ears; the 0.085 combat-bed gain ceiling,
+the 0.055 drone level and the voice vol table are the mix knobs; balance via
+death telemetry once real runs accumulate). The CSS/viewport/DOM-layout
+layer (index.html) remains the only unreviewed surface — thin ROI, needs
+real-device + viewport verification; the standing guidance governs: v1.0
+polish items and user signal take priority over manufactured scope. The gate
+stays the standing pre-ship practice.
