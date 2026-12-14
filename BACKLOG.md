@@ -15,10 +15,16 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
-Future cycles should pick a v1.0 polish item (real-device feedback, audio
-sign-off, balance via death telemetry) or wait for user signal rather than
-manufacture scope. The soak gate (B-045, done) runs BEFORE risky changes
-land — see the protocol in the Done entry below. Cycle 43 ran the gate
+Cycle 60 ran the companion practice on the UI/DOM cluster (cycle 59's named
+candidate) — found and fixed B-078 (a tooltip survived the innerHTML
+re-render that detached its cell: equipping/identifying/dropping an item
+from a hover left a stale ghost tooltip pinned to the cursor; the hide now
+lives in updateInv, the single funnel all five mutation paths share), plus
+a dead duplicate HUD line removed as hygiene; the cluster's other surfaces
+audited clean, gate 3/3 PASS. Future cycles should pick a v1.0 polish item
+(real-device feedback, audio sign-off, balance via death telemetry) or wait
+for user signal rather than manufacture scope. The soak gate (B-045, done)
+runs BEFORE risky changes land — see the protocol in the Done entry below. Cycle 43 ran the gate
 against the live build (all sweeps PASS) and fixed the one recurring soft
 signal it surfaced (B-046, harness-only); the gate is now the standing
 regression practice for thin-backlog cycles. Cycle 44 added the companion
@@ -154,6 +160,35 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-078 (cycle 60): the tooltip stops haunting the cursor — found by the
+  UI/DOM cluster's first review.** `attachTooltip` binds mouseleave→hide to
+  individual inventory/equipment cells, but every mutation path (equip/
+  unequip/identify/socket/drop) ends with `UI.updateInv()`, which rebuilds
+  the grids from innerHTML — the cell the pointer rests on is DETACHED
+  without firing mouseleave, so its tooltip stays up showing the item that
+  just left the grid and the document mousemove handler keeps it pinned to
+  the cursor (live HEAD repro: hover → click to equip → tooltip visible,
+  stale content, repositioned to the new cursor point). Fix: one
+  `hideTooltip()` at the top of `updateInv()` — the single funnel all five
+  mutation paths already share (the B-074 one-rule-one-place lesson); the
+  next mouseenter re-shows the truth. Hygiene: a dead duplicate HUD line in
+  `showScreen` removed. The cluster's other surfaces audited clean (DOM id
+  integrity 63/63, cooldown-overlay contract for all 10 skill ids, selRune/
+  salvageArm lifecycles, toast-cap timer no-op, boss-bar state gating, belt
+  click semantics, title-attribute injection scan, ring fill order — all
+  recorded in DEVELOPMENT_LOG cycle 60 so the cluster is not re-reviewed).
+  Judgment: hide rather than re-show under the cursor (D2 drops the tooltip
+  on click; re-show needs cursor hit-testing for zero player value).
+  Verified: HEAD ghost repro + WT flips on all six paths (equip/unequip/
+  identify/drop hide, re-hover re-shows, plain-hover control keeps the
+  tooltip), normal-page regressions green (run start/click-to-move/I/Tab,
+  0 errors), screenshot vision-clean (stats + socket strip + comparison +
+  flavor all render, no tofu), gate 3/3 PASS (A crowns 3/clears 3; B daily
+  knob live; C 108k steps, 22 descents, depth 10, 1 organic NG+ promotion,
+  no stall warn). Harness lessons recorded (cached ui.js on in-place reload
+  — cycle-57 rule now standing; synthetic keys consumed next frame; stale
+  cell references no-op after re-render). See DEVELOPMENT_LOG cycle 60.
 
 - **B-077 (cycle 59): the map's walls come back — found by the first cluster
   review of the map + fog-of-war systems.** `drawMapTerrain` opened with a

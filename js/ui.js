@@ -329,6 +329,13 @@ const UI = {
   // ---------- inventory ----------
   updateInv() {
     if (!this.invOpen) return;
+    // B-078: the grid is about to be rebuilt from innerHTML — any cell the
+    // pointer is resting on is DETACHED without firing mouseleave, so its
+    // tooltip would linger showing stale gear and follow the cursor around
+    // (the document mousemove handler keeps repositioning it). Every mutation
+    // path (equip/unequip/identify/socket/drop) re-renders through here, so
+    // one hide at the top clears the lot; the next mouseenter re-shows it.
+    this.hideTooltip();
     const e = this.el;
     // equipment
     let eqHtml = "";
@@ -558,7 +565,6 @@ const UI = {
     this.el.codex.classList.toggle("hidden", name !== "codex"); // B-028
     // B-018: the shop keeps the HUD visible, like the inventory does
     this.el.hud.style.display = name === "none" || name === "inv" || name === "shop" ? "block" : "none";
-    if (name === "none" || name === "inv" || name === "shop") this.el.hud.style.display = "block";
     this.invOpen = name === "inv";
     this.el.invPanel.classList.toggle("hidden", !this.invOpen);
     this.el.shopPanel.classList.toggle("hidden", name !== "shop"); // B-018

@@ -5742,3 +5742,158 @@ overlays, belt updates, toasts/banner queue, tooltip positioning, shop +
 salvage DOM rendering, death screen, topbar/sys row; DOM-heavy, built
 across many cycles, never cluster-reviewed). The gate stays the standing
 pre-ship practice.
+
+## Cycle 60 — 2026-12-14 — B-078: the tooltip stops haunting the cursor — UI/DOM cluster audit
+
+**Changed:**
+- **B-078 (js/ui.js) — a tooltip survived the re-render that removed the cell
+  it was attached to, and followed the cursor around showing stale gear.**
+  `attachTooltip` binds `mouseenter`→show / `mouseleave`→hide to individual
+  inventory and equipment cells. Every mutation path in the game
+  (equipFromInv, unequipSlot, identifyItem, socketRuneOnItem, dropFromInv —
+  all in js/world.js) ends with `UI.updateInv()`, which rebuilds both grids
+  from `innerHTML`. When the player clicks the very cell they are hovering
+  (the normal way to equip/identify/drop), the hovered node is DETACHED by
+  the rebuild — and a removed node never fires `mouseleave`, so the hide
+  never runs. The tooltip stays visible showing the item that just left the
+  grid, and the document-level mousemove handler (added in UI.init) keeps
+  repositioning it at the cursor — a stale ghost tooltip trailing the mouse
+  across the whole panel (and beyond) until another cell's mouseenter
+  overwrites it or the panel closes. Live HEAD repro (synthetic events on
+  the real functions): hover cell 0 → tooltip shows "Rusty Sword" → click
+  to equip → `cellDetached: true`, `tooltipStillVisible: true`,
+  `tooltipStillShowsOldItem: true`, and a synthetic mousemove repositioned
+  the ghost to (716px, 412px). Reachable in ordinary play on every
+  equip/identify/socket/drop/unequip done from a hover — which is all of
+  them. Fix: one `this.hideTooltip()` at the top of `updateInv()` (after
+  the invOpen guard) — every mutation re-renders through this one function,
+  so the hide clears the lot; the next mouseenter re-shows the truth. The
+  comment at the call records the mechanism.
+- **Hygiene (js/ui.js) — removed a dead duplicate line in `showScreen`.**
+  The HUD display was set twice back-to-back with the same condition (the
+  ternary line already covers "none"/"inv"/"shop"; the `if` line under it
+  could never change the result). Behavior identical; the redundancy was
+  found by the cluster read and removed so the next reader does not hunt
+  for a difference that was never there.
+
+**Why:** cycle 59 named the UI/DOM cluster as the next focused-review
+candidate (js/ui.js — skill bar build + cooldown overlays, belt updates,
+toast/banner queue, tooltip positioning, shop + salvage DOM rendering,
+death screen, topbar/sys row; DOM-heavy, built across many cycles, never
+cluster-reviewed). This cycle ran it.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- DOM id integrity: all 63 element ids referenced by UI.init/updateFrame/
+  syncMute exist in index.html (loop check, zero MISSING) — no null-deref
+  path in the init chain.
+- Cooldown overlay contract: `skillCdOf` covers all 10 skill ids across the
+  three classes (strike/rend/shot, bolt, summon, nova, armor, explosion,
+  volley, windstep, impale; default [0,1] unreachable); every timer name
+  matches a `P.*` field decremented in world.js's updatePlayer; the B-055
+  `attackCdMax` contract holds at both attack cast sites (tryStrike 0.42/
+  0.38-or-0.24 flurry, fireShot 0.5).
+- `mobileCastSkill` (the tap path) is state-gated ("playing" only) and maps
+  every skill id for all three classes; the underlying cast functions carry
+  the level/mana/cooldown guards, so a tap on a locked skill toasts the
+  unlock level instead of failing silently.
+- `selRune` lifecycle: cleared on inventory close (toggleInventory) and
+  when the last held rune sockets (socketRuneOnItem); a stale selRune
+  across runs is inert — the pouch chip guard and socketRuneOnItem's
+  count check both clear it on first use.
+- `salvageArm` lifecycle: reset on openShop, closeShop and successful
+  salvage; item ids are numeric (++ITEM_UID) so `+row.dataset.salvage`
+  parses; an armed row that leaves the pack cannot happen while the shop
+  is open (the world is frozen; no inventory access).
+- Toast/banner: the 5-toast cap removes the oldest node while its fade
+  timer still fires `d.remove()` on a detached node — a no-op, harmless;
+  `banner()` suppression while mapOpen is the recorded B-008 judgment
+  (the automap title states the depth).
+- Boss bar: lives inside #hud (hides with it on death/menu/pause), yields
+  to the automap (B-008 gate in updateBossbar), and bosses.js hides it
+  immediately on the kill (line 395) so the world-stop frame cannot leave
+  it up; it is only driven from the "playing" branch, freezing harmlessly
+  under inv/shop (the world is frozen there too).
+- Belt clicks: drinkPotion has no state gate but the HUD (and belt) is
+  hidden in every state except playing/inv/shop, and drinking while the
+  inventory is open is a D2-faithful convenience on a frozen world —
+  recorded judgment, not a wart.
+- Attribute-injection scan: renderTierPicker / updateShop / updateInv build
+  `title="..."` attributes from TIERS desc/hint, salvageBlock strings and
+  RUNES descs — none contains a double quote; no breakage path.
+- equipFromInv ring fill order (ringA → ringB → replace ringA) with
+  splice+push keeping the pack count net-zero; unequipSlot's INV_MAX
+  guard; identifyItem's scroll guard + bestiary marks; the B-042/B-052
+  hover-comparison block (identity check vs P.equip, ring baseline, unid
+  early-return) — all audited clean.
+- `showVictory` remains unreachable by design since B-037 (recorded in
+  KNOWN_ISSUES); showDeath resets its dressing, so the shared overlay can
+  never carry victory text into a death.
+
+**Recorded judgment calls (no code change):**
+- **The fix hides rather than re-shows under the cursor.** After a mutation
+  click the item under the pointer has changed or is gone; D2's tooltip
+  behaves the same (it drops on click). Re-showing would mean hit-testing
+  the cursor against the rebuilt grid — more moving parts for zero player
+  value, and any mouse movement re-triggers mouseenter naturally.
+- **The hide lives in updateInv, not in each mutation caller.** All five
+  mutation paths already funnel through updateInv; putting the hide at the
+  funnel (instead of five call sites) is the structural fix — the same
+  lesson as B-074's playerSpeed() helper: one rule, one place.
+
+**Harness lessons (recorded, cycle-57 class):**
+- Chromium served the CACHED ui.js on the first in-place reload — the fix
+  probe "failed" until `Network.setCacheDisabled` + a buster reload. The
+  cycle-57 lesson is now a standing rule for every in-place A/B.
+- Synthetic KeyboardEvents are consumed by handleGlobalKeys on the NEXT
+  frame — probes must leave a frame gap (sleep ~0.4 s) between key
+  dispatch and state assertion, or they read pre-key state.
+- Dispatching on a stale (detached) cell reference after a re-render
+  silently no-ops (events never reach the delegated listener) — always
+  re-query the grid after updateInv. The first drop-probe "failure" was
+  this artifact; with a fresh query the drop path hides correctly.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (ui.js edited).
+- Live probes on the REAL functions (cache-disabled, buster reload):
+  HEAD reproduces the ghost (tooltip visible + stale content + follows the
+  cursor after equip); WT flips all six paths — equip-while-hovering hides,
+  unequip-while-hovering hides, identify-while-hovering hides (scroll spent,
+  item revealed), drop-while-hovering hides (ground grows), re-hover after
+  any mutation re-shows the correct item, and the CONTROL (plain hover with
+  no mutation) keeps the tooltip — the fix does not over-hide. 0 window
+  errors across every probe.
+- Normal-page regressions green: run start, click-to-move order, I opens/
+  closes the inventory (tooltip hidden on close), Tab opens/closes the
+  automap, 0 errors.
+- Screenshot vision-verified: inventory panel with a hovered rare weapon —
+  tooltip renders the stat block (+6–11 Damage, +4% Critical Strike), the
+  socket strip (◇ 1 open socket / Empty socket), the B-042 comparison
+  ("vs Cracked Bone Staff" — Damage +5/+7, Critical +4%) and the flavor
+  line; ◊/◇ glyphs render (no tofu); the only overlap is the tooltip
+  floating at the synthetic cursor position over the panel — normal
+  tooltip behavior, not a layout defect.
+- Standing gate (B-045 protocol), **3/3 PASS**: A promote=3&8min — 28,800
+  steps, 0 errors, 0 warns, crowns 3/clears 3 (crown branch), audio ok
+  (35.5 s wall). B daily=1&4min — 14,401 steps, 0 errors, 0 warns, daily
+  knob live, audio ok (20.0 s wall). C defaults 30min — 108,000 steps,
+  0 errors, 22 descents, depth 10, 1 organic NG+ promotion (Normal→
+  Torment→Hell→Crown 1; the single warn is the promotion info record per
+  the cycle-55 counting convention), NO stall warn, audio ok (160 s wall).
+  The soak bot exercises the inventory mutation paths (identify/socket/
+  equip/drop) every run, so B-078's hide path ran under the gate with 0
+  errors.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal
+arrives; B-023b set pity only if dupe frustration appears; B-020/B-063
+re-evaluation on GPU-composited/real hardware; B-072 mute persistence +
+B-073 context-resume when a real-device report asks for them; B-076
+(drop-scatter solid-tile edge, KNOWN_ISSUES) only if a repro turns up.
+Next focused-review candidate: the render + effects cluster (js/render.js
+— depth sorting, the lighting mask, ground-item drawing, damage numbers,
+corpses/decals, the cursor layer; the largest single file, built across
+many cycles; the B-062/B-063 perf work touched its governor + lighting
+paths but the draw paths themselves have never had a full cluster review).
+The gate stays the standing pre-ship practice.

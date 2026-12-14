@@ -302,6 +302,26 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **A tooltip survived the re-render that removed its cell and followed
+  the cursor showing stale gear** — found + fixed cycle 60 (B-078, the UI/DOM
+  cluster's first review). `attachTooltip` binds mouseleave→hide to inventory
+  and equipment cells; every mutation path (equip/unequip/identify/socket/
+  drop) ends with `UI.updateInv()`, which rebuilds both grids from innerHTML.
+  Clicking the cell you are hovering (the normal way to equip/identify/drop)
+  detaches that node WITHOUT firing mouseleave — the hide never runs — so the
+  tooltip stays up showing the item that just left the grid while the document
+  mousemove handler keeps it pinned to the cursor, until another cell's
+  mouseenter overwrites it or the panel closes. Live HEAD repro: hover → click
+  to equip → `tooltipStillVisible: true` with the old item's stats, ghost
+  repositioned to the new cursor point. Fix: one `hideTooltip()` at the top of
+  `updateInv()` — the single funnel all five mutation paths share; the next
+  mouseenter re-shows the truth (D2 drops the tooltip on click — the hide
+  rather than re-show is the recorded judgment). Verified: HEAD ghost repro +
+  WT flips on all six paths (equip/unequip/identify/drop hide; re-hover
+  re-shows; plain-hover control keeps the tooltip — no over-hiding), normal-
+  page regressions green (0 errors), screenshot vision-clean, gate 3/3 PASS.
+  Hygiene: a dead duplicate HUD-display line in `showScreen` removed (same
+  cycle). See DEVELOPMENT_LOG cycle 60.
 - [low] **The minimap/automap never drew walls beside explored floor** —
   found + fixed cycle 59 (B-077, the map + fog-of-war cluster's first
   review). `drawMapTerrain` opened with a blanket `if (!e[i]) continue;`

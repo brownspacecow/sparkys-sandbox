@@ -215,7 +215,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       class now carries its own visibility test); the fog disk, marker
       gates, mapOpen lifecycle and input interactions audited clean; ground
       loot staying ungated by fog recorded as a deliberate pillar-2
-      judgment; gate 3/3 PASS with 2 organic NG+ promotions.
+      judgment; gate 3/3 PASS with 2 organic NG+ promotions. Cycle 60
+      continued it on the UI/DOM cluster — B-078 found and fixed (a
+      tooltip survived the innerHTML re-render that detached its cell —
+      clicking an item you were hovering left a stale ghost tooltip
+      pinned to the cursor; the hide now lives in updateInv, the single
+      funnel all five mutation paths share) — the cluster's other
+      surfaces (DOM ids, cooldown-overlay contract, selRune/salvageArm
+      lifecycles, toast cap, boss-bar gating, belt semantics) audited
+      clean; gate 3/3 PASS with 1 organic NG+ promotion.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
