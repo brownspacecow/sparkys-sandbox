@@ -305,6 +305,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       on the live site — plus death-stats fit and pointer:coarse key-hint
       hygiene); touch-scrolling under `touch-action:none` verified working;
       gate 3/3 PASS. Every game surface has now had its full review.
+      Cycle 68 verified the recorded minimap-clip watch item instead of
+      manufacturing scope — the 812×375 "clip" closed as a non-reproducing
+      artifact with live-draw-path evidence — and the systematic geometry
+      scan beside it found and fixed B-094: on portrait phones the boss bar
+      (moved to top:100px at ≤490px by B-088) rode on top of the corner
+      map's fixed y96 panel during every warden fight; the map's phone home
+      is now below the bar band (`py = W ≤ 490 ? 156 : 96`, the same
+      breakpoint the CSS uses), desktop byte-identical, gate 3/3 PASS.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

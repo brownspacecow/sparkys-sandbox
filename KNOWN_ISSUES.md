@@ -5,6 +5,17 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The transient DEPTH banner crosses the boss-bar band on phones
+  while it fades (cycle 68) — `#banner` sits at top:17% (wrapping to two
+  lines ≤490px) and the boss bar at top:100px: waking a warden within the
+  banner's ~2 s window stacks the boss name/HP track over the fading
+  "DEPTH N — ZONE" text. Pre-existing, transient (opacity 0 after the
+  fade — B-092's persistent-text note), z-stacked text, pointer-events
+  none; B-094 strictly reduced the banner×minimap intersection beside it.
+  Not chased: a ~2 s cosmetic window at one moment per boss floor. If it
+  ever reads wrong in playtests, the levers are suppressing/shortening the
+  banner on boss depths or offsetting the phone banner top above the bar
+  band (`#banner` rules in index.html).
 - [low] The death screen's seed value wraps to two lines inside its grid
   cell at ≤320px viewports (cycle 67) — the seed is the widest stat and the
   cell is ~85px there; grid auto-rows stretch harmlessly (nothing clips, the
@@ -101,10 +112,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   unreachable since B-037 — the King's fall promotes the run instead of
   ending it. Kept intentionally for a future true-ending/achievement; the
   Kings counter + best-depth records moved into promoteDifficulty.
-- [low] Minimap right edge slightly clipped at 812×375 mobile emulation
-  (cycle 22 screenshot) — the 148 px corner panel (js/map.js) may want a
-  few px more right margin on narrow viewports; possibly an emulation
-  artifact — verify on a real device before tuning.
 - [low] Depth sorting gives the player a +0.3 k bias, so a wall block
   directly at (+1,0)/(0,1) of the player draws BEHIND the player even
   though it is geometrically in front (pre-existing since v0.1; minor
@@ -282,6 +289,40 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   mirroring the B-004 loop.
 
 ## Resolved
+
+- [low] **The boss bar rode on top of the corner minimap during every boss
+  encounter on portrait phones** — found + fixed cycle 68 (B-094, by the
+  systematic minimap-geometry scan that also closed the right-edge artifact
+  below). B-088 (cycle 67) moved the boss bar to top:100px at ≤490px to
+  clear the wrapped topbar rows, but the corner map's canvas panel kept its
+  fixed py=96 — the bar's worst case (name wrapped to two lines, measured
+  live at 320px: y100–150) landed on the panel (y96–244); live pre-fix repro
+  at 375×667 on the Whisperer floor read as "broken/muddy" (vision). The
+  game's climax moment, on the most common device class, stacked both
+  pillar-3 readability elements on each other. Fix: one static rule in
+  drawMapCorner — `py = Render.W <= 490 ? 156 : 96` — keyed to the same
+  breakpoint the CSS uses (exact at 490/491 both sides); 156 clears the
+  measured two-line worst case by 6px; desktop byte-identical; no per-frame
+  DOM reads, no movement at the wake/death moments. Verified: draw-call
+  capture probe across 7 viewports with the boss bar live (zero overlaps —
+  24px gap at 375×667, 6px at the 320px two-line worst case, 490/491
+  breakpoint exact, 812×375 and 568×320 clean, 1440×900 unchanged), corner
+  map keeps drawing every frame in playing+inv at [213,156], Tab/I/Esc/
+  click-to-move regressions green, pre/post screenshots vision-flipped,
+  gate 3/3 PASS (2 organic NG+ promotions). See DEVELOPMENT_LOG cycle 68.
+- [low] **Minimap right edge "slightly clipped" at 812×375** — closed cycle
+  68 as a NON-REPRODUCING artifact, per the item's own "verify before
+  tuning" gate. Measured from the live draw path (the panel rect captured
+  from the real drawMapCorner calls, not recomputed): at 812×375 the panel
+  is [650, 96, 148, 148] — right edge 798 of 812, a 14px margin — and the
+  canvas CSS geometry is DPR-independent (style.width = innerWidth px at
+  every scale factor), so no device pixel ratio can clip it. The cycle-22
+  screenshot reading was an emulation/screenshot artifact. The same scan
+  measured the tightest real case anywhere: 568×320 landscape leaves a 2px
+  gap between the panel bottom (244) and the mana orb top (246) — clean;
+  a container-bounding-box overlap reading there was itself an artifact
+  (the box top belongs to the centered skill row, far from the panel's
+  columns). No margin change made — the geometry was already correct.
 
 - [high] **The topbar overflowed phone viewports and clipped the sysbox —
   touch users could not open the inventory at all** — found + fixed cycle 67

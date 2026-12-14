@@ -12,6 +12,31 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 68 verified a KNOWN_ISSUES watch item instead of manufacturing scope
+— the "minimap right edge slightly clipped at 812×375" entry's own
+"verify before tuning" gate — with a systematic corner-map geometry scan
+(panel rects captured from the LIVE draw path) against the boss bar /
+topbar / bottom bar across 10 viewports. The recorded clip did NOT
+reproduce (right edge 798 of 812, a 14px margin; canvas CSS geometry is
+DPR-independent) and closed as an artifact with evidence — but the scan
+paid beside it: B-094, the boss bar (moved to top:100px at ≤490px by
+B-088, cycle 67) rode on top of the corner map's fixed py=96 panel during
+every boss encounter on portrait phones — the two-line worst case
+(measured y100–150 at 320px) landed on the panel (y96–244), live-reproduced
+as "broken/muddy" on the Whisperer floor at 375×667. Fix: one static rule
+in drawMapCorner — `py = Render.W <= 490 ? 156 : 96` — keyed to the same
+breakpoint the CSS uses (exact at 490/491 both sides); 7-viewport
+draw-call probe with the boss bar live: zero overlaps (6px clearance at
+the two-line worst case), desktop byte-identical, no HUD movement at the
+wake/death moments; gate 3/3 PASS (2 organic NG+ promotions). The
+568×320 "tightest real viewport" keeps a 2px gap to the mana orb — the
+container-bounding-box overlap reading there was itself an artifact (the
+box top belongs to the centered skill row, far from the panel's columns).
+New watch item recorded: the transient DEPTH banner (~2s) crosses the
+boss-bar band on phones while fading — pre-existing, not chased. The
+backlog remains entirely signal/hardware-gated; the real-device pass is
+the standing next-evidence source (B-094's portrait rule and the cycle-67
+phone fixes are exactly what it should confirm).
 Cycle 67 ran the CSS/viewport/DOM-layout layer review (index.html) — the
 last unreviewed surface cycles 65/66 named — and it paid: six phone-width
 defects found, measured, fixed (B-088 topbar overflow clipping the sysbox,
@@ -298,6 +323,28 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
 
+- **B-094 (cycle 68): the boss bar stops riding the corner minimap on
+  portrait phones.** B-088 (cycle 67) moved the boss bar to top:100px at
+  ≤490px to clear the wrapped topbar rows, but the corner map's canvas
+  panel kept its fixed py=96 — the bar's two-line worst case (measured
+  y100–150 at 320px) landed on the panel (y96–244) during every boss
+  encounter on phones; live pre-fix repro on the Whisperer floor at
+  375×667 read "broken/muddy" (the two pillar-3 readability elements
+  stacked). Found by the systematic minimap-geometry scan that also closed
+  the recorded 812×375 right-edge artifact (non-reproducing: right edge
+  798 of 812, DPR-independent geometry — see KNOWN_ISSUES Resolved). Fix:
+  one static rule in `drawMapCorner` — `py = Render.W <= 490 ? 156 : 96` —
+  keyed to the same breakpoint the CSS uses (exact at 490/491 both sides);
+  156 clears the measured worst case by 6px; desktop py=96 byte-identical;
+  no per-frame DOM reads, no HUD movement at the wake/death moments.
+  Verified: draw-call capture probe across 7 viewports with the boss bar
+  live (zero overlaps), corner map keeps drawing every frame in
+  playing+inv at [213,156] (B-018 untouched), Tab/I/Esc/click-to-move
+  regressions green, pre/post screenshots vision-flipped, 0 JS errors,
+  gate 3/3 PASS (2 organic NG+ promotions, 108k steps, 0 errors). New
+  watch item recorded beside it: the transient DEPTH banner (~2s) crosses
+  the boss-bar band on phones while fading — pre-existing, not chased.
+  See DEVELOPMENT_LOG cycle 68.
 - **B-073 (cycle 66): mid-run AudioContext-resume recovery.** A suspended
   context had no recovery path — `resume()` ran only at init (the run-start
   clicks), so a mobile interruption (screen lock, phone call, app switch)

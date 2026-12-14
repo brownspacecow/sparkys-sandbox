@@ -7014,3 +7014,111 @@ mobile + mouse feedback — the phone layout fixes of this cycle are exactly
 what a real-device pass should confirm; audio sign-off — human ears;
 balance via death telemetry once real runs accumulate). The gate stays the
 standing pre-ship practice.
+
+---
+
+## Cycle 68 — 2026-12-14 — B-094: the boss encounter stops colliding with the minimap on phones
+
+**Audit:** cycle 67 closed the review queue; the backlog is entirely
+signal/hardware-gated. Per the standing guidance (no manufactured scope)
+this cycle verified a KNOWN_ISSUES watch item — "minimap right edge
+slightly clipped at 812×375 (cycle 22 screenshot), possibly an emulation
+artifact" — with a systematic geometry scan of the corner-map panel
+(captured from the LIVE draw path by wrapping `mapRoundedRect`) against
+the boss bar / topbar / bottom bar across 10 viewports, boss bar forced
+visible. The recorded clip did NOT reproduce (panel right edge 798 of
+812 — a 14px margin; the canvas CSS geometry is DPR-independent, so no
+device scale factor can clip it): closed as an artifact with evidence.
+The scan paid anyway — it surfaced one real defect.
+
+**Changed:**
+- **B-094 — the boss bar rode on top of the corner minimap during every
+  boss encounter on portrait phones.** B-088 (cycle 67) moved the boss bar
+  to `top:100px` at ≤490px viewports to clear the wrapped topbar rows —
+  but the corner map's canvas panel kept its fixed `py=96`. The bar's
+  worst case (name wrapped to two lines, measured live at 320px: y100–150)
+  landed squarely on the panel (y96–244). Live repro pre-fix (map.js
+  byte-identical to the deployed HEAD): vision read the collision as
+  "the HP track runs into and over the left edge of the minimap … broken/
+  muddy" at 375×667 on the Whisperer floor — the game's climax moment on
+  the most common device class, both readability elements (pillar 3)
+  stacked on each other. Fix: one static rule in `drawMapCorner` —
+  `py = Render.W <= 490 ? 156 : 96` — keyed to the SAME breakpoint the CSS
+  uses (verified exact at 490/491 on both sides). 156 clears the measured
+  two-line worst case (bottom 150) by 6px; desktop py=96 is byte-identical;
+  no per-frame DOM reads, no movement at the boss wake/death moments.
+
+**Why:** pillar 3 (readable danger) — the boss bar IS the readable-danger
+surface during a warden fight, and on phones it was drawn through the
+map. The KNOWN_ISSUES verification habit ("verify before tuning") is what
+turned a recorded artifact into a measured closure AND found the real
+collision beside it.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files.
+- Draw-call capture probe (the panel rect read from the REAL
+  `drawMapCorner` path, not recomputed): 7-viewport matrix — 375×667 boss:
+  panel y156 vs bar y100–132 → 24px gap; 320×568 boss (two-line name):
+  bar bottom 150 vs panel 156 → 6px; 490×900: bar y100 + panel 156;
+  491×900: bar y54–86 + panel 96 (breakpoint exact both sides); 812×375:
+  panel [650,96,148,148] right edge 798, bar y54–86, no overlap; 568×320:
+  panel bottom 244 vs mana-orb top 246 → 2px gap; 1440×900 desktop: py=96
+  unchanged. ZERO overlaps at every viewport, boss bar visible throughout.
+- Corner map keeps drawing every frame in `playing` AND `inv` states at
+  [213,156] on phones (the B-018 inv/shop keep unchanged).
+- Regressions green: Tab automap open/close, I inventory cycle, Esc pause
+  cycle, real CDP click-to-move (walking+target set), 0 errors.
+- Screenshots: pre-fix vision = collision "broken/muddy"; post-fix steady
+  state (banner faded, opacity 0) vision = "clean vertical separation …
+  no clipped, muddied or overlapping HUD elements".
+- Standing gate (B-045 protocol) on the FIX build: **3/3 PASS.**
+  A promote=3&8min — 28,800 steps, 0 errors, 0 warns, crowns 3/clears 3,
+  audio ok. B daily=1&4min — 14,401 steps, 0 errors, 0 warns, audio ok.
+  C defaults 30min — 108,000 steps, 0 errors, 26 descents, depth 10, 2
+  organic NG+ promotions (the two warns are the promotion info lines — the
+  recorded non-stall pattern), audio ok.
+
+**Recorded judgment calls:**
+- Static py rule over a boss-bar-visibility-conditional shift: the map's
+  phone home is simply 60px lower for the whole run — deterministic, no
+  per-frame DOM reads, no HUD movement when the warden wakes or falls (the
+  bar band is reserved space on phones; the map is ambient). The alternative
+  (shift only while the bar shows) would add movement at the two loudest
+  moments in the game for no measured gain.
+- The recorded 812×375 "right-edge clip" closed as an artifact WITH
+  evidence (geometry + DPR-independence), per the item's own "verify before
+  tuning" gate — not dismissed.
+- The 568×320 panel-vs-bottom-bar scan hit was itself an artifact: the
+  bottom bar's bounding-box top (212) belongs to the centered skill row
+  (x192–376, far from the panel's x406+); the actual child geometry leaves
+  a 2px gap to the mana orb. No defect at any real viewport; the tightest
+  real case is recorded in the KNOWN_ISSUES closure. Viewports below ~318px
+  height would tighten further — no 2026 device class.
+- Vision flagged "LMB bleeding under the Lv 2 button" on the skill bar in
+  two screenshots: DOM measurement shows one `.key` + one `.lock` per slot,
+  all inside their slot rects, slots non-overlapping (x 88–132 / 140–184 /
+  192–236 / 244–288) — a misread of the designed two-part label. Fourth
+  recurrence of the vision-artifact pattern (cycles 56/61/67); trust the
+  rects. No change.
+- The transient DEPTH banner (top:17%, ~2s window) crosses the boss-bar
+  band on phones while fading — recorded as a new Active low (pre-existing,
+  transient, z-stacked text). B-094 strictly REDUCES the banner×panel
+  intersection (the old y96 panel top was crossed deeply; the y156 panel
+  only grazes the wrapped second line's corner). Not chased this cycle.
+- Test-harness notes for future runs: input is queued and processed on the
+  NEXT frame — dispatch-then-read-synchronously reads pre-processing state
+  (the first Tab/I/Esc probe batch read all-false; with frame waits the
+  cycle is green); synthetic `MouseEvent`s do not drive the pointer path —
+  use `Input.dispatchMouseEvent` (CDP) for click orders; capturing canvas
+  geometry from the live draw path (wrapping the draw helper) beats pixel
+  probing for panel positions.
+
+**Next priorities:** unchanged from cycle 67 — the backlog is entirely
+signal- or hardware-gated (B-031 per-champion inspect needs playtest
+signal, B-023b set pity needs dupe-frustration signal, B-020/B-063 need
+real-hardware measurements) plus the v1.0 human items (real-device mobile
+pass — B-094's portrait rule and the cycle-67 phone fixes are exactly what
+it should confirm; audio sign-off — human ears; balance via death
+telemetry once real runs accumulate). New watch item: the transient
+banner×bossbar phone overlap. The gate stays the standing pre-ship
+practice.

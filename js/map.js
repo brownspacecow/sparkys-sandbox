@@ -120,7 +120,17 @@ function drawMapCorner(c) {
   // window clamped to the map so the panel never shows empty margin
   const x0 = clamp(Math.floor(P.x) - MAP_R, 0, Math.max(0, dun.w - span));
   const y0 = clamp(Math.floor(P.y) - MAP_R, 0, Math.max(0, dun.h - span));
-  const px = Render.W - MAP_PANEL - 14, py = 96; // clear of topbar + boss bar
+  // B-094: the corner map clears the boss bar's band at every breakpoint.
+  // Above 490px the bar sits at top:54px (bottom ≈86) and py=96 clears it.
+  // At ≤490px — the B-088 wrap breakpoint — the bar moves to top:100px and
+  // its worst case (a name wrapped to two lines, measured at 320px) reaches
+  // y≈150, so on phones the map's home is 156: below the bar band, clear of
+  // the wrapped topbar rows, and still far above the bottom bar (the tightest
+  // real viewport, 568×320 landscape, keeps a 2px gap at py=96; portrait
+  // heights ≥568 leave ≥150px). Static rule keyed to the same breakpoint the
+  // CSS uses (exact at 490/491); no per-frame DOM reads, no movement.
+  const px = Render.W - MAP_PANEL - 14;
+  const py = Render.W <= 490 ? 156 : 96;
   const tox = px + 5 - x0 * s, toy = py + 5 - y0 * s;
   c.save();
   mapRoundedRect(c, px, py, MAP_PANEL, MAP_PANEL, 9);
