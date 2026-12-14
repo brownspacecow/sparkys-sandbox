@@ -626,7 +626,12 @@ const UI = {
     e.btnAgain.textContent = "Rise Again";
     e.dRecord.textContent = "★ New record ★";
     e.dCause.textContent = rec ? causeLine(rec) : ""; // B-011: death is informative
-    e.dDepth.textContent = GAME.depth;
+    // B-085: the depth is the LEDGER's frozen snapshot (rec.depth — captured at
+    // the death frame), not the live GAME.depth: the overlay shows 1 s after
+    // death and the record is the one source that cannot drift (the B-079
+    // lesson — one truth, two consumers). B-085 freezes GAME.depth at death
+    // anyway; the record read makes the honesty structural.
+    e.dDepth.textContent = rec && rec.depth != null ? rec.depth : GAME.depth;
     e.dLevel.textContent = P.level;
     e.dKills.textContent = P.kills;
     e.dGold.textContent = P.gold.toLocaleString();
@@ -648,7 +653,11 @@ const UI = {
     e.btnAgain.textContent = "Descend Again";
     e.dRecord.textContent = "★ The cycle is broken ★";
     e.dCause.textContent = rec ? causeLine(rec) : ""; // B-011
-    e.dDepth.textContent = GAME.depth;
+    // B-085: same record read as showDeath — the overlay is shown 1.4 s after
+    // the fall and rec.depth is the frozen snapshot. (The path is unreachable
+    // since B-037 — kept for a future true ending; the lesson applies when it
+    // is revived.)
+    e.dDepth.textContent = rec && rec.depth != null ? rec.depth : GAME.depth;
     e.dLevel.textContent = P.level;
     e.dKills.textContent = P.kills;
     e.dGold.textContent = P.gold.toLocaleString();

@@ -9,7 +9,7 @@
 function storeNum(k) { const v = +localStorage.getItem(k); return Number.isFinite(v) && v >= 0 ? v : 0; }
 
 const GAME = {
-  state: "menu", // menu | playing | inv | paused | dead | victory
+  state: "menu", // menu | playing | inv | paused | shop | dead | victory (B-018 added shop; the comment was stale)
   seed: 0, depth: 1, runTime: 0,
   mode: "random", // B-012: run mode — "random" (entropy seed) or "daily" (the day's fixed seed)
   // B-012b: difficulty tier — persisted, validated against the unlock flags
@@ -35,6 +35,17 @@ const GAME = {
   onPlayerDeath(cause) {
     GAME.state = "dead";
     GAME.mapOpen = false; // B-008: no maps over the death screen
+    // B-085: death ABORTS the depth transition. The fade block in frame() runs
+    // in ANY state, so a blow (or a burn tick) landing during the 0.385 s
+    // fade-out used to let loadDepth(depth+1) fire on a DEAD player: the death
+    // screen (shown 1 s later, reading the live GAME.depth) reported the floor
+    // they were faded TO instead of the one they died on, the stairs sfx +
+    // DEPTH banner played under the death overlay, the corpse was teleported to
+    // the new floor's entry, and on a promotion the King's hoard re-dropped at
+    // the corpse's feet (lost to the next newRun's ground wipe). Death is the
+    // run's terminator, not a pause: the transition dies with the player
+    // (quitToMenu's cancel + un-darken pattern).
+    if (GAME.fade) { GAME.fade = null; UI.el.fade.style.opacity = 0; }
     AudioEngine.sfx.death();
     AudioEngine.stopAmbient();
     burstParticles(P.x, P.y, "#ff4d6b", 60, 4);
@@ -97,7 +108,7 @@ function newRun(classId, mode) {
   P.mp = P.stats.maxMp;
   P.alive = true;
   P.target = null; P.path = [];
-  P.attackCd = P.boltCd = P.novaCd = 0;
+  P.attackCd = P.attackCdMax = P.boltCd = P.novaCd = 0; // B-087: attackCdMax rides its sibling — newRun resets every per-run field, the B-055 overlay field was the omission (invisible today: it is paired with attackCd=0 and the sweep only draws while cd > 0, but the clean-slate contract is the contract)
   P.summonCd = P.armorCd = P.explCd = 0; // B-003
   P.volleyCd = P.stepCd = P.impaleCd = 0; // B-025
   P.armorT = 0; P.armorAbsorb = 0; P.armorVariant = null; // B-019
@@ -514,6 +525,12 @@ function handleGlobalKeys() {
   }
   // B-018: the shop panel owns the screen — I/esc/P/Tab all close it
   if (GAME.state === "shop") {
+    // B-086: M mutes here too — the HUD (and its mute button) stays visible in
+    // the shop (showScreen), and B-070's rule is that EVERY mute path syncs the
+    // indicator. Before, the shop branch never consumed KeyM: the flag sat in
+    // Input.keys and fired the moment the shop closed — a queued action, the
+    // B-050 class — so muting in the shop silently mutated the next state.
+    if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); UI.syncMute(); }
     if (k.KeyI || k.Escape || k.KeyP || k.Tab) {
       k.KeyI = k.Escape = k.KeyP = k.Tab = false;
       closeShop();

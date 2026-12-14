@@ -14,7 +14,30 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
-Cycle 64 ran the companion practice on the pathfinding + collision + LoS
+Cycle 65 ran the companion practice on the main.js state machine +
+transitions cluster (cycle 64's named candidate) — newRun / loadDepth /
+promoteDifficulty / quitToMenu / death / victory / inv / paused / shop, the
+state layer's first full review — and found and fixed three warts: B-085
+(the fade block runs in ANY state, so dying during the 0.385 s fade-out let
+loadDepth fire on a DEAD player and the death screen — reading the live
+GAME.depth a second later — printed the floor they were faded TO instead of
+the one they died on, live-reproduced on the deployed site; onPlayerDeath now
+cancels the transition and showDeath/showVictory read the ledger's frozen
+snapshot), B-086 (the shop state swallowed the M key — the flag sat queued
+and the mute fired LATE on shop close, the B-050 class; the shop branch now
+handles M like the codex branch), and B-087 (newRun did not reset
+P.attackCdMax — the B-055 overlay field now rides its sibling on the reset
+line); plus the stale state-enumeration comment fixed. The cluster's other
+surfaces audited clean (newRun's reset surface field-by-field, loadDepth,
+descend/tryDescend/fade guards, state-gated transitions, toggleMap's
+playing guard, ambient lifecycle, killMonster ordering, death-screen timing
+— recorded in DEVELOPMENT_LOG cycle 65 so the cluster is not re-reviewed).
+THE NAMED CLUSTER QUEUE IS NOW EXHAUSTED — every js module has had its full
+companion review; the remaining unreviewed surface is the CSS/viewport/
+DOM-layout layer (index.html), thin ROI (needs real-device + viewport
+verification); the standing guidance governs: v1.0 polish items and user
+signal take priority over manufactured scope. Gate 3/3 PASS with 2 organic
+NG+ promotions (108k steps, depth 10, 0 errors). Cycle 64 ran the companion practice on the pathfinding + collision + LoS
 cluster (cycle 63's named candidate) — the movement substrate's first full
 review (findPath / followPath / followMonsterPath / minionSeek /
 moveWithCollision / hasLineOfSight / nearestWalkable / playerSpeed; only

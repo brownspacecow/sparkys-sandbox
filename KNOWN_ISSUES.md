@@ -290,6 +290,42 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Death during a depth transition completed on a corpse — the death
+  screen lied about the floor** — found + fixed cycle 65 (B-085, the state
+  machine + transitions cluster review). The fade block in frame() runs in ANY
+  state, so a blow (or a burn tick) landing during the 0.385 s fade-out let
+  loadDepth(depth+1) fire on a DEAD player: the world generated the next floor
+  around the corpse (stairs sfx + DEPTH banner under the death moment), the
+  death screen — shown 1 s later, reading the LIVE GAME.depth — printed the
+  floor they were faded TO instead of the one they died on (live HEAD repro on
+  the deployed site: died on floor 1, screen said 2, the ledger said 1), and on
+  a promotion the King's hoard (B-047's pendingHoard) re-dropped at the
+  corpse's feet, lost to the next newRun's ground wipe. Fix: onPlayerDeath
+  cancels an in-flight fade (the quitToMenu pattern — death is the run's
+  terminator, not a pause) AND showDeath/showVictory read depth from the ledger
+  record (rec.depth — the frozen snapshot; the B-079 one-truth lesson). Both
+  death paths funnel through onPlayerDeath; hit + burn variants reproduced and
+  flipped live; judgment calls recorded (fade continues under inv/paused/shop;
+  walking off the stair mid-fade still transitions; the promotion-hoard-on-death
+  edge loses the hoard either way, now honestly). See DEVELOPMENT_LOG cycle 65.
+- [low] **The shop state swallowed the M key — the mute fired LATE, on shop
+  close** — found + fixed cycle 65 (B-086). The shop branch of handleGlobalKeys
+  never consumed KeyM while the HUD (and its mute button) stayed visible in the
+  shop: the flag sat queued in Input.keys and toggled mute the moment the shop
+  closed — a queued action, the B-050 class (live HEAD repro: M in the shop →
+  no mute; close shop → mute fired late, silently mutating the next state).
+  Fix: the shop branch handles M exactly like the codex branch (toggle +
+  UI.syncMute, consumed) — B-070's every-path rule completed. Verified live:
+  immediate mute + consumed + button class synced; HEAD reproduced the late
+  fire. See DEVELOPMENT_LOG cycle 65.
+- [low] **newRun did not reset P.attackCdMax** — found + fixed cycle 65
+  (B-087, the B-055 overlay field). Invisible today (paired with attackCd = 0;
+  the sweep only draws while cd > 0; every swing site overwrites the field
+  before it is read — live HEAD probe: planted 0.24 survived newRun, WT reads
+  0), but newRun is the clean-slate contract and the field now rides its sibling
+  on the same reset line (the B-075 reset-completeness class). See
+  DEVELOPMENT_LOG cycle 65.
+
 - [low] **Dropped gear could land inside walls or unreachable sealed
   pockets** — found + fixed cycle 64 (B-084, the movement-substrate cluster
   review; the B-076 lever, applied after its recorded repro gate was

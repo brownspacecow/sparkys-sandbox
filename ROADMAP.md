@@ -277,6 +277,17 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       clean rerun (the first C-run's one-off combat-stall soft warn — a
       signature distinct from the recorded cleared-floor class — did not
       recur).
+      Cycle 65 ran the companion practice on the state machine + transitions
+      cluster — the state layer's first full review — and closed the named
+      cluster queue: B-085 (death during a depth transition no longer
+      completes on a corpse — the fade block ran in any state, so a blow or
+      burn tick during the fade-out let loadDepth fire on a dead player and
+      the death screen print the floor they were faded TO instead of the one
+      they died on; onPlayerDeath now cancels the transition and the death
+      screen reads the ledger's frozen snapshot), B-086 (the shop state's
+      swallowed M key — the queued mute fired LATE on shop close), B-087
+      (newRun resets the B-055 attackCdMax field); every js module has now
+      had its full review; gate 3/3 PASS with 2 organic NG+ promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

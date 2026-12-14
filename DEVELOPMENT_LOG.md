@@ -6571,3 +6571,178 @@ if dupe frustration appears; B-020/B-063 re-evaluation on GPU-composited/
 real hardware; B-072 mute persistence + B-073 context-resume when a
 real-device report asks for them. The gate stays the standing pre-ship
 practice.
+
+---
+
+## Cycle 65 — 2026-12-14 — The state machine tells the truth about death
+
+**Changed:**
+- **B-085 — death aborts the depth transition; the death screen reads the
+  ledger's snapshot.** The fade block in `frame()` runs in ANY state (it sits
+  outside the state branches), so a blow — or a burn tick — landing during the
+  0.385 s fade-out let `loadDepth(depth+1)` fire on a DEAD player. Live HEAD
+  repro on the DEPLOYED site: died on floor 1 mid-fade → the world generated
+  floor 2 around the corpse, the stairs sfx + "DEPTH 2" banner played under
+  the death moment, and the death screen (shown 1 s later, reading the LIVE
+  `GAME.depth`) printed "Depth reached: 2" — contradicting the ledger record
+  (depth 1, captured at the death frame) and lying to the player about where
+  they died. The promotion variant was the worst shape: the King's hoard
+  (B-047's `pendingHoard`) re-dropped at the corpse's feet, then died with the
+  run's ground wipe on Rise Again. Fix, two parts: (1) `onPlayerDeath` cancels
+  an in-flight fade (`GAME.fade = null` + opacity reset — quitToMenu's
+  pattern): death is the run's terminator, not a pause, and the player never
+  made it down the stair; (2) `showDeath`/`showVictory` read depth from the
+  ledger record (`rec.depth` — the frozen snapshot) instead of the live
+  `GAME.depth`: the overlay shows 1–1.4 s after the fall and the record is the
+  one source that cannot drift (the B-079 lesson — one truth, two consumers).
+  B-085 freezes `GAME.depth` at death anyway; the record read makes the
+  honesty structural. Both death paths (hit — world.js hurtPlayer, burn — the
+  DoT tick) funnel through `onPlayerDeath`, so one cancel covers both; the
+  burn variant was exercised live alongside the hit variant.
+- **B-086 — M mutes in the shop state.** The shop branch of `handleGlobalKeys`
+  never consumed `KeyM`: the HUD (and its mute button) stays visible in the
+  shop (showScreen keeps it for none/inv/shop), B-070's rule is that EVERY
+  mute path syncs the indicator, and the un-consumed flag sat in `Input.keys`
+  firing the moment the shop closed — a queued action, the B-050 class. Live
+  HEAD repro on the DEPLOYED site: M pressed in the shop → no mute, flag
+  queued; shop closed → the mute fired LATE (the player "muted" and the game
+  actually muted on resume, silently mutating the next state). Fix: the shop
+  branch handles M exactly like the codex branch (toggle + `UI.syncMute`,
+  consumed).
+- **B-087 — `newRun` resets `P.attackCdMax`.** The B-055 overlay field rides
+  its sibling `attackCd` on the same reset line. Invisible today (paired with
+  `attackCd = 0`; the sweep only draws while cd > 0, and every swing site
+  overwrites the field before it is read) — but newRun is the clean-slate
+  contract and the omission was an oversight, not a choice (the B-075
+  reset-completeness class). Live HEAD repro: `attackCdMax` planted at 0.24
+  survived newRun; WT reads 0.
+- Hygiene: the `GAME.state` comment line gained the missing `shop` state
+  (B-018 added the state; the enumeration comment was stale).
+
+**Why:** cycle 63/64 named the main.js state machine + transitions cluster
+(newRun / loadDepth / promoteDifficulty / quitToMenu / death / victory / inv /
+paused / shop) as the next focused-review candidate — the first full review of
+the state layer the whole game hangs off. The fade-death race was the one real
+wart with player-visible consequences (a lying death screen is pillar 4 —
+"death is informative" — broken at the exact moment it matters most); B-086
+and B-087 were the reset/lifecycle warts the audit's two other passes
+(mute-path completeness, newRun clean-slate contract) surfaced.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- **newRun's reset surface**: audited field-by-field against every per-run
+  consumer — the only omission was `attackCdMax` (B-087, fixed). `faceX/faceY`
+  carry-over checked and dismissed: updatePlayer re-derives facing from
+  target/mouse EVERY frame, so a fresh run's first frame overwrites it.
+  `GAME.fade` is unreachable-at-newRun by construction after B-085 (death
+  cancels it; quitToMenu clears it; the menu boots null) — no reset added
+  (ship-on-data: the B-047 pendingHoard hygiene precedent did NOT repeat
+  because that one had a real leak path).
+- **loadDepth**: entry reposition, minion reposition + retune, the full world
+  wipe, the clean-slate player fields (B-075's invulnT/hitFlash included),
+  shrine placement (2.5–11 tiles, stair-clear, returning-shrine re-announce),
+  ward/boss wiring, hoard re-drop ordering — audited clean. `pendingHoard`
+  can only be set by bossLoot's king branch; every other loadDepth sees null.
+- **descend/tryDescend**: the `GAME.fade` re-entry guard holds; promoteDifficulty's
+  direct fade assignment (to: 1) is the one non-stair fade and is correct
+  (rebirth, not stairs); depth can never exceed 10 (the King's depth promotes
+  instead of descending; the post-King stair click hits the fade guard).
+- **State transitions**: pauseGame/resumeGame/toggleInventory/openShop/
+  closeShop are all state-gated at both ends; `toggleMap` is playing-guarded
+  (Tab during inv/paused is a no-op — checked, no bug); handleGlobalKeys runs
+  for playing/inv/paused/shop and nowhere else; the codex owns the screen
+  while open (Esc/P back to its origin screen, run stays frozen).
+- **Fade under frozen states**: the fade continues under inv/paused/shop
+  (world-frozen states) — recorded judgment, see below.
+- **Ambient audio lifecycle**: `AudioEngine.init()` runs on EVERY run-start
+  click (btn-descend/btn-daily/btn-again) and restarts the drone after
+  stopAmbient nulled it (startAmbient's `if (drone) return` guard makes the
+  restart a no-op when already running) — checked, no bug.
+- **killMonster ordering**: `bossLoot(m)` (stashes the King's hoard) runs
+  BEFORE `onBossDeath(m)` (sets the promotion fade) — the B-047 ordering is
+  correct; a same-frame player death cancels the fade (B-085) and the stash
+  dies with newRun — the hoard is lost either way, now honestly.
+- **Death-screen timing**: showDeath's 1 s delay can never race a state
+  change (nothing mutates state in "dead" — no input runs, no world updates,
+  monsters/minions frozen); the only former mutator of GAME.depth after death
+  was the fade block itself, now closed by B-085.
+- **Best-depth records**: onPlayerDeath captures depthRec/goldRec at the death
+  frame — with B-085 freezing GAME.depth there, the record, the death screen
+  and the menu best can no longer disagree.
+
+**Recorded judgment calls (no code change):**
+- **Death during fade-out = the player never made it down.** The transition
+  dies with the player (cancel), rather than completing on a corpse. The
+  committed-transition counter-reading (the stair order was given; the floor
+  belongs to the dead) would keep the phantom-floor generation, the post-death
+  stairs sfx/banner, and the corpse teleport — and would still need the
+  record-read (B-085 part 2) for an honest death screen. Cancel is the smaller
+  change AND the honest one: death screen, ledger, and best-depth record all
+  agree on the floor the player died on.
+- **The fade continues under inv/paused/shop** (world-frozen states): the
+  transition was committed BEFORE the freeze, and those states are pauses, not
+  terminators — resuming (or closing the panel) lands the player on the new
+  floor with the transition's tail already done. Only death cancels. The
+  alternative (freeze the fade with the world) would strand a half-dark screen
+  under every panel opened mid-stair.
+- **Walking off the stair mid-fade still transitions** (the `to` is captured
+  at order time) — pre-existing committed-transition semantics, unchanged;
+  recorded here because the audit walked past it.
+- **The promotion-hoard-on-death edge**: dying in the ~0.035 s post-hitstop
+  window (or any moment during the promotion fade-out) leaves `pendingHoard`
+  stashed; newRun nulls it (B-047 hygiene) and the hoard is lost. Same
+  outcome as the pre-B-085 behavior (re-drop at a corpse, wiped by newRun),
+  now without the phantom rebirth floor under the death screen. The King fell
+  — the feat/tier/counters stand; the run ended in death; the hoard was not
+  claimed. Accepted.
+- **showVictory's depth read fixed despite being unreachable** (B-037 made
+  the victory overlay dead code — KNOWN_ISSUES keeps it for a future true
+  ending): same wart, same one-line fix, applied so the lesson is not re-learned
+  on revival. Not live-testable (unreachable) — node/syntax verified only.
+- **The hell-tier badge on the test origin** was a localStorage leftover from
+  a previous cycle's promote-soak on port 8791 — not this cycle's doing; the
+  regression sweep running on Hell tier is recorded as incidental extra
+  coverage, not a finding.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (main.js + ui.js edited).
+- **Live HEAD repros on the DEPLOYED site** (pre-push, build verified old:
+  0× "B-085" in the served main.js): (1) fade-death — died on floor 1,
+  `GAME.depth` advanced to 2 via the dead-player loadDepth, death screen
+  printed "2" (the lie), ledger said 1; (2) shop M — no mute, flag queued,
+  mute fired LATE on shop close; (3) `attackCdMax` planted 0.24 survived
+  newRun.
+- **Live WT flips** (local server): fade-death — fade cancelled at the death
+  frame (`fade: null`, opacity 0), depth stayed 1, death screen printed "1";
+  burn-death variant (the other death path) — same flip, cause line "Burned
+  down in the dark"; shop M — immediate mute + key consumed + button class
+  synced, restore + close clean; `attackCdMax` — 0 after newRun.
+- Regressions green: Rise Again flow, normal descent (depth 1 → 2 alive,
+  fade completes to null/opacity 0), click-to-move (path 30 waypoints, 5.5
+  tiles moved), Tab/I/P/Esc state cycle, 0 window errors throughout.
+- Screenshot vision-clean (dungeon, player, HUD orbs, skill bar, belt,
+  minimap all exact — depth 2, hell tier from the leftover localStorage).
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, 0 warns, crowns 3/clears 3 (crown branch), audio ok
+  (31.4 s wall). B daily=1&4min — 14,401 steps, 0 errors, 0 warns, daily
+  knob live, audio ok (17.3 s wall). C defaults 30min — 108,000 steps, 0
+  errors, 24 descents, depth 10, **2 organic NG+ promotions** (the two warns
+  are the promotion info lines, not stall signals), audio ok (185.9 s wall).
+
+**Next priorities:** the named cluster queue is EXHAUSTED — every js module
+has now had its full companion review (audio 57, stats+defense 58, map+fog 59,
+UI/DOM 60, render+effects 61, bosses 62, summons 63, movement substrate 64,
+state machine+transitions 65; items/loot-drop 54, spawn+champion 55,
+generator 56, classes+variants 53, ledger+chronicle 51, codex+bestiary 49,
+input 46/58). The remaining unreviewed surface is the CSS/viewport/DOM-layout
+layer (index.html — overlay rules, panel anchoring, skill bar/belt layout at
+viewport extremes): it is recorded as the next candidate but it is thin ROI
+(mostly needs real-device + viewport-emulation verification, and the standing
+guidance below governs). Then the standing v1.0 items, which need signals not
+scope: real-device mobile + mouse feedback; audio sign-off (human ears — the
+mix knobs: the 0.085 combat-bed gain ceiling, the 0.055 drone level, the
+voice vol table); balance via death telemetry once real runs accumulate;
+B-031 per-champion inspect only if playtest signal arrives; B-023b set pity
+only if dupe frustration appears; B-020/B-063 re-evaluation on
+GPU-composited/real hardware; B-072 mute persistence + B-073 context-resume
+when a real-device report asks for them. The gate stays the standing pre-ship
+practice.
