@@ -11,6 +11,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 | 5 | B-072 | Mute-state persistence (candidate) — the mute flag is in-memory; a reload resets to unmuted | Found by the cycle-57 audio cluster audit. D2 persists audio settings; the lever is 3 lines (read `emberfall.mute` in `ensure()`, write it in `toggleMute`, sync the button class at UI.init via the new `UI.syncMute`). A behavior change (persistent state) — ship when a real-device report or the user asks | todo (candidate) |
 | 6 | B-073 | Mid-run AudioContext-resume recovery (candidate) — `resume()` runs only at init (run-start clicks); a suspended context (mobile interruption) has no recovery path until the next run start | Found by the cycle-57 audio cluster audit. Desktop unaffected; mobile-only wart. Lever: a visibilitychange/gesture `AudioEngine.resume()` hook inside init(). Not implemented — an iOS interruption cannot be simulated headless (ship-on-data discipline) | todo (candidate — needs real-device signal) |
+| 7 | B-076 | dropFromInv scatter can land on a solid tile (watch) — the 1.3-tile random drop has no solidity check; the neighbour-fallback path + 1.7 pickup range recover most geometries, but a rare edge leaves the walk-to-pickup order dangling (item stays clickable — no permanent loss) | Found by the cycle-58 player stats+defense cluster audit. Recorded judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic repro first (ship-on-data); the lever is a solidity-aware drop site in `dropFromInv` (js/world.js) | todo (watch — needs repro) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
@@ -122,9 +123,60 @@ Whisperer's 260 xp at level 1 crosses two thresholds; now one arpeggio +
 one banner per grant showing the FINAL level, unlock toasts still per
 level), gate 3/3 PASS with 2 organic NG+ promotions and no stall warn;
 B-072 (mute persistence) + B-073 (mid-run context-resume) parked as
-candidates with the levers written down.
+candidates with the levers written down. Cycle 58 continued it on the
+player stats+defense cluster (cycle 57's named candidate) — recalcStats /
+hurtPlayer / armor / lifesteal / the inventory mutation paths — and found
+and fixed B-074 (the frost aura's 55% slow lived in only ONE of the two
+player-movement consumers: the drag-steer branch — mouse B-041 AND touch
+B-013 — moved at FULL speed inside the ring; the slow rule is now a single
+`playerSpeed()` helper both read) and B-075 (the death screen froze
+`invulnT`/`hitFlash` — every hit-death booted the NEXT run with up to 0.5 s
+of spawn invulnerability, and descending mid-i-frame carried the frames onto
+the new floor; both reset paths now clear them), the cluster's recalcStats
+arithmetic / hurtPlayer ordering / potion + lifesteal conventions /
+inventory mutation paths / walk-over pickup / timer lifecycles audited clean
+(recorded so the cluster is not re-reviewed), gate 3/3 PASS with 2 organic
+NG+ promotions and no stall warn; B-076 (drop-scatter solid-tile edge)
+recorded as a watch item.
 
 ## Done (this file's history)
+
+- **B-074 + B-075 (cycle 58): drag-steer obeys the frost ring, and the death
+  screen stops leaking i-frames — the player stats+defense cluster's first
+  review.** B-074: B-002's frost champion ring (radius 2.3, 55% slow) was
+  applied only in `followPath` (click-to-move/target chase/shrine-stair
+  walks); the joystick branch — the consumer for BOTH mouse drag-steer
+  (B-041, the primary desktop control) and touch drag (B-013) — used the raw
+  `P.stats.spd`, so drag-steering players moved at FULL speed inside the
+  ring and the pillar-3 aura read as inert for them (live HEAD repro: real
+  CDP drag with slowT 4.57 → 4.10 = full spd; WT → 2.365 = 0.55× exactly).
+  Fix: one `playerSpeed()` helper both consumers read — the inline
+  duplication is exactly what diverged (structural fix, recorded). B-075:
+  `hurtPlayer` sets `invulnT = 0.5` (+ `hitFlash = 0.3`) on every landed
+  blow INCLUDING the killing one; death stops `updatePlayer`, so both
+  timers FREEZE at their death-frame values, and neither `newRun` nor
+  `loadDepth` reset them — every hit-death booted the next run with up to
+  0.5 s of spawn invulnerability + a lingering red flash (live HEAD repro:
+  synchronous read after Rise Again → 0.5/0.3), and descending mid-i-frame
+  carried the frames onto the new floor (0.099 s alive on depth 2). Fix:
+  both timers reset in newRun AND loadDepth's clean-slate block. The
+  cluster's recalcStats arithmetic (additive vs multiplicative stats, the
+  round-after-dmgP, set-tier stacking), hurtPlayer ordering (i-frame →
+  defense → absorb, B-065 shroud capture, B-011 NaN guard), drinkPotion
+  (no waste at full), lifesteal conventions (per-hit melee, basic-only
+  arrows, Soulbrand mutually exclusive — no double-dip), inventory mutation
+  paths (ring fill order, INV_MAX guards, identify/socket merges),
+  walk-over pickup conventions and timer lifecycles audited clean or
+  recorded as judgment (DEVELOPMENT_LOG cycle 58); B-076 (dropFromInv's
+  scatter can land on a solid tile; recoverable in most geometries, no
+  permanent loss) recorded as a watch item needing a repro. Verified: node
+  vm probes 30/30 HEAD (both warts reproduced in the REAL functions + every
+  audit null result) / 33/33 WT (all three flips exact, no-slow drag
+  unchanged), live HEAD reproduction on the DEPLOYED site + live WT flip
+  (local, cache-disabled), regressions green (click-to-move/Tab/I/potion),
+  screenshot vision-clean, gate 3/3 PASS (A crowns 3/clears 3; B daily knob
+  live; C 108k steps, 24 descents, depth 10, 2 organic NG+ promotions, no
+  stall warn). See DEVELOPMENT_LOG cycle 58.
 
 - **B-070 + B-071 (cycle 57): the audio cluster's honest voices — the
   warden's death beat is its own, the mute indicator follows every path, and

@@ -964,6 +964,16 @@ function socketRuneOnItem(i, runeId) {
 }
 
 // ---------- player update ----------
+// B-074: the ONE player-speed rule — the item-blessed base speed, frost-
+// slowed to 55% while a frost champion's ring holds you (B-002). Every
+// player movement consumer reads it here: the two consumers used to
+// disagree — the drag-steer branch (touch B-013 / mouse B-041) was written
+// without the slow rule, so drag-steering players moved at FULL speed
+// inside a frost ring and the aura read as inert for them.
+function playerSpeed() {
+  return P.stats.spd * (P.slowT > 0 ? 0.55 : 1);
+}
+
 function followPath(dt, dun) {
   if (!P.path.length) return false;
   const wp = P.path[0];
@@ -971,7 +981,7 @@ function followPath(dt, dun) {
   const dx = tx - P.x, dy = ty - P.y;
   const d = Math.hypot(dx, dy);
   if (d < 0.2) { P.path.shift(); return P.path.length > 0; }
-  const sp = P.stats.spd * (P.slowT > 0 ? 0.55 : 1); // B-002: frost aura slow
+  const sp = playerSpeed(); // B-002/B-074: frost aura slow — the one speed rule
   const vx = (dx / d) * sp, vy = (dy / d) * sp;
   moveWithCollision(P, vx * dt, vy * dt, P.r, dun);
   P.vx = vx; P.vy = vy;
@@ -1046,7 +1056,7 @@ function updatePlayer(dt, dun) {
     let wx = (Input.joystick.x / TW2 + Input.joystick.y / TH2) / 2;
     let wy = (Input.joystick.y / TH2 - Input.joystick.x / TW2) / 2;
     const wm = Math.hypot(wx, wy) || 1;
-    const sp = P.stats.spd * Math.min(jm * 1.5, 1);
+    const sp = playerSpeed() * Math.min(jm * 1.5, 1); // B-074: the frost slow reads here too — drag-steer obeys the ring
     const vx = (wx / wm) * sp, vy = (wy / wm) * sp;
     moveWithCollision(P, vx * dt, vy * dt, P.r, dun);
     P.vx = vx; P.vy = vy; P.moving = true;

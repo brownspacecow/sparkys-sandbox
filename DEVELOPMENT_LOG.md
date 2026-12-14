@@ -5435,3 +5435,163 @@ equipment + js/world.js hurtPlayer/armor/dodge/lifesteal + the inventory
 mutation paths — recalcStats is the single source of truth for every player
 number, and hurtPlayer is every damage source's exit; neither has been
 cluster-reviewed). The gate stays the standing pre-ship practice.
+
+## Cycle 58 — 2026-12-14 — B-074 + B-075: drag-steer obeys the frost ring, and the death screen stops leaking i-frames — player stats+defense cluster audit
+
+**Changed:**
+- **B-074 (js/world.js) — the frost aura's slow was a click-to-move-only
+  mechanic.** B-002's frost champion ring (radius 2.3, 55% slow) was applied
+  in exactly ONE of the game's two player-movement consumers: `followPath`
+  (click-to-move, target chase, shrine/stair walks) multiplied by
+  `P.slowT > 0 ? 0.55 : 1`, but the joystick branch — the consumer for BOTH
+  touch drag (B-013) AND mouse drag-steer (B-041) — used the raw
+  `P.stats.spd`. Drag-steering players (the primary desktop control since
+  cycle 38, and the only steering on touch) moved at FULL speed inside the
+  ring: the aura — a pillar-3 readable-danger surface with a visible pulsing
+  ring — read as inert for them. Live HEAD repro: a real CDP mouse drag
+  (joystick 1.000) with `P.slowT = 4.57` moved the Bone Choir at 4.10 = full
+  `stats.spd`; the same drag on the fixed build moved at 2.365 = 0.55×.
+  Fix: the slow rule now lives in ONE place — a `playerSpeed()` helper both
+  consumers read (`P.stats.spd * (P.slowT > 0 ? 0.55 : 1)`); the joystick
+  branch keeps its `min(jm * 1.5, 1)` ramp on top. Structural fix on
+  purpose: the inline duplication is exactly what diverged (the drag branch
+  predates the rule's adoption and was never taught it — the same wart class
+  as B-049's unstamped summon site). No RNG consumed; seeds untouched.
+- **B-075 (js/main.js) — the death screen froze the i-frames onto the next
+  run.** `hurtPlayer` sets `P.invulnT = 0.5` on every landed blow — including
+  the killing one — and `P.hitFlash = 0.3` with the damage. Death stops
+  `updatePlayer` (the dead state updates particles/texts only), so both
+  timers FREEZE at their death-frame values; `newRun` resets everything else
+  but not these two. Every hit-death therefore booted the NEXT run with up
+  to 0.5 s of spawn invulnerability + a lingering red flash. Live HEAD repro
+  (deployed site): lethal blow → `{invulnT: 0.5, hitFlash: 0.3}` frozen at
+  death → synchronous read right after Rise Again → `{invulnT: 0.5,
+  hitFlash: 0.3}` in the fresh run (they decay over the first 0.5 s of play,
+  which is why the leak is invisible to a casual read). Same wart on the
+  floor path: `loadDepth`'s clean-slate block resets burn/slow but not
+  invuln/hitFlash — descending mid-i-frame carried the frames onto the new
+  floor (live HEAD repro: hit → descend → 0.099 s of i-frames alive on depth
+  2, the rest decayed during the fade). Fix: `P.invulnT = 0; P.hitFlash = 0;`
+  in newRun AND in loadDepth's clean-slate block. Pure state hygiene; no RNG.
+
+**Why:** cycle 57 named the player stats+defense cluster as the next
+focused-review candidate (js/items.js recalcStats/equipment + js/world.js
+hurtPlayer/armor/dodge/lifesteal + the inventory mutation paths — recalcStats
+is the single source of truth for every player number, and hurtPlayer is
+every damage source's exit; neither had been cluster-reviewed). This cycle
+ran it (findings below).
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- recalcStats arithmetic (vm probes on the REAL function, both builds
+  byte-identical): base+level growth exact (lvl 5 ember 91 hp / 50 mp /
+  6-13 dmg), additive stats (hp/mp/def/crit/lifesteal/dmgP) vs multiplicative
+  spd exact, dmgP applied as ONE final multiplier with the round AFTER it
+  (6×1.15→7, 13×1.15→15), set-bonus tiers stack D2-style on top of the
+  pieces (ashen 2-piece: fire 12-23, crit 11), setCounts recomputed from the
+  worn slots every call, hp/mp clamp to the new maxes.
+- hurtPlayer ordering + math (both builds identical): i-frame early-return
+  BEFORE everything (B-035's absorbed-blow read), defense reduction
+  `dmg*(1-def/(def+60))` with the ≥1 floor (def 30 on 20 → 13), armor absorb
+  after reduction, B-065's shroud-capture-before-absorb regression green
+  (the shatter-hit burns its attacker), the NaN knockback guard (B-011),
+  death attribution `src || P.lastHurtBy` with how:"hit".
+- drinkPotion: no potion wasted at full (early return before the decrement),
+  +40%/+50% of max, the 0.8 s shared cd, belt keys live under the automap
+  (B-008's deliberate exception).
+- Lifesteal conventions: per-HIT on melee (a Cleave/Sear sweep heals per
+  victim — the D2 per-hit convention), arrows only via the `basic` flag
+  (volley/impale carry no flag — Cinder Bolt's balance untouched by design),
+  Soulbrand's `drain` lives on impale only — the two heal paths are
+  mutually exclusive by construction (no double-dip), both cap at maxHp.
+- Inventory mutation paths: ring fill order (ringA → ringB → third replaces
+  ringA with the old ring returning to the pack), unequip refused at INV_MAX,
+  identify consumes a scroll + marks the bestiary, socketing merges the rune
+  stats into item.stats (recalc/tooltips/combat ride free), refuses unid and
+  socket-less gear, the pouch decrements + selRune clears, equipFromInv's
+  splice-then-push keeps the pack count honest at the cap.
+- updateGround walk-over conventions: gold/potions/scrolls/runes ride
+  walk-over, gear is click-only (B-007a), the B-066 per-potion refusal cap
+  holds, the pickup-order claim range (1.7) is checked per frame.
+- Timer lifecycles: every cooldown decays in updatePlayer; the plate fade
+  clears absorb + variant together (B-019); newRun/loadDepth reset the rest
+  of the player state thoroughly — B-075's two timers were the only leaks
+  found in either reset path.
+- The frost slow is binary (max, no stacking) — D2-faithful, recorded.
+- Windstep's dash is not slowed (instant displacement on the invuln window —
+  a dodge, not a movement) — recorded, no change.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (world.js, main.js edited).
+- Node vm probes on the REAL functions, HEAD vs WT (30/30 HEAD, 33/33 WT):
+  HEAD reproduces BOTH warts (drag ignores the slow at full speed; neither
+  reset path contains the timers) and confirms every audit null result; WT
+  flips all three (drag-with-slow ratio exactly 0.55, no-slow drag unchanged
+  at 1.0, playerSpeed() semantics exact, both resets present). Harness
+  lesson (recorded): the first probe run "failed" five checks — all five
+  were probe expectation errors (the joystick branch NORMALIZES its
+  direction, so the speed magnitude is exactly sp, not the iso-projected
+  fraction; hpLvl is 9 not 10; two expectations carried the wrong base
+  state; one checked an unequipped item's stats against P.stats) — the code
+  was right in every case, the same lesson class as cycle 57's hitStop note.
+- Live HEAD reproduction (the DEPLOYED site, cache-busted): lethal blow →
+  invulnT 0.5 / hitFlash 0.3 frozen; Rise Again → the fresh run reads 0.5 /
+  0.3 synchronously (LEAK); hit → descend → 0.099 s of i-frames carried onto
+  depth 2; real CDP mouse drag with slowT 4.57 → speed 4.10 = full
+  `stats.spd` (BYPASS). Screenshot vision-clean.
+- Live WT flip (local server, Network cache-disabled per cycle 57's lesson):
+  fresh run boots `{invulnT: 0, hitFlash: 0}`; descent carries nothing
+  (depth 2 reads 0); the same real CDP drag while slowed reads ratio 0.55
+  exactly (2.365 on spd 4.3), the no-slow control 1.0.
+- Regressions green: click-to-move (path 2, moving), Tab open/close, I
+  open/close (inv → playing), belt potion (hp 10 → 32, potion 3 → 2),
+  screenshot vision-clean (depth 2, HUD/minimap/orbs exact), 0 window errors
+  across every probe.
+- Standing gate (B-045 protocol), fresh origin per sweep (dedicated ports):
+  **3/3 PASS**. A promote=3&8min: 28,800 steps, 0 errors, 0 warns, crowns
+  3/clears 3 (crown branch), audio ok (34 s wall). B daily=1&4min: 14,401
+  steps, 0 errors, daily knob live, depth 5, audio ok (18.2 s wall).
+  C defaults 30min: 108,000 steps, 0 errors, 24 descents, depth 10, 2
+  organic NG+ promotions (Normal→Torment→Hell), audio ok — the two warn
+  entries are both promotion info records (cycle-55 counting convention),
+  **no stall warn** (the B-068 lever holds). Every sweep ran on the fixed
+  movement/reset code.
+
+**Judgment calls (recorded):**
+- **The speed rule is a named helper, not a second inline copy** — the
+  divergence between the two consumers IS the bug; a one-line
+  `playerSpeed()` that both read makes the next movement consumer inherit
+  the rule for free. (The codebase convention is inline multipliers with
+  B-xxx comments; this is the one place where structure beats convention,
+  and the comment at the helper records why.)
+- **B-075 resets both timers in BOTH paths** — newRun (the death leak) and
+  loadDepth (the floor-carry variant). The clean-slate convention already
+  covered burn/slow/lastHurtBy/shopWalk; i-frames and the flash belong to
+  the same set. Descending mid-i-frame now arrives clean — the frames were
+  never a resource the design handed across floors.
+- **dropFromInv's scatter can land on a solid tile — RECORDED, not fixed.**
+  The 1.3-tile random scatter has no solidity check (in a corridor up to
+  ~2 tiles Chebyshev away); findPath's solid-target neighbour fallback +
+  the 1.7 pickup range recover most geometries (the player walks to an
+  adjacent open tile and claims), but a rare edge (unfavourable fallback
+  direction, >1.7 range) leaves the walk-to-pickup order dangling — the
+  item stays clickable, no permanent loss. A drop-on-nearest-reachable-tile
+  redesign needs a deterministic repro first (ship-on-data); the wart and
+  the lever are recorded in KNOWN_ISSUES.
+- **Both fixes are zero-RNG** — no seeded draw is touched; seeds, drops and
+  rolls are byte-identical. B-074 changes movement speed under a slow (the
+  point); B-075 removes an unintended invulnerability window (the point).
+- **The audit's null results are recorded above so this cluster is not
+  re-reviewed** — the next candidate is a new cluster, not a re-run.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal arrives;
+B-023b set pity only if dupe frustration appears; B-020/B-063 re-evaluation
+on GPU-composited/real hardware; B-072 mute persistence + B-073 context-
+resume when a real-device report asks for them; B-076 (drop-scatter solid-
+tile edge, KNOWN_ISSUES) only if a repro turns up. Next focused-review
+candidate: the map + fog-of-war cluster (js/map.js + updateExplored — the
+corner minimap, the Tab automap, the explored-memory and fog state; built
+across cycles 10/13/22, never cluster-reviewed). The gate stays the standing
+pre-ship practice.

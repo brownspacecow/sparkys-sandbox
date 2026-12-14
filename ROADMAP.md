@@ -193,7 +193,20 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       per grant showing the FINAL level); 34/34 node A/B probes, live probes
       on all fixed paths, gate 3/3 PASS with 2 organic NG+ promotions;
       B-072 (mute persistence) + B-073 (mid-run context-resume) parked as
-      candidates.
+      candidates. Cycle 58 continued the companion practice on the player
+      stats+defense cluster — the first review of recalcStats/hurtPlayer/
+      armor/lifesteal + the inventory mutation paths — and B-074/B-075
+      landed: the frost aura's 55% slow had lived in only ONE of the two
+      player-movement consumers (drag-steer — mouse AND touch — moved at
+      FULL speed inside the ring; the rule is now a single `playerSpeed()`
+      helper both read), and the death screen froze `invulnT`/`hitFlash`
+      onto the next run (every hit-death booted the following run with up
+      to 0.5 s of spawn invulnerability; both reset paths now clear them);
+      the cluster's stat arithmetic, damage ordering, potion/lifesteal
+      conventions and reset lifecycles audited clean; 30/30 HEAD + 33/33 WT
+      node probes, live HEAD reproduction on the deployed site + live WT
+      flip, gate 3/3 PASS with 2 organic NG+ promotions; B-076 (drop-scatter
+      solid-tile edge) recorded as a watch item.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

@@ -270,9 +270,55 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   unaffected; single knob: a visibilitychange/gesture resume hook inside
   AudioEngine.init(). Parked as backlog candidate B-073 — not
   end-to-end verifiable headless, so it waits for a real-device report.
+- [low] `dropFromInv`'s 1.3-tile random scatter has no solidity check
+  (cycle-58 player stats+defense audit) — in a corridor the dropped item can
+  land on a wall/void tile (up to ~2 tiles Chebyshev from the player). Most
+  geometries recover: the walk-to-pickup click paths through `findPath`'s
+  solid-target neighbour fallback and the 1.7-tile claim range lets the
+  player stand on an adjacent open tile and collect; a rare edge (the
+  fallback picks an unfavourable neighbour, the claim distance exceeds 1.7)
+  leaves the walk-to-pickup order dangling until a newer order — the item
+  itself stays on the ground and clickable, no permanent loss. Recorded
+  judgment: a drop-on-nearest-reachable-tile redesign needs a deterministic
+  repro first (ship-on-data); the lever is a solidity-aware drop site in
+  `dropFromInv` (js/world.js). Parked as backlog watch item B-076.
 
 ## Resolved
 
+- [low] **Drag-steering bypassed the frost aura's slow entirely** — found +
+  fixed cycle 58 (B-074, the player stats+defense cluster's first review).
+  B-002's frost champion ring (radius 2.3, 55% slow) was applied in exactly
+  ONE of the two player-movement consumers: `followPath` (click-to-move,
+  target chase, shrine/stair walks) multiplied speed by `slowT > 0 ? 0.55 :
+  1`, but the joystick branch — the consumer for BOTH mouse drag-steer
+  (B-041, the primary desktop control since cycle 38) and touch drag
+  (B-013) — used the raw `P.stats.spd`. Drag-steering players moved at FULL
+  speed inside the ring: the pillar-3 readable-danger aura read as inert for
+  them (live HEAD repro: a real CDP mouse drag with slowT 4.57 moved at
+  4.10 = full `stats.spd`). Fix: the slow rule now lives in ONE place — a
+  `playerSpeed()` helper both consumers read (the joystick branch keeps its
+  `min(jm*1.5, 1)` ramp on top); the inline duplication is exactly what
+  diverged, so the fix is structural. No RNG consumed; seeds untouched.
+  Verified: node vm probes (HEAD reproduces the bypass at full speed; WT
+  reads exactly 0.55×, no-slow drag unchanged at 1.0), live WT flip on a
+  real CDP drag, gate 3/3 PASS. See DEVELOPMENT_LOG cycle 58.
+- [low] **The death screen froze the i-frames onto the next run** — found +
+  fixed cycle 58 (B-075). `hurtPlayer` sets `P.invulnT = 0.5` (+
+  `P.hitFlash = 0.3`) on every landed blow — including the killing one — and
+  death stops `updatePlayer` (the dead state updates particles/texts only),
+  so both timers FREEZE at their death-frame values; `newRun` reset every
+  other player field but not these two. Every hit-death therefore booted the
+  NEXT run with up to 0.5 s of spawn invulnerability + a lingering red flash
+  (live HEAD repro on the deployed site: synchronous read right after Rise
+  Again → `{invulnT: 0.5, hitFlash: 0.3}`; they decay over the first 0.5 s
+  of play, which is why the leak is invisible to a casual read). Same wart
+  on the floor path: `loadDepth`'s clean-slate block reset burn/slow but not
+  invuln/hitFlash — descending mid-i-frame carried the frames onto the new
+  floor (0.099 s alive on depth 2 in the live repro). Fix: both timers reset
+  in newRun AND loadDepth — the clean-slate convention extended to the two
+  fields it missed. Pure state hygiene, no RNG. Verified: node A/B source +
+  behaviour probes, live WT flip (fresh run boots 0/0; descent carries
+  nothing), gate 3/3 PASS. See DEVELOPMENT_LOG cycle 58.
 - [low] **Every boss kill stacked a second death voice under the warden's
   signature collapse** — found + fixed cycle 57 (B-070a, the audio cluster's
   first review). `killMonster` played the generic `monsterDie` for EVERY

@@ -102,6 +102,9 @@ function newRun(classId, mode) {
   P.volleyCd = P.stepCd = P.impaleCd = 0; // B-025
   P.armorT = 0; P.armorAbsorb = 0; P.armorVariant = null; // B-019
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002
+  P.invulnT = 0; P.hitFlash = 0; // B-075: the death screen stops updatePlayer, so the fatal blow's
+  // i-frames (0.5 s, set on the killing frame) and hitFlash FREEZE there — without this reset
+  // they ride into the next run: a fresh run started with up to 0.5 s of spawn invulnerability.
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
   P.descendOnArrival = false; // B-034: a fresh run starts at the entry, not on a stair order
   GAME.shrineSeen = false; GAME.lastRunRec = null; // B-011/B-018
@@ -179,6 +182,7 @@ function loadDepth(d) {
   P.path = []; P.target = null;
   P.pickupItem = null; // B-007: the choir descends; so does the loot order — reset
   P.burnT = 0; P.burnDps = 0; P.slowT = 0; // B-002: fresh depth, clean slate
+  P.invulnT = 0; P.hitFlash = 0; // B-075: clean slate — descending mid-i-frame no longer carries the frames onto the new floor
   P.lastHurtBy = null; P.burnBy = null; P.shopWalk = false; // B-011/B-018
   P.descendOnArrival = false; // B-034: every floor's stair waits for a click
   GAME.combatHeat = 0; // B-010: tension resets with the floor
