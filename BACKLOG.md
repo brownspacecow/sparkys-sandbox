@@ -15,7 +15,27 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
-Cycle 62 ran the companion practice on the bosses cluster (cycle 61's named
+Cycle 63 ran the companion practice on the summons cluster (cycle 62's
+named candidate) — the Bone Choir lifecycle's first full review (summon /
+follow / attack / hurt / death, Bone Armor, Corpse Explosion + the B-019
+variants; cycles 50/53 had audited the focus layer, retune and the reset
+sites, but never the lifecycle + draw path as a whole) — and found and
+fixed B-083: `drawSkeleton` lacked the dead guard B-082 gave `drawMonster`
+(the minions dead-filter runs BEFORE updateProjectiles and freezes with any
+hit-stop — a shattered skeleton kept rendering under its own death FX, 26
+shadow-draws / 0.45 s in the live HEAD repro; the guard is the B-082
+dispatcher mirror, alive renders byte-identical), plus the stale
+`maxMinions` cap comment as hygiene (the uncapped curve is the cycle-53
+recorded judgment); the cluster's other surfaces audited clean (corpse
+lifecycle vs explosion consumption, cast-site constants vs class tables,
+reset lifecycles + promotion ordering, seeded/cosmetic RNG hygiene,
+focus-death guards, blast attribution, melee-LoS symmetry, pathBudget
+fairness, skill gating, particle caps — recorded in DEVELOPMENT_LOG cycle
+63 so the cluster is not re-reviewed). Next candidate: the pathfinding +
+collision + LoS cluster (the movement substrate — piecemeal reviews only:
+B-004's A*, B-032's LoS, B-035/B-039's collision, B-074's speed rule;
+B-076's lever IS findPath's solid-target neighbour fallback, so the review
+doubles as its first systematic look). Cycle 62 ran the companion practice on the bosses cluster (cycle 61's named
 candidate) — the specials + fight choreography's first full review — and
 found and fixed three warts: B-080 (bosses paid tier² xp — B-012b scaled the
 tier at BOTH spawnBoss and the killMonster grant site; Normal's ×1.0 hid it,
@@ -192,6 +212,39 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-083 (cycle 63): the shattered skeleton stops haunting its own grave —
+  found by the first full review of the summons cluster.** `drawSkeleton`
+  lacked the dead guard B-082 gave `drawMonster`: the `minions` array only
+  sheds the dead inside `updateMinions`, which runs BEFORE
+  `updateProjectiles` in the frame (a rattler arrow kills a skeleton after
+  the frame's filter already ran) and is FROZEN by any hit-stop the same
+  frame sets (player crit/kill 0.02–0.06 s; a warden's death 0.35 s —
+  routine while the choir brawls beside the boss, the B-082 setup verbatim).
+  A shattered skeleton kept rendering — `hitFlash` frozen at the killing
+  blow's white — under its own bone-burst + "shattered" text for those
+  frames, then popped out when the filter ran (live HEAD repro on the
+  deployed site: 26 shadow-ellipse draws in 0.45 s of hit-stop; alive
+  control 12 / 0.25 s). Fix: `if (s.dead) return;` at the top of
+  `drawSkeleton` — the B-082 dispatcher mirror (one rule, one place, every
+  future caller). Hygiene: `maxMinions`' comment claimed a cap of three
+  ("3 @ Lv8+"); the uncapped curve (+1 per 4 levels) is the cycle-53
+  recorded judgment — comment rewritten, formula byte-identical. The
+  cluster's other surfaces audited clean (corpse lifecycle/expiry vs
+  explosion consumption, cast-site constants vs class tables, reset
+  lifecycles + promotion ordering, seeded/cosmetic RNG hygiene, focus-death
+  guards, blast attribution, melee-LoS symmetry, pathBudget fairness, skill
+  gating, particle caps — all recorded in DEVELOPMENT_LOG cycle 63 so the
+  cluster is not re-reviewed). Judgment calls recorded: Bone Armor carries
+  across floors (a real-time duration buff, not a floor state — newRun
+  still clears it); minion deaths leave no corpse prop (the choir's dead are
+  not Corpse Explosion's fuel). Verified: 12/12 node probes with a HEAD A/B
+  on the REAL extracted drawSkeleton (dead 52→0 canvas ops; alive/hurt/
+  hitFlash byte-identical across builds), live HEAD repro on the DEPLOYED
+  site + live WT flip (0 dead draws, filter sheds cleanly after the
+  hit-stop), regressions green (click-to-move/Tab/I, choir-cap toast),
+  screenshot vision-clean, gate 3/3 PASS with 2 organic NG+ promotions and
+  no stall warn. See DEVELOPMENT_LOG cycle 63.
 
 - **B-080 + B-081 + B-082 (cycle 62): the boss cluster's honest ledger —
   found by the specials + fight choreography's first full cluster review.**

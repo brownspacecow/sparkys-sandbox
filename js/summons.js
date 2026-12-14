@@ -13,7 +13,11 @@ const EXPLOSION_MANA = 14;
 const ARMOR_DURATION = 8;
 
 function maxMinions() {
-  return 1 + Math.floor(P.level / 4); // 1 @ Lv1-3, 2 @ Lv4-7, 3 @ Lv8+
+  // Uncapped by design (+1 per 4 levels: 1 @ Lv1-3, 2 @ Lv4-7, 3 @ Lv8-11,
+  // 4 @ Lv12-15, ...) — the gentle growth curve is a recorded judgment
+  // (cycle-53 classes+skills audit). The old comment ("3 @ Lv8+") read as a
+  // hard cap of three; hygiene fix only, no behavior change.
+  return 1 + Math.floor(P.level / 4);
 }
 
 // ---------- summon skeleton ----------

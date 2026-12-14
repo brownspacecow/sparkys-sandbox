@@ -6252,3 +6252,157 @@ cycle's gate C. Next focused-review candidate: the summons cluster
 variants; cycle 50 audited the focus/de-aggro layer and retuneMinion, but
 the summon/skill lifecycle itself has never had a full cluster review).
 The gate stays the standing pre-ship practice.
+
+## Cycle 63 — 2026-12-14 — B-083: the shattered skeleton stops haunting its own grave — summons-cluster audit
+
+**Changed:**
+- **B-083 (js/render.js) — `drawSkeleton` lacked the dead guard B-082 gave
+  `drawMonster`.** The `minions` array only sheds the dead inside
+  `updateMinions`, which has two freeze windows: it runs BEFORE
+  `updateProjectiles` in the frame (a rattler arrow kills a skeleton AFTER
+  this frame's filter already ran — the body renders once more on the death
+  frame), and it is FROZEN entirely by any hit-stop the same frame sets
+  (player crit/kill 0.02–0.06 s; a warden's death 0.35 s — routine while the
+  choir brawls beside the boss, the B-082 setup verbatim). A shattered
+  skeleton kept rendering — `hitFlash` frozen at the killing blow's white —
+  under its own bone-burst + "shattered" text for those frames, then popped
+  out when the filter finally ran. Live HEAD repro on the DEPLOYED site:
+  26 skeleton-shadow draws in 0.45 s of hit-stop (alive control: 12 in
+  0.25 s). Fix: `if (s.dead) return;` at the top of `drawSkeleton` — the
+  mirror of B-082's dispatcher guard (the recorded lesson: one rule, one
+  place, covering every future caller). The bone burst + shatter voice +
+  "shattered" text are the death beat (B-003's recorded representation).
+- **Hygiene (js/summons.js) — `maxMinions`' comment lied about a cap.**
+  `// 1 @ Lv1-3, 2 @ Lv4-7, 3 @ Lv8+` read as a hard cap of three, but the
+  formula is uncapped (+1 per 4 levels: 4 @ Lv12-15, ...) — the gentle
+  growth curve is a RECORDED judgment (cycle-53 classes+skills audit:
+  "maxMinions is uncapped (+1 per 4 levels — gentle growth, recorded)").
+  Comment rewritten to state the uncapped curve + the judgment; formula and
+  behavior byte-identical.
+
+**Why:** cycle 62 named the summons cluster as the next focused-review
+candidate (summonMinion / follow / attack / hurtMinion / death, Bone Armor
+absorption, Corpse Explosion + the B-019 variants; cycle 50 audited the
+focus/de-aggro layer and retuneMinion, cycle 53 audited the minion
+lifecycle's reset sites, but the summon/skill lifecycle + the minion DRAW
+path had never had a full cluster review). This cycle ran it. The wart fell
+out of tracing the minions-array dead-filter against the frame()'s update
+ORDER and every hit-stop site — the B-082 mechanism applied to the parallel
+entity system it never covered.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Corpse lifecycle: corpses expire at life ≤ 0 (`updateCorpses`) and cap at
+  24 via shift; the explosion search only ever sees live corpses — no
+  invisible-corpse consumption. Mana is checked BEFORE the corpse splice;
+  the Grave Chain consumes one corpse per hop, 8-hop cap, flat 75%/hop
+  matching the recorded B-019 wording ("each hop detonates the next corpse
+  within 3.5 tiles at 75%").
+- Cast-site constants match the class tables EXACTLY: summon cd 1.2/mana
+  12, armor cd 12/mana 20/duration 8, explosion cd 3/mana 14; unlock levels
+  1/2/4 enforced inside the cast functions with informative toasts; variant
+  math ×2.1 bulwark life / ×1.6 ossuary absorb / ×1.8 keenDead crit / ×1.5
+  shatterBlast; rune pairings match the table (tooth→skullCrack +
+  shatterBlast, gale→flurry + graveChain, bone/eye/ward/ember one apiece).
+- Reset lifecycles: newRun clears the whole choir surface (summonCd/armorCd/
+  explCd, armorT/armorAbsorb/armorVariant, minions, corpses); loadDepth
+  repositions + retuneMinion + clears target/path/v (the B-038/B-058 paths —
+  promoteDifficulty advances the tier BEFORE the fade's loadDepth, so the
+  retune sees the new tier; cycle-50's live probe holds). All three choir
+  cds decrement in updatePlayer (world.js) and reset in newRun (cycle-53
+  record holds).
+- RNG hygiene: combat rolls are seeded (randInt damage, chance() crit);
+  cosmetic jitter is unseeded (mrand — spawn-position search, wobble phase,
+  repath jitter, boneRing particles). The minion AI never consumes the seed
+  stream, so drops stay reproducible under identical play (the mrand-in-AI
+  convention is correct, not a leak).
+- Focus cleanup on minion death: every consumer guards `s.dead`
+  (monsters.js target selection + both splash loops, bosses.js focus-clear +
+  swing guard, updateProjectiles' minion collision loop).
+- Damage attribution: `corpseBlastAt` passes `{}` — no focus pull (the blast
+  is the player's act, not a skeleton's strike); killMonster grants the xp
+  to the player (who triggered it); burn attribution untouched.
+- Melee-through-wall symmetry: minion attacks and monster windups both skip
+  LoS at melee range — a cross-system convention, consistent on BOTH sides
+  (same family as the recorded wall-agnostic area effects; not a cluster
+  divergence).
+- pathBudget: monsters get 8 per frame (updateMonsters), minions are
+  guaranteed ≥4 on top (B-038) — order verified; the drift fallback
+  self-corrects (repathT goes negative → repaths the instant budget frees).
+- Unreachable-target stickiness: dungeons are connected (cycle-56: 0 BFS
+  failures over 3,000 floors), so findPath to a monster tile almost always
+  succeeds; the drift branch only fires under budget exhaustion. No repro →
+  no change (ship-on-data).
+- Skill gating: key/RMB paths run only in the "playing" state (frame()
+  gates handleInput); the skill bar routes through mobileCastSkill's state
+  check; locked buttons toast their unlock level (informative, not a dead
+  click).
+- Minion draw path: depth-sorted with the explored gate (the monster
+  convention); the index can't overflow the bounds (walls bound the
+  dungeon); the (11, 5.5) shadow ellipse is unique to drawSkeleton — the
+  probe discriminator.
+- Particle caps: burstParticles caps at 700; boneRing/sparkBurst/
+  bloodBurst/emberRing push uncapped — a mixed convention, but every blast
+  emitter is EVENT-driven (not per-frame like the B-081 wart) and bounded
+  per cast (worst Grave Chain ≈ 8×26 bone particles); no budget threat.
+  Recorded, no change.
+
+**Recorded judgment calls (no code change):**
+- **Bone Armor carries across floors** (loadDepth does not reset
+  armorT/armorAbsorb) — a real-time duration buff, not a floor state; the
+  contrast with the burn/slow debuff mercy-resets (B-075's convention) is
+  deliberate. newRun clears it, so it never leaks into the next run.
+- **Minion deaths leave no corpse prop** — they shatter into bone particles
+  + the shatter voice + "shattered" text. Monster corpses feed Corpse
+  Explosion; the choir's dead are not its fuel (B-003/B-015 design).
+- **The dead guard lives in `drawSkeleton`** (the dispatcher), mirroring
+  B-082 — not in the depth-sort loop.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (render.js/summons.js edited).
+- Node vm probes 12/12 with a HEAD A/B on the REAL extracted
+  `drawSkeleton`: HEAD draws the dead skeleton (52 canvas ops), WT draws 0;
+  alive (50) / hurt-hp-bar (52) / hitFlash (50) draws byte-identical across
+  builds; the frame order (updateMonsters < updateMinions <
+  updateProjectiles), the dead-filter site, and the 0.35 s warden hit-stop
+  asserted against source; the maxMinions comment records the judgment.
+- Live HEAD repro on the DEPLOYED site (pre-push): bone run via the real UI
+  path (class card → Descend), real `castSummon`; alive control 12 draws /
+  0.25 s; the shattered skeleton under a 2.0 s hit-stop drew **26 times in
+  0.45 s**, still in the array, 0 errors.
+- Live WT flip (local): dead-under-hitstop draws **0**; alive control 13
+  (identical behavior); after the hit-stop expires the filter sheds the
+  corpse (minions → 0) and the state stays clean.
+- Regressions green: click-to-move (path 2), Tab open/close, I inv/playing,
+  the choir-cap toast at Lv5 ("full strength (2)" — the third summon
+  refused), screenshot vision-clean (player + ivory skeleton beside, HUD
+  orbs exact; the W/E skill-bar 🛡/💥 tofu is the KNOWN headless
+  no-emoji-font artifact — recorded in KNOWN_ISSUES, fine on real systems;
+  this cycle's change is a dead-entity guard with zero alive-render delta,
+  probe-proven).
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, crowns 3/clears 3 (crown branch), audio ok (33.1 s
+  wall). B daily=1&4min — 14,401 steps, 0 errors, daily knob live, audio ok
+  (18.8 s wall). C defaults 30min — 108,000 steps, 0 errors, 25 descents,
+  depth 10, 2 organic NG+ promotions (the only warns are the promotion info
+  records per the cycle-55 counting convention), NO stall warn, audio ok
+  (179.2 s wall).
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal
+arrives; B-023b set pity only if dupe frustration appears; B-020/B-063
+re-evaluation on GPU-composited/real hardware; B-072 mute persistence +
+B-073 context-resume when a real-device report asks for them; B-076
+(drop-scatter solid-tile edge) — no recurrence at this cycle's gate C, the
+KNOWN_ISSUES second-recurrence rule still governs. Next focused-review
+candidate: the pathfinding + collision + LoS cluster (findPath /
+followMonsterPath / minionSeek's path consumption / moveWithCollision /
+hasLineOfSight / nearestWalkable / the player's followPath + B-074's
+playerSpeed — the movement substrate has only ever had piecemeal reviews:
+B-004's A*, B-032's LoS, B-035/B-039's collision, B-074's speed rule; a
+full cluster review would also give B-076's drop-scatter edge — whose lever
+IS findPath's solid-target neighbour fallback — its first systematic look).
+After that: the main.js state machine + transitions (newRun / loadDepth /
+promoteDifficulty / quitToMenu / death / victory / inv / paused / shop).
+The gate stays the standing pre-ship practice.

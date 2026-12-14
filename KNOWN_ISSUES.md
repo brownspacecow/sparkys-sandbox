@@ -314,6 +314,21 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Shattered skeletons kept rendering under their own death FX** —
+  found + fixed cycle 63 (B-083, the summons cluster's first full review).
+  `drawSkeleton` lacked the dead guard B-082 gave `drawMonster`: the
+  `minions` array only sheds the dead inside `updateMinions`, which runs
+  BEFORE `updateProjectiles` in the frame (a rattler arrow kills a skeleton
+  after the frame's filter already ran) and is FROZEN by any hit-stop the
+  same frame sets (player crit/kill 0.02–0.06 s; a warden's death 0.35 s —
+  routine while the choir brawls beside the boss, the B-082 setup verbatim).
+  The dead skeleton kept rendering — `hitFlash` frozen at the killing blow's
+  white — for those frames, then popped out when the filter finally ran
+  (live HEAD repro on the deployed site: 26 shadow-ellipse draws in 0.45 s
+  of hit-stop; WT: 0). Fix: `if (s.dead) return;` at the top of
+  `drawSkeleton` — the B-082 dispatcher mirror; the bone burst + shatter
+  voice + "shattered" text are the death beat. Alive/hurt/hitFlash renders
+  byte-identical across builds (probe-proven). See DEVELOPMENT_LOG cycle 63.
 - [low] **Bosses paid tier² xp** — found + fixed cycle 62 (B-080, the bosses
   cluster's first full review). `spawnBoss` baked `tier.xp` into `m.xp` while
   `killMonster` applied `tierOf(GAME.tier).xp` AGAIN at grant — both

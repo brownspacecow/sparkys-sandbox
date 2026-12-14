@@ -251,7 +251,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       the old combined 60fps density), and dead wardens are no longer drawn
       during the 0.35 s death hit-stop (the monsters filter is frozen there;
       the corpse prop speaks for the dead); gate 3/3 PASS with 1 organic NG+
-      promotion exercising the new grant path.
+      promotion exercising the new grant path. Cycle 63 ran the companion
+      practice on the summons cluster — the Bone Choir's first full
+      lifecycle review — and B-083 landed (drawSkeleton lacked B-082's dead
+      guard: a shattered skeleton kept rendering under its own death FX
+      whenever a hit-stop froze the minions' dead-filter — up to 0.35 s for
+      a warden's death while the choir brawls; the guard is the dispatcher
+      mirror, alive renders byte-identical), plus the stale maxMinions cap
+      comment as hygiene; gate 3/3 PASS with 2 organic NG+ promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

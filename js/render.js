@@ -913,6 +913,16 @@ function drawMonster(c, m) {
 // ---------- player ----------
 // B-003: skeleton minion — ivory bones, choir-glow eyes, rusty sword
 function drawSkeleton(c, s) {
+  // B-083: the dead are not drawn — the mirror of B-082's drawMonster guard.
+  // The minions array only sheds the dead inside updateMinions, which runs
+  // BEFORE updateProjectiles in the frame (a rattler arrow kills a skeleton
+  // after this frame's filter already ran) and is FROZEN by any hit-stop the
+  // same frame sets (player crit/kill 0.02-0.06 s; a warden's death 0.35 s —
+  // routine while the choir brawls beside the boss). A shattered skeleton
+  // used to keep rendering — hitFlash frozen at the killing blow's white —
+  // under its own bone-burst for those frames, then pop out when the filter
+  // finally ran. The bone burst + "shattered" text are the death beat.
+  if (s.dead) return;
   const sx = isoX(s.x, s.y), sy = isoY(s.x, s.y);
   c.save();
   c.fillStyle = "rgba(0,0,0,0.35)";
