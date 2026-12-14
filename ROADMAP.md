@@ -207,6 +207,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       node probes, live HEAD reproduction on the deployed site + live WT
       flip, gate 3/3 PASS with 2 organic NG+ promotions; B-076 (drop-scatter
       solid-tile edge) recorded as a watch item.
+      Cycle 59 continued it on the map + fog-of-war cluster — B-077 found
+      and fixed (drawMapTerrain's leading explored guard made its
+      wallVisible branch dead code: walls beside explored floor never drew
+      on the minimap/automap while the main 3D view applied the same rule
+      correctly — the maps' explored edges lost their wall line; each tile
+      class now carries its own visibility test); the fog disk, marker
+      gates, mapOpen lifecycle and input interactions audited clean; ground
+      loot staying ungated by fog recorded as a deliberate pillar-2
+      judgment; gate 3/3 PASS with 2 organic NG+ promotions.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

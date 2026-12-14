@@ -137,9 +137,58 @@ arithmetic / hurtPlayer ordering / potion + lifesteal conventions /
 inventory mutation paths / walk-over pickup / timer lifecycles audited clean
 (recorded so the cluster is not re-reviewed), gate 3/3 PASS with 2 organic
 NG+ promotions and no stall warn; B-076 (drop-scatter solid-tile edge)
-recorded as a watch item.
+recorded as a watch item. Cycle 59 continued it on the map + fog-of-war
+cluster (cycle 58's named candidate) — updateExplored's disk marking, the
+per-depth fresh explored memory, every marker gate (sealed stair, idle
+warden, shrine, entry), the mapOpen lifecycle and the B-008/B-051 input
+interactions all audited clean (recorded so the cluster is not re-reviewed)
+— and found and fixed B-077: drawMapTerrain's leading `!e[i] continue`
+guard ran BEFORE the VOID branch's wallVisible check, making it dead code —
+walls beside explored floor (unexplored themselves, revealed by an explored
+orthogonal neighbour) never drew on the minimap or automap, while the main
+3D view applied the same rule correctly (the B-074/B-049 divergence class);
+each tile class now carries its own visibility test, the floor-memory rule
+unchanged; live pixel A/B (deployed HEAD [0,0,0,0] → WT [36,29,46,255]),
+gate 3/3 PASS with 2 organic NG+ promotions; ground loot staying ungated
+by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
+exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-077 (cycle 59): the map's walls come back — found by the first cluster
+  review of the map + fog-of-war systems.** `drawMapTerrain` opened with a
+  blanket `if (!e[i]) continue;` before the VOID branch — so a wall tile
+  reachable only through `wallVisible` (itself unexplored, an explored
+  orthogonal neighbour) was skipped before the branch written to reveal it
+  could run; the wallVisible call in the map was unreachable by construction.
+  The main 3D view (`drawDepthSorted`) gates walls AND door frames on
+  wallVisible with no leading guard — the two consumers of one "seen" rule
+  had diverged (the B-074/B-049 class). Symptom: the maps' explored edges
+  lost their wall line — rooms read as floating checkerboards instead of
+  walled spaces (live HEAD repro on the deployed site, pixel probe of the
+  real function: wall beside explored floor drew [0,0,0,0]; WT draws
+  [36,29,46,255] = #241d2e exactly). Fix: each tile class carries its own
+  visibility test — VOID through wallVisible (the main-view rule), floors/
+  stairs through their own explored state (the memory rule, unchanged). No
+  RNG consumed; map-render-only. The cluster's other surfaces audited clean:
+  the 6.5-tile fog disk (exact, idempotent, boundary-clamped), fresh
+  explored per depth, sealed-stair generation (B-036), every marker gate
+  (sealed stair off-map, idle/dead wardens unmarked, awake warden marked,
+  shrine/entry explored-gated), the mapOpen lifecycle (death/victory/newRun/
+  inv/shop clear it; pause deliberately preserves; quitToMenu covered by
+  newRun's reset — no leak path) and the B-008/B-051 input interactions
+  (click-swallow + drag-gate re-verified live). Judgment recorded: ground
+  loot stays ungated by fog (pillar 2 — Duskshot's ARROW_RANGE 8 > the 6.5
+  fog radius; a gated drop would vanish mid-fight; hover/click hit-tests
+  stay consistent with what draws) and the automap subtitle is flavor text
+  over proximity memory (no-LoS marking is the forgiving design). Verified:
+  68/68 node vm probes HEAD (wart reproduced + every null result) / 68/68 WT
+  (exact flip), live pixel A/B on the deployed site vs local build, live
+  input/lifecycle regressions (0 errors), automap screenshot vision-verified
+  ("framed by darker purple wall-like borders ... coherent space outlined by
+  walls"), gate 3/3 PASS (A crowns 3/clears 3; B daily knob live; C 108k
+  steps, 23 descents, depth 10, 2 organic NG+ promotions, no stall warn).
+  See DEVELOPMENT_LOG cycle 59.
 
 - **B-074 + B-075 (cycle 58): drag-steer obeys the frost ring, and the death
   screen stops leaking i-frames — the player stats+defense cluster's first

@@ -5595,3 +5595,150 @@ candidate: the map + fog-of-war cluster (js/map.js + updateExplored — the
 corner minimap, the Tab automap, the explored-memory and fog state; built
 across cycles 10/13/22, never cluster-reviewed). The gate stays the standing
 pre-ship practice.
+
+## Cycle 59 — 2026-12-14 — B-077: the map's walls come back — map + fog-of-war cluster audit
+
+**Changed:**
+- **B-077 (js/map.js) — drawMapTerrain's explored guard made wallVisible
+  dead code; the maps never drew walls beside explored floor.** The function
+  opened with `if (!e[i]) continue;` — a blanket skip of every unexplored
+  tile — BEFORE the VOID branch's `wallVisible` check. The consequence: a
+  wall tile reachable only through wallVisible (itself unexplored, an
+  explored orthogonal neighbour) was skipped by the leading guard and could
+  never reach the branch written to reveal it. The `wallVisible` call in
+  drawMapTerrain was unreachable by construction. The main 3D view applies
+  the same rule correctly (drawDepthSorted gates walls AND door frames on
+  wallVisible with no leading guard), so the two consumers of one rule had
+  diverged — the B-074/B-049 wart class, one consumer never taught the rule.
+  Live HEAD repro on the DEPLOYED site (cache-disabled, pixel probe of the
+  real drawMapTerrain): a floor tile explored with its wall neighbour
+  unexplored drew `wallBesideExploredFloor: [0,0,0,0]` — no wall mass; the
+  local WT build drew `[36,29,46,255]` = #241d2e exactly. The map's explored
+  edge lost its wall line: rooms read as floating checkerboards instead of
+  walled spaces (vision on the pre-fix automap: floor blob, no perimeter).
+  Fix: each tile class now carries its own visibility test — VOID tiles go
+  through wallVisible (self explored OR explored orthogonal neighbour, the
+  main-view rule), floors/stairs require their own tile explored (the floor
+  memory rule, unchanged). No RNG consumed; seeds untouched; the fix is
+  map-render-only.
+
+**Why:** cycle 58 named the map + fog-of-war cluster as the next
+focused-review candidate (js/map.js + updateExplored — the corner minimap,
+the Tab automap, the explored-memory and fog state; built across cycles
+10/13/22, never cluster-reviewed). This cycle ran it (findings below).
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- updateExplored (vm probes on the REAL function): marks exactly the 6.5-tile
+  disk around the player (circle test on tile centres, boundary-clamped,
+  no OOB at map corners); idempotent — re-marking the same spot adds
+  nothing; exploredVersion counts newly-marked tiles only. exploredVersion
+  has NO reader outside dungeon.js (the cycle-17 floor-cache hook — the
+  cache was reverted in cycle 17; the bookkeeping is harmless, left in
+  place).
+- generateDungeon fog/stair semantics across depths 1/2/4/5/7/10: fresh
+  all-zero explored per depth (no cross-depth memory — each floor is its own
+  map); entry tile STAIRS_UP; non-boss stair tile STAIRS_DOWN with
+  stairsRevealed true; BOSS floors seal the stair to plain FLOOR inside the
+  arena carve (B-036, `tiles[stairs] = T.FLOOR` at generation) with
+  stairsRevealed false; deterministic seed reproduction.
+- Marker gating (stub-canvas op capture on the REAL drawMapMarkers):
+  revealed+seen stair draws the gold diamond; SEALED stair stays off the map
+  even when its tile is explored (B-036's gate holds); unseen stair draws
+  nothing; idle warden unmarked, awake warden marked (pulsing red), dead
+  warden unmarked; seen shrine draws its diamond, unseen draws nothing;
+  entry square rides its explored state; the player dot tracks position.
+- drawMapTerrain floor memory (post-fix probes): explored floor draws the
+  checker, unexplored floor stays black (the memory rule the fix preserved),
+  far-away never-seen VOID stays hidden (the guard wallVisible still needs —
+  an explored orthogonal neighbour — holds).
+- mapOpen lifecycle audited CLEAN: cleared on player death (main.js:37),
+  victory (:55), newRun (:119, with mapOpenT), inventory open (ui.js:669)
+  and shop open (ui.js:687). The pause path deliberately PRESERVES it (the
+  player never asked to close the map; resume re-opens where they left);
+  quitToMenu leaves it set but newRun resets before any map can draw — no
+  leak path found. Live: die with the map open → mapOpen false → death
+  overlay → Rise Again → fresh run {mapOpen: false, mapOpenT: 0} with the
+  B-075 timers still zero.
+- Input interactions audited clean against the standing fixes: clicks
+  swallowed while mapped (B-008 — live probe: canvas click with the automap
+  open issued no path/target), drag-steer gated on !mapOpen (B-051 — live
+  probe: held joystick 0.7 s with the map open moved 0.0 tiles), depth
+  banner suppressed while mapped (ui.js:521), boss bar yields to it
+  (ui.js:180), first-open hint fires once (B-026).
+- Corner-minimap window (MAP_R 16, span 33) fits every generated dungeon
+  (sizes 42–60) — the clamp never shows empty margin on real maps.
+- Fog memory is proximity-radius (6.5), not line-of-sight — recorded
+  judgment below (the subtitle vs. mechanic wart).
+
+**Recorded judgment calls (no code change):**
+- **Ground loot stays ungated by fog — DELIBERATE, the one depth-sorted
+  path without an explored gate.** Every other consumer (walls, frames,
+  torches, shrine, monsters, minions, the King's light) gates on explored;
+  drawGroundItems does not, so an item whose tile was never explored draws
+  (faintly, under the lighting mask — pixel-probed both states). Judgment:
+  pillar 2 (loot is the loop) + the ranged class make the gate actively
+  wrong here — Duskshot's ARROW_RANGE (8) exceeds the 6.5-tile fog radius,
+  so a gated drop from a legal bow shot would VANISH mid-fight (the player
+  watches the kill, the drop lands, then it disappears); hover/click
+  hit-tests are screen-space and stay consistent with what draws. D2 hides
+  items outside vision, but D2 also has no combat range exceeding its fog.
+  The wart is recorded in KNOWN_ISSUES with the lever (an explored gate in
+  drawGroundItems) if playtests ever read loot-through-fog as a leak.
+- **The automap subtitle ("the map remembers only what you have seen") is
+  flavor text over proximity memory** — updateExplored marks by radius with
+  no LoS check, so tiles across a wall mark when the player is near. A
+  forgiving D2-style memory; LoS-gated marking would be a design change
+  (much harsher fog), not a bug fix. Recorded, not changed.
+- **The fix is structural per tile class, not a second wallVisible patch** —
+  the leading guard and the branch were two half-rules for one question
+  ("what does the map remember?"); each tile class now answers it where the
+  answer lives. The comment at the function records the history.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (map.js edited).
+- Node vm probes on the REAL functions (68/68 HEAD, 68/68 WT): HEAD
+  reproduces the wart (wall beside explored floor stays hidden — 0 masses)
+  and confirms every audit null result (disk marking, idempotence, version
+  counting, fresh explored per depth, sealed-stair generation, every marker
+  gate, floor memory, minimap window fit); WT flips E4 exactly (1 mass) with
+  everything else byte-identical. Harness lessons (recorded, same class as
+  cycle 58's): three probe expectation errors on the first run — the marker
+  diamonds draw as moveTo/lineTo paths (an arcTo-based check never fired),
+  the player's core dot shares the shrine's #ffd9a0 (count fill ops, not
+  path ops), and wallVisible returns a truthy number, not a strict boolean
+  — the code was right in every case.
+- Live pixel A/B of the REAL drawMapTerrain (controlled synthetic dun,
+  offscreen canvas, exact cell reads): DEPLOYED HEAD `wallBesideExploredFloor:
+  [0,0,0,0]` (wart reproduced on the live site) vs local WT
+  `[36,29,46,255]`; `exploredFloor`/`farUnexploredWall`/`unexploredFloor`
+  identical across builds ([62,54,72,255] / [0,0,0,0] / [0,0,0,0]).
+- Live regressions (local, cache-disabled): Tab open/close + first-open
+  hint, click-swallow while mapped, drag-steer gate (0.0-tile drift), I
+  closes the map (state inv → playing, mapOpen false throughout), death with
+  the map open → mapOpen false → Rise Again → clean fresh run, 0 window
+  errors across every probe.
+- Automap screenshot vision-verified POST-fix: the explored cluster reads
+  as "framed by darker purple wall-like borders along its outer edges ...
+  coherent, connected space outlined by walls" — the wall line is back.
+- Standing gate (B-045 protocol), fresh origin per sweep: **3/3 PASS**.
+  A promote=3&8min: 28,800 steps, 0 errors, 0 warns, crowns 3/clears 3
+  (crown branch), audio ok (30.6 s wall). B daily=1&4min: 14,401 steps,
+  0 errors, daily knob live, audio ok (16.1 s wall). C defaults 30min:
+  108,000 steps, 0 errors, 23 descents, depth 10, 2 organic NG+ promotions
+  (Normal→Torment→Hell→Crown), audio ok (187.8 s wall) — the two warn
+  entries are both promotion info records (cycle-55 counting convention),
+  **no stall warn**. Every sweep ran on the fixed map code.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal arrives;
+B-023b set pity only if dupe frustration appears; B-020/B-063 re-evaluation
+on GPU-composited/real hardware; B-072 mute persistence + B-073 context-
+resume when a real-device report asks for them; B-076 (drop-scatter solid-
+tile edge, KNOWN_ISSUES) only if a repro turns up. Next focused-review
+candidate: the UI/DOM cluster (js/ui.js — the skill bar build + cooldown
+overlays, belt updates, toasts/banner queue, tooltip positioning, shop +
+salvage DOM rendering, death screen, topbar/sys row; DOM-heavy, built
+across many cycles, never cluster-reviewed). The gate stays the standing
+pre-ship practice.

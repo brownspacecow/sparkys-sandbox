@@ -5,6 +5,23 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Ground loot is the one depth-sorted draw path NOT gated by the
+  fog-of-war memory (cycle-59 map cluster audit) — an item whose tile was
+  never explored still draws (faintly, under the lighting mask). Deliberate
+  recorded judgment: pillar 2 (loot is the loop) + Duskshot's ARROW_RANGE (8)
+  exceeds the 6.5-tile fog radius, so an explored gate would make a legal
+  bow-shot drop VANISH mid-fight; the hover/click hit-tests are screen-space
+  and stay consistent with what draws. If playtests ever read
+  loot-through-fog as an information leak, the lever is an explored gate in
+  `drawGroundItems` (js/render.js) — the monsters/minions/walls convention.
+- [low] The automap subtitle ("the map remembers only what you have seen")
+  is flavor text over PROXIMITY memory (cycle-59 audit) — `updateExplored`
+  marks the 6.5-tile disk around the player with no line-of-sight check, so
+  tiles across a wall mark when the player is near. Deliberate (a forgiving
+  D2-style memory); LoS-gated marking would be a design change (much harsher
+  fog), not a bug fix. The lever is the radius + a LoS test in
+  `updateExplored` (js/dungeon.js) if a future design ever wants strict
+  sight-memory.
 - [low] The soak bot's survival is NOT balance evidence — a geared bot
   character survived 30 sim-minutes on Hell tier without a death (it
   potions, kites and re-targets every 0.4 s with machine consistency).
@@ -285,6 +302,30 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The minimap/automap never drew walls beside explored floor** —
+  found + fixed cycle 59 (B-077, the map + fog-of-war cluster's first
+  review). `drawMapTerrain` opened with a blanket `if (!e[i]) continue;`
+  BEFORE the VOID branch's `wallVisible` check — a wall tile itself
+  unexplored but orthogonally adjacent to explored floor (the exact case
+  wallVisible exists for) was skipped before the reveal branch could run;
+  the call was unreachable by construction. The main 3D view
+  (`drawDepthSorted`) applies the same rule correctly to walls and door
+  frames — two consumers of one "seen" rule, one never taught it (the
+  B-074/B-049 class). Symptom: the maps' explored edges lost their wall
+  line — rooms read as floating checkerboards instead of walled spaces.
+  Live HEAD repro on the deployed site (cache-disabled pixel probe of the
+  real function): wall beside explored floor drew [0,0,0,0]; the WT build
+  draws [36,29,46,255] = #241d2e exactly, with the floor-memory and
+  never-seen-wall rules byte-identical across builds. Fix: each tile class
+  carries its own visibility test — VOID through wallVisible (self or
+  explored orthogonal neighbour, the main-view rule), floors/stairs through
+  their own explored state. Map-render-only; no RNG. Verified: 68/68 node vm
+  probes HEAD (wart + every null result) / 68/68 WT (exact flip), live pixel
+  A/B, input/lifecycle regressions (Tab/hint, B-008 click-swallow, B-051
+  drag-gate, I-closes-map, death clears mapOpen, Rise Again clean), 0
+  errors, automap screenshot vision-verified (explored space now "framed by
+  darker purple wall-like borders"), gate 3/3 PASS with 2 organic NG+
+  promotions. See DEVELOPMENT_LOG cycle 59.
 - [low] **Drag-steering bypassed the frost aura's slow entirely** — found +
   fixed cycle 58 (B-074, the player stats+defense cluster's first review).
   B-002's frost champion ring (radius 2.3, 55% slow) was applied in exactly

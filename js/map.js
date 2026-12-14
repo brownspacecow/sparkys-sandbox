@@ -34,21 +34,29 @@ function mapRoundedRect(c, x, y, w, h, r) {
 // Explored terrain as flat rects: (ox, oy) = screen position of grid tile
 // (0,0), s = px per tile. Explored floors get a faint checker; seen wall
 // blocks read as darker masses; anything unexplored stays black.
+// B-077: wall visibility is wallVisible (the tile itself explored OR an
+// explored ORTHOGONAL neighbour) — the same rule drawDepthSorted applies in
+// the main view. The old leading `!e[i] continue` guard ran before this
+// branch and made the wallVisible call unreachable: walls beside explored
+// floor never drew, and the map's explored edge lost its wall line. Each
+// tile class now carries its own visibility test.
 function drawMapTerrain(c, dun, ox, oy, s) {
   const e = dun.explored, tiles = dun.tiles;
   for (let y = 0; y < dun.h; y++) {
     for (let x = 0; x < dun.w; x++) {
       const i = y * dun.w + x;
-      if (!e[i]) continue;
       const t = tiles[i];
       let col;
       if (t === T.VOID) {
         if (!wallVisible(dun, x, y)) continue; // never-seen wall stays hidden
         col = "#241d2e"; // wall block, seen from above
-      } else if (t === T.STAIRS_DOWN || t === T.STAIRS_UP) {
-        col = "#4a4152"; // stair tiles read as floor; markers go on top
       } else {
-        col = ((x + y) & 1) ? "#443c50" : "#3e3648";
+        if (!e[i]) continue; // floor memory: the tile itself must be explored
+        if (t === T.STAIRS_DOWN || t === T.STAIRS_UP) {
+          col = "#4a4152"; // stair tiles read as floor; markers go on top
+        } else {
+          col = ((x + y) & 1) ? "#443c50" : "#3e3648";
+        }
       }
       c.fillStyle = col;
       c.fillRect(ox + x * s, oy + y * s, s + 0.5, s + 0.5); // +0.5 hides seams
