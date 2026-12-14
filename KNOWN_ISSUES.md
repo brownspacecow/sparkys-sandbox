@@ -314,6 +314,48 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Bosses paid tier² xp** — found + fixed cycle 62 (B-080, the bosses
+  cluster's first full review). `spawnBoss` baked `tier.xp` into `m.xp` while
+  `killMonster` applied `tierOf(GAME.tier).xp` AGAIN at grant — both
+  additions landed in B-012b (cycle 19), the same cycle, two sites, one
+  rule. Normal's ×1.0 hid it; Torment paid ×2.25 instead of ×1.5 (Whisperer
+  585 not 390, King 1395 not 930), Hell ×4.84 instead of ×2.2 (King 3001
+  not 1364), Crowns compounding on top (King at Hell+1: 5071 not 1773).
+  Every other spawn site (regulars `t.xp`, champions ×3-on-base, summon
+  waves `t.xp`) stores the BASE and the tier is applied exactly once at
+  grant — spawnBoss was the outlier. Fix: `xp: def.xp`; Normal
+  byte-identical. Live HEAD repro on the deployed site (base 390/grant 585
+  at Torment) + 71/71 node probes with a HEAD A/B on the real
+  spawnBoss/killMonster (every tier, overpay ratio = the tier at every
+  step, husk/champion grant-side controls build-identical). See
+  DEVELOPMENT_LOG cycle 62.
+- [low] **The King's enraged rising embers were emitted from the render
+  path** — found + fixed cycle 62 (B-081). `drawBoss` pushed into the
+  simulation `particles` array at 50%/frame: frame-rate dependent (2.4×
+  density at 144Hz), the game's ONLY render-path simulation mutation (menu
+  embers are a separate array), and it kept firing while paused / hit-stop /
+  the death screen froze `updateParticles` — frozen embers accumulated
+  against the shared 650 cap (live HEAD repro: +76 particles in a 2.5 s
+  pause; on resume they all animate at once and the cap suppresses
+  blood/skill FX for ~0.5 s) — duplicating the dt-scaled AI-side ember
+  system (8/s) that had run alongside it since B-011. Fix: the render-path
+  emitter is gone; `updateBossAI`'s dt-scaled system is the SINGLE owner at
+  8→38/s, carrying the old combined 60fps density (~30/s render + ~8/s AI) —
+  the effect looks as it did, from one honest place. Live WT: density
+  35.1 embers/simSec (≈38 target, Poisson noise), pause delta EXACTLY 0
+  (HEAD +76), money shot vision-clean. See DEVELOPMENT_LOG cycle 62.
+- [low] **Dead wardens were still drawn during the death hit-stop** — found
+  + fixed cycle 62 (B-082). `drawMonster` had no dead check, and the
+  `monsters` array only sheds the dead inside `updateMonsters` — which the
+  boss's 0.35 s death hit-stop freezes (world updates paused, rendering
+  continues). The dead King/Whisperer kept rendering ~21 frames — hitFlash
+  frozen at the killing blow's white, name label and all — under his own
+  death FX, then popped out of existence when the filter ran. Fix:
+  `if (m.dead) return;` at the top of `drawMonster` (the dispatcher — covers
+  bosses and regulars uniformly); the corpse prop (drawCorpses,
+  CORPSE_COL.boss — the cycle-15 recorded death representation) is there
+  from the killing frame. Live HEAD repro: 148 draw calls on a dead King;
+  WT: 0 (alive: 148). See DEVELOPMENT_LOG cycle 62.
 - [low] **The ground-item hover promise broke the click's own rule** — found
   + fixed cycle 61 (B-079, the render + effects cluster's first review). The
   take-me ring and "Click to take" hint were computed by `drawGroundItems`

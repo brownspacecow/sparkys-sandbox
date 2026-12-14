@@ -78,7 +78,14 @@ function spawnBoss(dun, defId, depth) {
     moveR: 0.42,
     hp: Math.round(def.hp * tier.hp), maxHp: Math.round(def.hp * tier.hp),
     dmg: [def.dmg[0] * tier.dmg, def.dmg[1] * tier.dmg], // B-012b: fresh array
-    xp: Math.round(def.xp * tier.xp), speed: def.speed,
+    // B-080: m.xp stores the BASE worth — the tier is applied EXACTLY ONCE at
+    // grant, in killMonster: `(m.xp + champBonus) * tierOf(GAME.tier).xp`, the
+    // convention every other spawn site follows (regulars/champions/summon
+    // waves all store base). B-012b scaled the tier at BOTH this site and the
+    // grant site — bosses paid tier² xp on every tier above Normal (Torment
+    // ×2.25 instead of ×1.5, Hell ×4.84 instead of ×2.2, Crowns compounding
+    // on top); Normal's ×1.0 hid it. Byte-identical at Normal (tier.xp = 1).
+    xp: def.xp, speed: def.speed,
     state: "idle", windupT: 0, attackCd: 1.4,
     hitFlash: 0, wobble: rand(0, 10), dead: false, champion: null,
     burnT: 0, burnDps: 0,
@@ -175,7 +182,17 @@ function updateBossAI(m, dt, dun, P) {
       P.burnDps = Math.max(P.burnDps, (3 + GAME.depth * 0.4) * tierOf(GAME.tier).dmg); // B-012b: the crown burns hotter on crueler tiers
       P.burnBy = m; // B-011: the Crown of Cinders signs its own kills
     }
-    if (Math.random() < dt * 8 && particles.length < 650) {
+    // B-081: the AI side is the SINGLE owner of the King's enraged rising
+    // embers — dt-scaled (frame-rate honest), pause-safe (updateBossAI only
+    // runs while playing, so nothing freezes onto the particle budget) and
+    // alive-gated. It absorbed the render-path emitter that used to live in
+    // drawBoss (a 50%-per-frame push: frame-rate dependent, and it kept
+    // firing while paused / hit-stop / the death screen froze
+    // updateParticles, accumulating frozen embers against the shared cap).
+    // The rate carries the old 60fps COMBINED density (~30/s render + ~8/s
+    // AI ≈ 38 embers/s — the effect looks as it did, now from one honest
+    // place).
+    if (Math.random() < dt * 38 && particles.length < 650) {
       const a = mrand(0, TAU);
       particles.push({
         x: m.x + Math.cos(a) * mrand(0.4, 1.6), y: m.y + Math.sin(a) * mrand(0.4, 1.6),
@@ -406,7 +423,8 @@ function onBossDeath(m) {
   } else {
     unlockTier("torment"); // B-012b: the warden's fall opens the crueler depths
     UI.toast("Torment unlocked — the depths grow crueler", "#e8c34d");
-    GAME.warded = false;
+    // (GAME.warded = false already ran at the top of onBossDeath for BOTH
+    // wardens — B-080 cycle hygiene: the duplicate line here came off.)
     // B-036: the stair SURFACES as the reward — the sealed tile becomes a
     // real stair now that the arena is clear. (The King's depth promotes the
     // run, so it never needs the reveal.)
@@ -679,13 +697,9 @@ function drawBoss(c, m) {
     c.lineTo(sx, by - 27); c.lineTo(sx + 3.4, by - 20.6);
     c.lineTo(sx + 6, by - 25); c.lineTo(sx + 6, by - 19);
     c.closePath(); c.fill();
-    // rising embers when enraged
-    if (m.phase2 && Math.random() < 0.5 && particles.length < 650) {
-      particles.push({
-        x: m.x + mrand(-0.5, 0.5), y: m.y + mrand(-0.4, 0.2),
-        vx: 0, vy: -1.1, life: 0.6, maxLife: 0.6, color: "#ff8a3d", size: 2,
-      });
-    }
+    // B-081: the enraged rising embers are NOT emitted here — the render path
+    // must not mutate the simulation. updateBossAI's dt-scaled system owns
+    // the effect (single owner; frame-rate honest; pause-safe).
   }
   c.restore();
 

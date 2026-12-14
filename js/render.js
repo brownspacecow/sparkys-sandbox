@@ -621,6 +621,13 @@ function withAlpha(hex, a) {
   return "rgba(" + parseInt(hex.slice(1, 3), 16) + "," + parseInt(hex.slice(3, 5), 16) + "," + parseInt(hex.slice(5, 7), 16) + "," + a + ")";
 }
 function drawMonster(c, m) {
+  // B-082: the dead are not drawn — the corpse prop (drawCorpses) speaks for
+  // them. The monsters array only sheds the dead inside updateMonsters, which
+  // the boss's 0.35 s death hit-stop freezes (world updates paused, rendering
+  // continues): the dead warden used to keep rendering — hitFlash frozen at
+  // the killing blow's white, name label and all — for ~21 frames under his
+  // own death FX, then pop out of existence when the filter finally ran.
+  if (m.dead) return;
   // B-005: bosses have their own body renderer (js/bosses.js)
   if (m.boss) { drawBoss(c, m); return; }
   const t = MTYPES[m.type];

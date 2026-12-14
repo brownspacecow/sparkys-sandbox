@@ -15,6 +15,26 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 62 ran the companion practice on the bosses cluster (cycle 61's named
+candidate) — the specials + fight choreography's first full review — and
+found and fixed three warts: B-080 (bosses paid tier² xp — B-012b scaled the
+tier at BOTH spawnBoss and the killMonster grant site; Normal's ×1.0 hid it,
+Torment+ overpaid by exactly one tier multiplier; spawnBoss now stores the
+base like every other spawn site), B-081 (the King's enraged rising embers
+were emitted from the RENDER path — frame-rate dependent, the game's only
+render-path simulation mutation, and it kept firing while paused froze the
+particle budget against its cap; the dt-scaled AI-side system is now the
+single owner at the old combined 60fps density), and B-082 (dead wardens
+were still drawn during the 0.35 s death hit-stop — the monsters filter is
+frozen there; drawMonster now skips the dead, the corpse prop speaks for
+them); plus the duplicate GAME.warded=false in onBossDeath removed as
+hygiene. The cluster's other surfaces audited clean (summon-wave/champion
+conventions, shared attackCd, nova orb collisions, bossZones lifecycle,
+enrage/summon ladders, focus upkeep, bossLoot/promote paths — recorded in
+DEVELOPMENT_LOG cycle 62 so the cluster is not re-reviewed). All three
+reproduced live on the DEPLOYED HEAD before the push and flipped in WT;
+71/71 node probes with a HEAD A/B on the real spawnBoss/killMonster;
+gate 3/3 PASS with 1 organic NG+ promotion exercising the new grant path.
 Cycle 61 ran the companion practice on the render + effects cluster (cycle
 60's named candidate) — found and fixed B-079 (the ground-item hover
 promise and the click hit-test were TWO diverged rules: grace-period gear
@@ -172,6 +192,53 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-080 + B-081 + B-082 (cycle 62): the boss cluster's honest ledger —
+  found by the specials + fight choreography's first full cluster review.**
+  B-080: bosses paid tier² xp — `spawnBoss` baked `tier.xp` into `m.xp`
+  while `killMonster` applied the tier AGAIN at grant (both additions
+  landed in B-012b, the same cycle, two sites, one rule). Normal's ×1.0 hid
+  it: Torment paid ×2.25 instead of ×1.5 (Whisperer 585 not 390, King 1395
+  not 930), Hell ×4.84 instead of ×2.2 (King 3001 not 1364), Crowns
+  compounding (King at Hell+1: 5071 not 1773). Every other spawn site
+  (regulars/champions/summon waves) stores the BASE and the tier is applied
+  exactly once at grant — spawnBoss was the outlier. Fix: `xp: def.xp`;
+  Normal byte-identical. B-081: the King's enraged rising embers were
+  emitted from `drawBoss` — a 50%-per-frame push into the simulation
+  `particles` array: frame-rate dependent (2.4× at 144Hz), the game's ONLY
+  render-path simulation mutation, and it kept firing while paused /
+  hit-stop / the death screen froze `updateParticles`, accumulating frozen
+  embers against the shared 650 cap (live HEAD repro: +76 particles in a
+  2.5 s pause; on resume they animate at once and the cap suppresses
+  blood/skill FX) — duplicating the dt-scaled AI-side ember system (8/s)
+  that had run alongside it since B-011. Fix: the render-path emitter is
+  gone; `updateBossAI`'s dt-scaled system is the SINGLE owner at 8→38/s,
+  carrying the old combined 60fps density (~30/s render + ~8/s AI) — the
+  effect looks as it did, from one honest place. B-082: dead wardens were
+  still drawn during the 0.35 s death hit-stop — `drawMonster` had no dead
+  check and the monsters array only sheds the dead inside `updateMonsters`,
+  which the hit-stop freezes — so the dead warden rendered ~21 frames
+  (hitFlash frozen white, label and all) under his own death FX, then
+  popped out of existence (live HEAD repro: 148 draw calls on a dead King;
+  WT: 0). Fix: `if (m.dead) return;` at the top of `drawMonster` — the
+  corpse prop (drawCorpses, CORPSE_COL.boss) is the recorded death
+  representation. Hygiene: the duplicate `GAME.warded = false` in
+  `onBossDeath` came off. The cluster's other surfaces audited clean
+  (summon-wave/champion xp conventions, shared attackCd decrement, nova orb
+  wall/collision rules, bossZones lifecycle + attribution, enrage/summon
+  ladders, focus upkeep, windup re-resolution, bossLoot/promote paths — all
+  recorded in DEVELOPMENT_LOG cycle 62 so the cluster is not re-reviewed).
+  Judgment calls recorded: the 38/s combined-density rate; the dead guard
+  in the dispatcher; the King's rain staying range-gate-free (the telegraph
+  IS the dodge). Verified: 71/71 node probes with a HEAD A/B on the REAL
+  spawnBoss/killMonster (tier² reproduced at every tier + every WT flip +
+  Normal byte-parity + husk/champion grant-side controls build-identical),
+  live WT (base 260 → grant 390; density 35.1/simSec ≈ 38 target; pause
+  delta EXACTLY 0; dead = 0 draw calls; footprint pixel A/B +508k/+631px;
+  money shot vision-clean), LIVE HEAD repro on the DEPLOYED site (390/585;
+  148 dead-draw calls; +76 paused particles) — all three flip in WT,
+  gate 3/3 PASS with 1 organic NG+ promotion exercising the new grant path.
+  See DEVELOPMENT_LOG cycle 62.
 
 - **B-079 (cycle 61): the ground-item promise keeps — found by the first
   review of the render + effects cluster (the cursor seam).** The take-me

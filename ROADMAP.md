@@ -239,6 +239,19 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       audited clean; gate 3/3 PASS with 2 organic NG+ promotions on the
       clean rerun (the first C-run stall warn investigated pre-existing +
       unrelated — a B-076 oscillation lead recorded).
+      Cycle 62 ran the companion practice on the bosses cluster — the
+      specials + fight choreography's first full review — and B-080/B-081/
+      B-082 landed: bosses no longer pay tier² xp (B-012b scaled the tier at
+      BOTH the spawn and the grant site; Normal's ×1.0 hid it, Torment+
+      overpaid by exactly one tier multiplier; spawnBoss now stores the base
+      like every other spawn site), the King's enraged rising embers moved
+      OFF the render path (frame-rate dependent, the game's only
+      render-path simulation mutation, and it froze onto the particle budget
+      while paused — the dt-scaled AI-side system is now the single owner at
+      the old combined 60fps density), and dead wardens are no longer drawn
+      during the 0.35 s death hit-stop (the monsters filter is frozen there;
+      the corpse prop speaks for the dead); gate 3/3 PASS with 1 organic NG+
+      promotion exercising the new grant path.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

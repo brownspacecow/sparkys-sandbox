@@ -6085,3 +6085,170 @@ ember-rain scatter + crown charge + Crown of Cinders enrage, the ward/
 stair-reveal lifecycle, bossLoot hoards; cycle 50 audited the focus/
 de-aggro/leash layer, but the specials + fight choreography have never
 had a full cluster review). The gate stays the standing pre-ship practice.
+
+## Cycle 62 — 2026-12-14 — B-080 + B-081 + B-082: the boss cluster's honest ledger — bosses-cluster audit
+
+**Changed:**
+- **B-080 (js/bosses.js) — bosses paid tier² xp.** `spawnBoss` baked the
+  tier into `m.xp` (`Math.round(def.xp * tier.xp)`) while `killMonster`
+  applied `tierOf(GAME.tier).xp` AGAIN at grant — both additions landed in
+  B-012b (cycle 19), the same cycle, two sites, one rule. Normal's ×1.0 hid
+  it: Torment paid ×2.25 instead of ×1.5 (Whisperer 585 not 390, King 1395
+  not 930), Hell ×4.84 instead of ×2.2 (King 3001 not 1364), Crowns
+  compounding on top (King at Hell+1: 5071 not 1773). Every other spawn site
+  follows the one convention — regulars (`t.xp`), champions (×3 champion
+  multiplier baked into the BASE), summon waves (`t.xp`) all store base and
+  the tier is applied exactly once at grant. Fix: `spawnBoss` stores the base
+  (`xp: def.xp`); Normal is byte-identical (tier.xp = 1).
+- **B-081 (js/bosses.js) — the King's enraged rising embers were emitted
+  from the RENDER path.** `drawBoss` pushed into the simulation `particles`
+  array at 50%/frame — frame-rate dependent (2.4× density at 144Hz), the
+  game's ONLY render-path simulation mutation (menu embers are a separate
+  array), and it kept firing while paused / hit-stop / the death screen froze
+  `updateParticles`: frozen embers accumulated against the shared 650 cap
+  (live HEAD repro: +76 particles in a 2.5 s pause — on resume they all
+  animate at once and the cap suppresses blood/skill FX for ~0.5 s), on top
+  of duplicating the dt-scaled AI-side ember system (8/s) that had been
+  running alongside it since B-011 (the B-074/B-077/B-079 class — two owners
+  of one effect). Fix: the render-path emitter is gone; `updateBossAI`'s
+  dt-scaled system is the SINGLE owner — pause-safe, frame-rate honest,
+  alive-gated — at rate 8→38/s, carrying the old 60fps COMBINED density
+  (~30/s render + ~8/s AI): the effect looks as it did, from one honest
+  place.
+- **B-082 (js/render.js) — dead wardens were still drawn during the death
+  hit-stop.** `drawMonster` had no dead check, and the `monsters` array only
+  sheds the dead inside `updateMonsters` — which the boss's 0.35 s death
+  hit-stop freezes (world updates paused, rendering continues). The dead
+  King/Whisperer kept rendering for ~21 frames — `hitFlash` frozen at the
+  killing blow's white, name label and all — under his own death FX
+  (emberRing + shake 0.8 + 60 particles), then popped out of existence when
+  the filter finally ran. The corpse prop (`drawCorpses`, `CORPSE_COL.boss`
+  — the cycle-15 recorded death representation) was already there from the
+  killing frame. Fix: `if (m.dead) return;` at the top of `drawMonster` —
+  the dispatcher, so the rule covers bosses and regulars uniformly.
+- **Hygiene (js/bosses.js):** `onBossDeath` set `GAME.warded = false` twice
+  (top of the function for BOTH wardens + the Whisperer branch) — the
+  duplicate came off.
+
+**Why:** cycle 61 named the bosses cluster as the next focused-review
+candidate (the Whisperer's nova geometry + summon waves + enrage, the King's
+ember-rain scatter + crown charge + Crown of Cinders, the ward/stair-reveal
+lifecycle, bossLoot hoards; cycle 50 audited the focus/de-aggro/leash layer
+but the specials + fight choreography had never had a full cluster review).
+This cycle ran it. The XP wart fell out of tracing every tier multiplier
+through the spawn sites against the grant site — the "two consumers of one
+rule" class applied to the xp ledger. The ember wart fell out of auditing
+every `particles.push` site in the game (drawBoss was the lone render-path
+emitter). The dead-body wart fell out of tracing the death hit-stop against
+the monsters-filter lifecycle.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Summon-wave convention conformance: base xp (`t.xp`), `scaleForDepth` hp
+  (depth × tier), tier-only dmg (the recorded "damage scales with TIER only"
+  judgment), `moveR` stamped (B-049), solid-spawn fallback — every field
+  matches `spawnMonsters`' conventions exactly.
+- Champion convention: ×3 baked into the BASE `m.xp` (a champion multiplier,
+  not the tier), tier applied once at grant; `xpBonus` is a dead field but
+  guarded (`|| 0`) — consistent.
+- `attackCd` decrement is shared (`updateMonsters`, every monster including
+  bosses) — the boss AI never decrements it itself and never needed to.
+- Nova orbs: wall-blocked (`isSolid` top-of-loop in `updateProjectiles`),
+  player-first-then-minions collision (the B-016 convention), 2.4 s life ×
+  5.5 speed = 13.2 tiles of reach.
+- `bossZones` lifecycle: reset in BOTH `newRun` and `loadDepth`; frozen
+  outside `playing` (`updateBossZones` is gated in frame()); detonation
+  attributed to `src` even when the King is dead (the rain already in the
+  air stays in the air — death-during-fade hygiene verified cycle 44).
+- Enrage transition fires once (`phase2` guard), ×1.22 speed, banner/roar/
+  burst; summon-threshold ladders correct ([0.66, 0.33] / [0.5]); the
+  enrage+summon same-frame pair (King at 50%) is safe.
+- Focus upkeep (dead-clear, 6 s blind clock, 14-tile leash, loseT zeroed
+  while the player is in reach) — cycle 50's audit holds. Windup resolution
+  re-evaluates the target at resolution time (B-022's mid-windup-shift
+  design) — holds.
+- Idle drift + wake check (player distance, LoS or d < 3) + the shared
+  `announceWardenWake` (B-030) — holds.
+- `bossLoot`: Whisperer floor drop (no promotion fade — the hoard waits for
+  pickup) + King `pendingHoard` stash (B-047); tier gold applied exactly once
+  (at the drop site; `dropGoldStack` does not re-apply) — holds.
+- `promoteDifficulty`: feat record / tier ladder / crowns / records / hall of
+  fame / fade — cycles 34/44/51/58 audits hold.
+- `drawBossZones` telegraph math (cycle 61's audit holds); `bossEmberRain`
+  reads `GAME.dun` while `updateBossAI` has `dun` in scope (same object —
+  recorded, no change); `spawnBoss`'s `depth` parameter is unused (dead
+  param — signature churn for zero gain, recorded, left in place); the
+  corpse path handles boss bodies (`CORPSE_COL.boss`).
+
+**Recorded judgment calls (no code change):**
+- **The ember rate is 38/s** — the old COMBINED 60fps density (~30/s render +
+  ~8/s AI). Keeping the single owner at its own 8/s would have thinned the
+  enrage effect ~5× (a pillar-1 feel change nobody asked for); matching the
+  combined rate keeps the look and fixes the honesty. Knob: the one constant
+  in `updateBossAI`.
+- **The dead-draw guard lives in `drawMonster`** (the dispatcher), not the
+  depth-sort loop — one rule, one place; it covers every future caller.
+- **The King's ember rain has no range gate** (fires at any LoS distance;
+  zones scatter around the player, the telegraph IS the dodge) — recorded
+  design; the Whisperer's 1.5–10 nova gate stays the spacing counterplay
+  (KNOWN_ISSUES' entry holds).
+
+**Harness lessons (recorded):**
+- `capture_screenshot()` returns the SAME path every call and overwrites —
+  an A/B screenshot diff must copy each capture to a unique path BEFORE the
+  next capture. This cycle's first diff was vacuous (same file vs itself →
+  0 px); the reliable pattern is the in-page `getImageData` pixel A/B (no
+  file juggling at all).
+- Function declarations in a loaded script REBIND sandbox stubs — re-stub
+  after load when isolating a path in a vm probe (`bossLoot`/`onBossDeath`/
+  `dropLoot` overwrote the probe's stubs until re-assigned post-load).
+- A paused scene is nearly static — an A/B "is X drawn" test must verify the
+  mutation reaches the render loop (a drawBoss call counter AFTER the
+  removal) before reading pixels; the pixel A/B plus the op-spy (13
+  fill/stroke ops per frame, 0 exceptions) settled it.
+- Vision reading of a cluttered scene can miss a rendered figure — the King
+  stood ON the stair inside the 250 g fortune-hoard halo + a label stack;
+  two vision passes read "no boss figure" until the clutter was cleared and
+  the pixel A/B proved the body was drawn all along.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (bosses.js/render.js edited).
+- Node vm probes 71/71 with a HEAD A/B on the REAL `spawnBoss`/`killMonster`:
+  HEAD reproduces tier² at every tier (Whisperer Torment base 390/grant 585;
+  King Hell 1364/3001; King Crown-1 1773/5071; overpay ratio = the tier at
+  every step) and WT flips each to the single application (260/390, 620/1364,
+  620/1773), Normal byte-identical across builds, husk + champion grant-side
+  controls build-identical; statics exact (2 vs 3 `particles.push` sites,
+  dt * 38, the dead guard before the boss dispatch, one `warded = false`).
+- Live WT: Whisperer@Torment base 260 → grant 390 (exact); King ember
+  density 35.1 embers/simSec over 2.02 s (≈38 target within Poisson noise);
+  pause delta EXACTLY 0 over 2.5 s (HEAD: +76); dead King = 0 draw calls
+  (alive = 148); footprint pixel A/B (+508k channel-sum / +631 orange px
+  with the King vs without); money shot vision-verified (copper torso, gold
+  crown, red cape on the dais, embers rising, player beside, no tofu).
+- LIVE HEAD repro on the DEPLOYED site (pre-push): Whisperer@Torment base
+  390/grant 585 (tier² live in the shipped build); dead King = 148 draw
+  calls (the unguarded body); pause accumulation +76 particles / 2.5 s. All
+  three flip in WT.
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, crowns 3/clears 3 (crown branch), audio ok (34.9 s wall).
+  B daily=1&4min — 14,401 steps, 0 errors, daily knob live, audio ok
+  (17.4 s wall). C defaults 30min — 108,000 steps, 0 errors, 24 descents,
+  depth 10, 1 organic NG+ promotion (Normal→Torment→Hell→Crown 1; the one
+  warn is the promotion info record per the cycle-55 counting convention),
+  NO stall warn, audio ok (143.7 s wall). The organic King kill exercised
+  the new single-tier grant path under the gate.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal
+arrives; B-023b set pity only if dupe frustration appears; B-020/B-063
+re-evaluation on GPU-composited/real hardware; B-072 mute persistence +
+B-073 context-resume when a real-device report asks for them; B-076
+(drop-scatter solid-tile edge, KNOWN_ISSUES) — no recurrence at this
+cycle's gate C. Next focused-review candidate: the summons cluster
+(js/summons.js — the Bone Choir's lifecycle: summonMinion / follow / attack
+/ hurtMinion / death, Bone Armor absorption, Corpse Explosion + the B-019
+variants; cycle 50 audited the focus/de-aggro layer and retuneMinion, but
+the summon/skill lifecycle itself has never had a full cluster review).
+The gate stays the standing pre-ship practice.
