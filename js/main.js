@@ -508,7 +508,7 @@ function handleGlobalKeys() {
   // the pause screen, the run stays frozen), M still mutes, everything else
   // (I/Tab/skills) is swallowed so nothing opens behind the overlay
   if (codexIsOpen()) {
-    if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); }
+    if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); UI.syncMute(); } // B-070: the indicator follows the M key too
     if (k.Escape || k.KeyP) { k.Escape = false; k.KeyP = false; closeCodex(); }
     k.KeyI = k.Tab = false;
     return;
@@ -522,7 +522,7 @@ function handleGlobalKeys() {
     return;
   }
   if (k.Tab) { k.Tab = false; toggleMap(); } // B-008: automap toggle
-  if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); }
+  if (k.KeyM) { k.KeyM = false; AudioEngine.toggleMute(); UI.syncMute(); } // B-070: the indicator follows the M key too
   if (k.KeyI) {
     k.KeyI = false;
     if (GAME.state === "inv") toggleInventory(false);

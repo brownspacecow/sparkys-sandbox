@@ -5243,3 +5243,195 @@ biome ambient-event schedulers; structurally verified in cycles 8/11 but
 never cluster-reviewed — KNOWN_ISSUES records the mix as awaiting human
 ears, but code-level honesty warts are findable without ears). The gate
 stays the standing pre-ship practice.
+
+## Cycle 57 — 2026-12-14 — B-070 + B-071: the warden's death beat is its own, and the level-up rings once — audio cluster audit
+
+**Changed:**
+- **B-070a (js/monsters.js) — the boss death stacked TWO voices.** `killMonster`
+  played the generic `monsterDie` for EVERY monster — bosses included (type
+  "boss" has no VOICE_DIE entry, so the generic collapse fired) — and then
+  routed to `onBossDeath`, which plays the signature `bossDie` (B-005). Every
+  warden kill layered a 0.35 s generic collapse (noise 900→90 + saw 115→42)
+  under the first third of the 1 s boss collapse (noise 1500→40 + saw 110→26
+  + the 55 Hz sub) — two near-identical low saw envelopes starting on the
+  same frame. B-010's recorded judgment said bosses "already own bossRoar /
+  bossDie — giving them a type voice would double up", but the fallback path
+  doubled up WITH the signature one. Fix: `if (!m.boss)` guard on the
+  monsterDie call — the warden's death beat is its own. The generic HURT
+  voice stays (a warden under fire has no other per-hit reaction; B-010's
+  "hurt" half is sound). Regulars keep their per-type voices; champions keep
+  the base type's voice; skeletons die through summons.js, never here.
+- **B-070b (js/ui.js + js/main.js) — the mute indicator followed the BUTTON
+  but not the M key.** `handleGlobalKeys` toggles the engine flag from TWO
+  places (the codex-open path and the normal path); only the button's own
+  click handler flipped the strikethrough class. Muting with M left the
+  button reading "unmuted" — the one indicator lied. Fix: `UI.syncMute()`
+  reads the engine's `muted` getter (one source of truth) and toggles the
+  class; the button handler and both M paths call it.
+- **B-071 (js/world.js) — a multi-level XP grant stacked level-up arpeggios.**
+  `gainXp` played `sfx.levelUp()` + `UI.banner("LEVEL N")` INSIDE the
+  per-level while loop. A single grant crossing two thresholds stacks two
+  4-note arpeggios on the same frame (notes phase-colliding) and restarts the
+  banner mid-display. Reachable: the Whisperer's 260 XP at level 1 crosses
+  need(1)=40 + need(2)=101 (two levels); the King's 620×tier at level 4
+  crosses 259 + 350. Fix: one arpeggio + one banner per GRANT, the banner
+  showing the FINAL level (the honest summary); unlock toasts stay per level
+  (distinct information); per-level stat refill / recalc / particles
+  unchanged.
+
+**Why:** cycle 56 named the audio cluster as the next focused-review candidate
+(js/audio.js — the sfx graph, the combat-intensity bed, per-type monster
+voices, the biome ambient-event schedulers; structurally verified in cycles
+8/11 but never cluster-reviewed — KNOWN_ISSUES records the mix as awaiting
+human ears, but code-level honesty warts are findable without ears). This
+cycle ran it (findings below). B-071 fell out of the live boss-kill probe:
+the instrumented 1e9-damage kill counted FIVE levelUp arpeggios stacked —
+the probe walked the audit from "does the voice fire" to "does the grant
+that fires it deserve one voice".
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Voice coverage: all 38 SFX voices have live call sites (no dead voices);
+  every call site passes the right argument shape — monster types match the
+  VOICE_HURT/DIE/WAKE keys (husk/rattler/imp/brute; MTYPES has exactly those
+  four + boss), pickup() covers all five rarities (the set voice, B-023),
+  the skeleton death voice is fed by summons.js, potion walk-over reuses the
+  common chime by design (SFX.potion is the DRINK voice).
+- Init coverage: all three run-start paths (btn-descend / btn-daily /
+  btn-again) call AudioEngine.init() BEFORE newRun; no keyboard path starts a
+  run, so no bypass exists. ensure() failure (no Web Audio) → silent game,
+  zero exceptions; the soak records audio.init separately (all three gate
+  sweeps: "ok").
+- Mute semantics: master.gain 0 covers every bus (the drone + combat bed
+  connect to master directly; tone/noise early-return when muted); the bell
+  and ambient-event schedulers double-check !muted. toggleMute from any path
+  is instant and total.
+- Lifecycle: stopAmbient (death / quit-to-menu) clears the bell + ambient-
+  event timers AND stops the combat layer; init() guards prevent double-
+  start (drone/combat existence checks, clearTimeout before re-schedule —
+  no timer leak across runs); stopCombatLayer resets combatSent so the
+  throttle can never go stale against a fresh layer.
+- Combat bed: setCombatIntensity clamps + NaN-guards (x||0); the 0.004
+  throttle skips only redundant ramps; driven every playing-frame from
+  computeCombatIntensity (14-tile earshot, bosses ×2.5, ÷5 capped, floor =
+  combatHeat); combatHeat resets at newRun AND loadDepth; the warden's 0.35
+  hitStop and the promotion fade ride it untouched.
+- Zones: zoneIndex = floor((depth-1)/3) clamped 0..3 — depths 1-3 Catacombs,
+  4-6 Ashen Halls, 7-9 Ember Keep, 10 King's Court; setZone ramps osc
+  frequencies + filter cutoff over 2.5 s; a pre-init setZone is recorded and
+  startAmbient picks it up (the comment's claim holds).
+- Boss routing: bosses NEVER reach the seer wake branch (updateBossAI routes
+  first — monsters.js:317), so monsterWake("boss") is unreachable; the warden
+  wake is announceWardenWake (B-030), and the pack-alert loop announces
+  pack-woken wardens through the same channel.
+- RNG hygiene: audio's Math.random (noise buffer, bell choice, ambient-event
+  rolls, the wake coin) is cosmetic-only — the seeded gameplay RNG is never
+  touched; seeds and rolls are byte-identical with audio on or off.
+- Envelope timing: the long-attack ambient voices (King's Court choir attack
+  1.1 s / dur 2.8 s, Ashen Halls wind 0.9 / 2.4) stop their oscillator at
+  t+dur+0.1 BEFORE the envelope's nominal end (t+a+dec) — computed cut level
+  ≈ 0.0008–0.0018 absolute (≈ −58 dB below peak), inaudible under the drone
+  bed. Recorded, no change.
+- The combat bed holds its last intensity while the world is frozen
+  (inv/shop/pause/codex) — combatHeat decays only on playing-frames, so a
+  shop visit right after a fight keeps the tension under the panel. Judgment:
+  the fight IS ongoing (the world paused, not ended); D2 freezes town audio
+  too. Recorded, no change.
+- A fresh run's drone starts at the PREVIOUS run's zone tuning and ramps to
+  the new zone over 2.5 s while fading in over 4 s (init precedes newRun in
+  the click handler; stopAmbient keeps ambientZone). The slide happens under
+  the fade-in at rising volume — inaudible in practice; the ramp IS the
+  zone-change design. Recorded, no change.
+- The King's crown charge uses the player swing voice — the generic melee
+  voice convention (D2 bosses share swing audio families). Recorded.
+- Mute state does not persist across reloads (the engine flag is
+  in-memory). Recorded as backlog candidate B-072 — not implemented this
+  cycle (bounded scope; a behavior change deserves its own look).
+- AudioContext mid-run suspension (mobile interruptions) has no recovery
+  path — resume() runs only at init (run-start clicks). Desktop unaffected;
+  recorded as backlog candidate B-073 with the lever (visibilitychange /
+  gesture resume) — not implemented (not end-to-end verifiable headless;
+  ship-on-data discipline).
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (monsters.js, ui.js, main.js,
+  world.js edited).
+- B-070a node A/B probe (the REAL killMonster, HEAD vs WT, vm + counting
+  sfx stub): HEAD reproduces the wart (boss kill → monsterDie ×1 generic +
+  onBossDeath), WT fires it 0× with onBossDeath/bossLoot intact; husk /
+  brute / champion-husk per-type voices unchanged in both builds; already-
+  dead early-return unchanged; boss non-audio result (dead/kills/decals/
+  corpses/hitStop/loot routing) byte-identical across builds — 21/21.
+  (Harness note: the first probe run "failed" two boss hitStop checks —
+  a probe expectation error, not a code error: big = champion||brute is
+  false for type "boss", so killMonster's own hitStop is 0.038 in BOTH
+  builds; the warden's 0.35 lives in onBossDeath, which the probe stubs.)
+- B-071 node A/B probe (the REAL gainXp, HEAD vs WT): HEAD reproduces the
+  stacking (1→3 via +160 xp → 2 arpeggios + banners LEVEL 2, LEVEL 3); WT
+  fires 1 arpeggio + 1 banner (LEVEL 3) with xp/level/refill parity;
+  single-level (+50 → 1 arpeggio), no-level (+39 of 40 → silent), zero
+  grant (early return) and the per-level unlock toast (bolt @2) all
+  identical across builds; triple-level stress (1→4 via +500) 3-vs-1 with
+  final-level banner + full xp parity — 13/13.
+- Live (fresh cache-busted page, instrumented sfx counter):
+  - B-071: +160 xp at level 1 → level 3, levelUps 1, banner "LEVEL 3";
+    single-level control (level 5 + need+5) → 1 arpeggio, banner "LEVEL 6";
+    silent grant (+5 of need) → 0 arpeggios, xp accumulates.
+  - B-070a: Whisperer kill at depth 5 → monsterDie 0, bossDie 1,
+    wardShatter 1, stairsRevealed true (the full death beat intact); husk
+    kill → hit + monsterDie("husk") ×1. Screenshot vision-clean — the frame
+    even caught the live "THE WARD SHATTERS" banner + the Torment-unlock /
+    stair-open toasts.
+  - B-070b: M-key mute → engine muted + button class together, unmute both
+    clear; button click path unchanged; the codex-open M path flips both and
+    the state returns to playing cleanly.
+  - HARNESS LESSON (recorded): the first live B-071 run read levelUps 2 —
+    the page had served the CACHED world.js (python http.server + Chromium
+    heuristic caching). The stale build accidentally gave a live HEAD
+    reproduction of the wart; the fix was Network.setCacheDisabled + a
+    cache-buster query. Any future in-place A/B on this server must
+    cache-bust or disable cache first.
+- Regressions: run start, click-to-move (the gate sweeps below), Tab/I,
+  death/quit paths all exercised with 0 JS errors.
+- Standing gate (B-045 protocol), fresh origin per sweep (dedicated ports):
+  **3/3 PASS**. A promote=3&8min: 28,800 steps, 0 errors, 0 warns, crowns
+  3/clears 3 (crown branch), audio ok (33.7 s wall). B daily=1&4min:
+  14,401 steps, 0 errors, daily knob live, depth 5, audio ok (19.4 s wall).
+  C defaults 30min: 108,000 steps, 0 errors, 25 descents, depth 10, 2
+  organic NG+ promotions (Normal→Torment→Hell), 668 kills, audio ok — the
+  two warn entries are both promotion info records (cycle-55 counting
+  convention), **no stall warn** (the B-068 lever holds). Every floor the
+  sweeps generated rode the fixed death voices + gainXp.
+
+**Judgment calls (recorded):**
+- **The boss keeps the generic HURT voice; only the DIE voice is silenced.**
+  B-010's judgment had two halves; the "hurt" half is sound (no other
+  per-hit reaction exists for a warden) and stays. The "die" half contradicted
+  its own rationale ("they already own bossDie") and is what B-070a fixes.
+- **The banner shows the FINAL level on a multi-level grant** — the honest
+  summary of what the grant did (a 1→3 kill reads "LEVEL 3" once, not two
+  banners mid-restart). Unlock toasts stay per level: they are distinct
+  information, not echoes.
+- **Mute persistence (B-072) and mid-run context-resume (B-073) are parked
+  as candidates, not implemented** — both are real warts, both are tiny, but
+  this cycle's bound is the cluster review itself and neither can be
+  end-to-end verified headless (B-073 especially: an iOS interruption cannot
+  be simulated here). They join the backlog with the levers written down.
+- **The frozen-state combat bed, the stale-zone slide, the crown-charge
+  swing voice, and the inaudible long-attack tails are RECORDED, not
+  changed** — each reads as a deliberate consequence of an established
+  design (frozen world ≠ ended fight; the ramp IS the zone-change mechanism;
+  the generic melee voice family; −58 dB tails), and each is a single
+  constant away if a human ear ever says otherwise.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears — the mix knobs: the 0.085 combat-bed gain ceiling, the 0.055
+drone level, the voice vol table); balance via death telemetry once real
+runs accumulate; B-031 per-champion inspect only if playtest signal arrives;
+B-023b set pity only if dupe frustration appears; B-020/B-063 re-evaluation
+on GPU-composited/real hardware; B-072 mute persistence + B-073 context-
+resume when a real-device report asks for them. Next focused-review
+candidate: the player stats+defense cluster (js/items.js recalcStats/
+equipment + js/world.js hurtPlayer/armor/dodge/lifesteal + the inventory
+mutation paths — recalcStats is the single source of truth for every player
+number, and hurtPlayer is every damage source's exit; neither has been
+cluster-reviewed). The gate stays the standing pre-ship practice.

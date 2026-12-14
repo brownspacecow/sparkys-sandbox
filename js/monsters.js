@@ -540,7 +540,14 @@ function killMonster(m) {
   if (m.dead) return;
   m.dead = true;
   const big = !!m.champion || m.type === "brute";
-  AudioEngine.sfx.monsterDie(m.type); // B-010: per-type death voices (boss/skeleton fall back to generic)
+  // B-070: the warden's death beat is its OWN — onBossDeath owns bossDie
+  // (B-005). The generic collapse stacked a second voice under it on every
+  // boss kill (B-010's recorded judgment: bosses "already own bossRoar /
+  // bossDie — giving them a type voice would double up"; the fallback path
+  // doubled up WITH the signature one). The generic HURT voice stays — a
+  // warden under fire has no other per-hit reaction. Regulars keep their
+  // per-type voices; skeletons die through summons.js, never here.
+  if (!m.boss) AudioEngine.sfx.monsterDie(m.type); // B-010: per-type death voices
   GAME.hitStop = Math.max(GAME.hitStop, big ? 0.06 : 0.038);
   shakeCamera(big ? 0.45 : 0.2);
   bloodDecals.push({

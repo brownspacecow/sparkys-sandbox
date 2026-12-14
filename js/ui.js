@@ -57,8 +57,8 @@ const UI = {
       else if (GAME.state === "paused") resumeGame();
     });
     $("btn-sys-mute").addEventListener("click", () => {
-      const m = AudioEngine.toggleMute();
-      $("btn-sys-mute").classList.toggle("muted", m);
+      AudioEngine.toggleMute();
+      UI.syncMute();
     });
     $("btn-sys-map").addEventListener("click", () => toggleMap());
     $("btn-sys-bag").addEventListener("click", () => toggleInventory());
@@ -218,6 +218,17 @@ const UI = {
   },
 
   // ---------- per-frame ----------
+  // B-070: the mute indicator must follow EVERY mute path, not just the
+  // button. The M key (main.js handleGlobalKeys — both the codex and the
+  // normal path) toggles the same engine flag; before, only the button's own
+  // click handler flipped the strikethrough class, so muting with M left the
+  // button reading "unmuted". One source of truth: read the engine's muted
+  // getter and sync the class. Called by the button handler and both M paths.
+  syncMute() {
+    const b = document.getElementById("btn-sys-mute");
+    if (b) b.classList.toggle("muted", AudioEngine.muted);
+  },
+
   updateFrame() {
     const e = this.el;
     const hpFrac = clamp(P.hp / P.stats.maxHp, 0, 1);

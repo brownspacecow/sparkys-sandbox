@@ -256,9 +256,64 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   separation pass is a new mechanic with feel/balance implications —
   deliberately left out of a thin cycle; the lever is an updateMinions pass
   mirroring the B-004 loop.
+- [low] Mute state does not persist across reloads (cycle-57 audio audit) —
+  the engine flag is in-memory; a page load resets to unmuted (the button
+  class now follows the engine on every path — B-070b — so the indicator is
+  at least honest about the current state). D2 persists audio settings; the
+  lever is 3 lines (read/write `emberfall.mute`, sync the button at UI.init).
+  Deliberately parked as backlog candidate B-072 — a persistent-state
+  behavior change deserves its own look.
+- [low] A suspended AudioContext has no mid-run recovery path (cycle-57
+  audio audit) — `resume()` runs only at init (the run-start clicks); if the
+  browser suspends the context mid-run (mobile interruption: screen lock,
+  phone call), the run stays silent until the next run start. Desktop
+  unaffected; single knob: a visibilitychange/gesture resume hook inside
+  AudioEngine.init(). Parked as backlog candidate B-073 — not
+  end-to-end verifiable headless, so it waits for a real-device report.
 
 ## Resolved
 
+- [low] **Every boss kill stacked a second death voice under the warden's
+  signature collapse** — found + fixed cycle 57 (B-070a, the audio cluster's
+  first review). `killMonster` played the generic `monsterDie` for EVERY
+  monster — bosses included (type "boss" has no VOICE_DIE entry, so the
+  generic collapse fired) — and then routed to `onBossDeath`, whose `bossDie`
+  (B-005) played on the same frame: a 0.35 s generic collapse (noise 900→90 +
+  saw 115→42) layered under the first third of the 1 s boss collapse (noise
+  1500→40 + saw 110→26 + sub). B-010's recorded judgment ("bosses already own
+  bossRoar / bossDie — giving them a type voice would double up") had the
+  right instinct; the fallback path doubled up WITH the signature one. Fix:
+  `if (!m.boss)` guard — the warden's death beat is its own; the generic HURT
+  voice stays (its only per-hit reaction). Regulars/champions keep per-type
+  voices; skeletons die through summons.js. Verified: 21/21 node probes with
+  a HEAD A/B on the REAL killMonster (HEAD reproduces the stacking; WT fires
+  bossDie only, with onBossDeath/bossLoot/loot routing byte-identical), live
+  (whisperer kill: monsterDie 0 / bossDie 1 / wardShatter 1 / stairs
+  revealed; husk kill keeps its voice), gate 3/3 PASS. See DEVELOPMENT_LOG
+  cycle 57.
+- [low] **The mute indicator followed the button but not the M key** — found
+  + fixed cycle 57 (B-070b). `handleGlobalKeys` toggles the engine flag from
+  two places (the codex-open path and the normal path); only the button's own
+  click handler flipped the strikethrough class — muting with M left the one
+  indicator reading "unmuted". Fix: `UI.syncMute()` reads the engine's
+  `muted` getter (one source of truth); the button handler and both M paths
+  call it. Verified live: all three paths flip engine + class together (M
+  key, button click, codex-open M), state returns to playing cleanly, 0
+  errors. See DEVELOPMENT_LOG cycle 57.
+- [low] **A multi-level XP grant stacked one level-up arpeggio + banner PER
+  level** — found + fixed cycle 57 (B-071, fell out of the live boss-kill
+  probe). `gainXp` played `sfx.levelUp()` + `UI.banner("LEVEL N")` inside the
+  per-level while loop; a single grant crossing two thresholds (reachable:
+  the Whisperer's 260 xp at level 1 crosses need(1)=40 + need(2)=101; the
+  King's 620×tier at level 4 crosses 259 + 350) stacked two 4-note arpeggios
+  on the same frame and restarted the banner mid-display. Fix: one arpeggio +
+  one banner per GRANT, the banner showing the FINAL level (the honest
+  summary); unlock toasts stay per level (distinct information); per-level
+  stat refill / recalc / particles unchanged. Verified: 13/13 node probes
+  with a HEAD A/B on the REAL gainXp (HEAD reproduces 2 arpeggios + 2 banners;
+  WT 1 + final level, with xp/level/refill parity and single-level, no-level,
+  zero-grant and unlock-toast controls identical), live (+160 xp at level 1 →
+  1 arpeggio + "LEVEL 3"), gate 3/3 PASS. See DEVELOPMENT_LOG cycle 57.
 - [low] **Freestanding door frames on ordinary floors** — found + fixed
   cycle 56 (B-069, the dungeon-generator cluster's first review). B-017's
   mouth scan framed every corridor tile touching a room 4-way, but a mouth

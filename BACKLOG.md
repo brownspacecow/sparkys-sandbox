@@ -9,6 +9,8 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
+| 5 | B-072 | Mute-state persistence (candidate) — the mute flag is in-memory; a reload resets to unmuted | Found by the cycle-57 audio cluster audit. D2 persists audio settings; the lever is 3 lines (read `emberfall.mute` in `ensure()`, write it in `toggleMute`, sync the button class at UI.init via the new `UI.syncMute`). A behavior change (persistent state) — ship when a real-device report or the user asks | todo (candidate) |
+| 6 | B-073 | Mid-run AudioContext-resume recovery (candidate) — `resume()` runs only at init (run-start clicks); a suspended context (mobile interruption) has no recovery path until the next run start | Found by the cycle-57 audio cluster audit. Desktop unaffected; mobile-only wart. Lever: a visibilitychange/gesture `AudioEngine.resume()` hook inside init(). Not implemented — an iOS interruption cannot be simulated headless (ship-on-data discipline) | todo (candidate — needs real-device signal) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
@@ -105,9 +107,62 @@ nothing); the frame scan now requires an orthogonal wall neighbour, the
 cycle-20 row look is preserved (3/3 grounded rows kept), the arena skip
 stays, seeds untouched (the scan consumes no RNG); live vision + pixel A/B
 (the central band cleans, the kept frames render identically to HEAD —
-0.059% = dust), gate 3/3 PASS with 3 organic NG+ promotions.
+0.059% = dust), gate 3/3 PASS with 3 organic NG+ promotions. Cycle 57
+continued it on the audio cluster (cycle 56's named candidate) — the sfx
+graph's first review (voice coverage, init coverage, mute semantics, timer
+lifecycles, combat-bed throttle, zone mapping, boss routing, RNG hygiene) —
+and found and fixed B-070a (every boss kill stacked the generic death
+collapse under onBossDeath's signature bossDie — B-010's own recorded
+judgment said bosses "already own bossDie"; the fallback doubled up WITH the
+signature voice; the generic HURT voice stays), B-070b (the mute indicator
+followed the button but not the M key — UI.syncMute now serves the button
+handler and both M paths from the engine's muted getter) and B-071 (a
+multi-level XP grant stacked one level-up arpeggio + banner PER level — the
+Whisperer's 260 xp at level 1 crosses two thresholds; now one arpeggio +
+one banner per grant showing the FINAL level, unlock toasts still per
+level), gate 3/3 PASS with 2 organic NG+ promotions and no stall warn;
+B-072 (mute persistence) + B-073 (mid-run context-resume) parked as
+candidates with the levers written down.
 
 ## Done (this file's history)
+
+- **B-070 + B-071 (cycle 57): the audio cluster's honest voices — the
+  warden's death beat is its own, the mute indicator follows every path, and
+  the level-up rings once per grant.** B-070a: `killMonster` played the
+  generic `monsterDie` for bosses (type "boss" has no VOICE_DIE entry → the
+  generic collapse fired) and then routed to `onBossDeath`, whose signature
+  `bossDie` (B-005) played on the same frame — every warden kill stacked a
+  0.35 s generic collapse under the first third of the 1 s boss collapse.
+  B-010's recorded judgment ("bosses already own bossRoar/bossDie — giving
+  them a type voice would double up") had the right instinct; the fallback
+  path doubled up WITH the signature one. Fix: `if (!m.boss)` guard — the
+  generic HURT voice stays (the warden's only per-hit reaction). B-070b: the
+  mute indicator followed the button but not the M key — `handleGlobalKeys`
+  toggles the engine flag from two places (codex-open + normal), only the
+  button's click handler flipped the strikethrough class; `UI.syncMute()`
+  (reads the engine's `muted` getter — one source of truth) now serves the
+  button handler and both M paths. B-071: `gainXp` played the level-up
+  arpeggio + banner INSIDE the per-level loop — a grant crossing two
+  thresholds (reachable: the Whisperer's 260 xp at level 1; the King's
+  620×tier at level 4) stacked two 4-note arpeggios on one frame and
+  restarted the banner mid-display; now one arpeggio + one banner per grant
+  (final level), unlock toasts still per level. Found by the audio cluster's
+  first review (cycle 56's named candidate); the cluster's voice coverage
+  (all 38 SFX fed), init coverage (all three run-start paths), mute
+  semantics, timer lifecycles, combat-bed throttle, zone mapping, boss
+  routing, RNG hygiene and envelope timing audited clean or recorded as
+  judgment (DEVELOPMENT_LOG cycle 57). Verified: 34/34 node probes with
+  HEAD A/B (both warts reproduced in the REAL functions — killMonster 21/21,
+  gainXp 13/13; per-type/regular/champion voices and all non-audio results
+  byte-identical across builds), live (whisperer kill: monsterDie 0 /
+  bossDie 1 / wardShatter 1 / stairs revealed; husk kill: monsterDie 1 with
+  type; +160 xp at level 1 → 1 arpeggio + "LEVEL 3" banner with single-level
+  and silent-grant controls; all three mute paths flip engine + indicator
+  together), harness lesson recorded (Chromium served the CACHED world.js on
+  the first in-place reload — cache-disable + buster before any future
+  in-place A/B), gate 3/3 PASS (A crowns 3/clears 3; B daily knob live; C
+  108k steps, 25 descents, depth 10, 2 organic NG+ promotions, no stall
+  warn, audio ok on all three). See DEVELOPMENT_LOG cycle 57.
 
 - **B-069 (cycle 56): the door frames stop standing in open floor — found
   by the first cluster review of the dungeon generator.** B-017's mouth

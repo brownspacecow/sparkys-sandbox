@@ -179,6 +179,21 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       3,000 audited floors (pure floaters + diagonal-only walls alike)
       with seeds untouched and the cycle-20 row look preserved; live
       vision + pixel A/B, gate 3/3 PASS with 3 organic NG+ promotions.
+      Cycle 57 ran the companion practice on the audio cluster — the sfx
+      graph's first review (voice coverage, init coverage, mute semantics,
+      timer lifecycles, combat-bed throttle, zone mapping, boss routing, RNG
+      hygiene) — and B-070/B-071 landed: every boss kill stacked the generic
+      death collapse under onBossDeath's signature bossDie (B-010's own
+      judgment said bosses "already own bossDie" — the fallback doubled up
+      WITH the signature voice; the generic HURT voice stays), the mute
+      indicator followed the button but not the M key (UI.syncMute now serves
+      all three paths from the engine's muted getter), and a multi-level XP
+      grant stacked one level-up arpeggio + banner PER level (the Whisperer's
+      260 xp at level 1 crosses two thresholds; now one arpeggio + one banner
+      per grant showing the FINAL level); 34/34 node A/B probes, live probes
+      on all fixed paths, gate 3/3 PASS with 2 organic NG+ promotions;
+      B-072 (mute persistence) + B-073 (mid-run context-resume) parked as
+      candidates.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

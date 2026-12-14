@@ -108,15 +108,21 @@ function gainXp(n, x, y) {
   if (n <= 0) return;
   P.xp += n;
   addText(x, y - 0.55, "+" + n + " xp", "#8fa3c8", false);
+  // B-071: one arpeggio + one banner per grant, however many levels it spans.
+  // A big kill (a warden at an early level, a King at Hell tier) can cross two
+  // xpNeed thresholds in one call — the old per-level sfx/banner inside the
+  // loop stacked two 4-note arpeggios on the same frame and restarted the
+  // banner mid-display. Unlock toasts stay per level (distinct information);
+  // the banner shows the FINAL level — the honest summary of what the grant did.
+  let leveled = 0;
   while (P.xp >= P.xpNeed) {
     P.xp -= P.xpNeed;
     P.level++;
+    leveled++;
     P.xpNeed = Math.floor(40 * Math.pow(P.level, 1.35));
     recalcStats();
     P.hp = P.stats.maxHp;
     P.mp = P.stats.maxMp;
-    AudioEngine.sfx.levelUp();
-    UI.banner("LEVEL " + P.level, 1500);
     // B-003: class-aware unlock toasts
     for (const sk of classOf(GAME.classId).skills) {
       if (sk.unlock === P.level && sk.unlock > 1) {
@@ -124,6 +130,10 @@ function gainXp(n, x, y) {
       }
     }
     burstParticles(P.x, P.y, "#ffe14d", 34, 3.2);
+  }
+  if (leveled) {
+    AudioEngine.sfx.levelUp();
+    UI.banner("LEVEL " + P.level, 1500);
   }
 }
 
