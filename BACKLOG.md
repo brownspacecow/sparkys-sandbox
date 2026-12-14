@@ -81,9 +81,58 @@ feet; now a 2 s per-potion rate cap, refusal semantics untouched, belt-cap
 constant unified on SHOP_POTION_CAP), the cluster's tables / rolls / naming /
 RNG hygiene / rates / pickup conventions / identify-socket-salvage guards /
 hoard ordering audited clean, gate 3/3 PASS with 3 organic NG+ promotions
-(Normal→Torment→Hell→Crown 1) and no stall-warn recurrence.
+(Normal→Torment→Hell→Crown 1) and no stall-warn recurrence. Cycle 55
+continued it on the monster-spawn + champion cluster (cycle 54's named
+candidate) — found and fixed B-067 (the hover ellipse pointed at the WRONG
+monster: `monsterAt`'s `d2 < bd + rr` added a linear radius to a squared
+distance, letting a farther/bigger monster steal the hover from a closer one
+— order-dependent; clicks were never affected, the indicator lied), the
+cluster's spawn composition / champion roll / affix lifecycle / aura gating /
+pack-alert / RNG hygiene audited clean — and the standing gate's sweep C
+reproduced the cleared-floor stall warn for the THIRD time (cycles 51, 53,
+55), firing KNOWN_ISSUES' recorded rule: the parked lever APPLIED as B-068
+(the loot branch's pickup order gated on pack-not-full — zero coverage loss
+by construction, full-pack pickup orders are always refused), gate C re-ran
+clean (27 descents, depth 10, 2 organic promotions, no stall warn), gate
+3/3 PASS.
 
 ## Done (this file's history)
+
+- **B-067 + B-068 (cycle 55): the hover ellipse tells the truth, and the
+  parked stall lever finally fires.** B-067: `monsterAt` (the hover-target
+  pick behind drawCursor's red ellipse) compared `d2 < bd + rr` — a linear
+  radius added to a SQUARED distance — and the broken term let a farther
+  (often bigger) monster replace the closer one: two husks 0.2/0.6 tiles
+  from the cursor gave the FAR husk the ellipse when it came second in the
+  array (reverse the order and the near one won — the answer depended on
+  spawn order); a near husk always lost to a far champion brute. Clicks
+  were never affected (click-to-attack runs its own screen-space nearest
+  test in main.js) — the INDICATOR lied about what was under the cursor.
+  Fix: nearest squared distance wins within the generous radius
+  (`max(tol, r + 0.25)`); lone-monster hover reach unchanged. Found by the
+  monster-spawn + champion cluster review (cycle 54's named candidate);
+  the cluster's spawn composition, champion roll/affix lifecycle, aura
+  gating (fire/frost rings sit inside the bump-wake radius — no "visible
+  ring, silent aura" lie), pack-alert, de-aggro and RNG hygiene audited
+  clean (recorded so the cluster is not re-reviewed). B-068: the standing
+  gate's sweep C reproduced the cleared-floor stall warn for the THIRD
+  time (cycles 51, 53, 55 — depth 2, monsters 0, ~27 sim-min no-descend,
+  0 errors), firing KNOWN_ISSUES' recorded rule ("if a third shows up, the
+  repro effort is finally worth more than the parked lever"). The lever:
+  the soak bot's loot-branch pickup order is now gated on
+  `P.inv.length < INV_MAX` — zero coverage loss BY CONSTRUCTION (pickupGroundItem
+  ALWAYS refuses at INV_MAX: item stays, pickupItem clears, toast — a
+  full-pack order was never collectable; its only effect was overwriting
+  the descend branch's stair path every 1.2 s, the documented
+  self-sustaining conflict). Declutter reopens the branch when there is
+  room. Verified: 8/8 node probes with a HEAD A/B (bug reproduced three
+  ways, nearest-wins exact, reach preserved), live real-mousemove probe
+  (contest geometry → NEAR wins, vision-confirmed ellipse), forced
+  conflict state ×2 (pack pinned full + planted item → clean descent, 0
+  violations) + coverage probe (loot fires with room), gate 3/3 PASS —
+  A crowns 3/clears 3, B daily, C re-run on a fresh origin: 108k steps,
+  0 errors, 27 descents, depth 10, 2 organic NG+ promotions, NO stall warn.
+  See DEVELOPMENT_LOG cycle 55.
 
 - **B-066 (cycle 54): the potion-belt refusal stops screaming — found by
   focused review of the loot-drop cluster.** The walk-over pickup correctly

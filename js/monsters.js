@@ -167,12 +167,24 @@ function spawnMonsters(dun, depth) {
 
 function monsterAt(x, y, tol) {
   tol = tol || 0.5;
-  let best = null, bd = tol * tol;
+  // B-067: NEAREST monster wins the hover. The old test (`d2 < bd + rr`)
+  // added a linear radius to a SQUARED distance — dimensionally broken —
+  // and let a farther (often bigger) monster steal the hover ellipse from
+  // a closer one: probe, two husks 0.2/0.6 tiles from the cursor — the FAR
+  // one won when it came second in the array, the near one won when it came
+  // second (the answer depended on spawn order); a near husk vs a far
+  // champion brute always lost. Only drawCursor reads this (the red hover
+  // ellipse) — click-to-attack runs its own screen-space nearest test
+  // (main.js), so clicks always landed correctly; the indicator lied.
+  // Fix: within the monster's generous radius (max(tol, r + 0.25)), the
+  // closest squared distance wins; hover reach for a lone monster is
+  // unchanged (rr still gates the first pick).
+  let best = null, bd = Infinity;
   for (const m of monsters) {
     if (m.dead) continue;
     const d2 = dist2(m.x, m.y, x, y);
     const rr = Math.max(tol, m.r + 0.25);
-    if (d2 < rr * rr && d2 < bd + rr) { bd = d2; best = m; }
+    if (d2 < rr * rr && d2 < bd) { bd = d2; best = m; }
   }
   return best;
 }

@@ -5,29 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] The soak stall-warn class can still recur through the bot's
-  loot-vs-descend branch conflict — cycle 51's first gate-C run surfaced it
-  once (depth 6, monsters 0, target none, path 24; the bot stopped descending
-  for ~22 sim minutes — the watchdog is one-warn-per-episode, so repeats hid).
-  Mechanism: on a cleared floor the bot's loot branch (deliberately kept by
-  B-046) re-issues pickup orders every 1.2 s, running AFTER the descend branch
-  within the same step — overwriting the stair path with descendOnArrival =
-  false — while the game refuses pickup at a full pack (pickupGroundItem
-  leaves the item on the ground) and the bot's own 25 s declutter drops land
-  at its feet and get re-absorbed: a self-sustaining conflict. Never observed
-  in any other gate run of cycles 43-51, and TWO forced-repro probes escaped
-  the state (chaotic/emergent, not a guaranteed deadlock). Not fixed: no
-  deterministic repro (the repro-or-don't-touch standard). The one-line lever
-  is gating the loot branch in js/soak.js on `P.inv.length < INV_MAX` —
-  provably zero coverage loss, since full-pack pickup orders are always
-  refused — to apply only if the warn class recurs with a repro.
-  Cycle 53's gate-C first run recurred it once (depth 2, monsters 0, ~27
-  sim-min no-descend, 0 errors) — investigated per the standard: confirmed
-  pre-existing and unrelated to that cycle's fixes (an ember run, a
-  cleared-floor order conflict; the fixes touched neither orders/paths/loot,
-  and B-065 is bone-only), the gate re-run clean (2 organic promotions), and
-  the lever stays parked. Second recorded occurrence; if a third shows up,
-  the repro effort is finally worth more than the parked lever.
 - [low] The soak bot's survival is NOT balance evidence — a geared bot
   character survived 30 sim-minutes on Hell tier without a death (it
   potions, kites and re-targets every 0.4 s with machine consistency).
@@ -274,6 +251,48 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The soak bot's cleared-floor stall warn — the parked lever APPLIED**
+  — resolved cycle 55 (B-068, harness-only). Occurred three times: cycle 51
+  (depth 6, ~22 sim-min), cycle 53 (depth 2, ~27 sim-min), cycle 55 (depth 2,
+  path 8, ~27 sim-min — the strongest instance: 1 descent in 30 sim-min).
+  Mechanism (recorded cycle 51): on a cleared floor the loot branch re-issues
+  pickup orders every 1.2 s, running AFTER the descend branch in the same
+  step — overwriting the stair path with descendOnArrival = false — while
+  full-pack pickup is refused (item stays) and the declutter drops re-feed
+  the branch: self-sustaining. The cycle-55 third occurrence fired the
+  recorded rule ("if a third shows up, the repro effort is finally worth
+  more than the parked lever"), and the lever was applied: the loot branch's
+  pickup order is gated on `P.inv.length < INV_MAX` (js/soak.js). Zero
+  coverage loss BY CONSTRUCTION — pickupGroundItem always refuses at INV_MAX
+  (item stays, pickupItem clears, toast), so a full-pack order was never
+  collectable; its only effect was the stair-path overwrite. Declutter
+  (invT, 25 s) reopens the branch when there is room. No deterministic HEAD
+  repro was chased (cycle 51's two forced-repro probes escaped — the state
+  is chaotic/emergent); the fix ships on the structural argument + probes +
+  gate. Verified: forced conflict state ×2 (pack pinned full + planted item
+  → clean descent, 0 violations), coverage probe (loot fires with room),
+  gate C re-run on a fresh origin: 108k steps, 0 errors, 27 descents, depth
+  10, 2 organic NG+ promotions, NO stall warn. If the warn class ever
+  recurs a FOURTH time with the lever applied, the remaining overwrite
+  sources are the shrine-visit branch (time-boxed) and the target branch
+  (requires a live monster — contradicts "monsters 0"); that would justify
+  a deterministic repro hunt. See DEVELOPMENT_LOG cycle 55.
+- [low] **The hover ellipse pointed at the WRONG monster in a pack** —
+  found + fixed cycle 55 (B-067). `monsterAt` (drawCursor's hover-target
+  pick) compared `d2 < rr * rr && d2 < bd + rr` — a linear radius added to
+  a SQUARED distance; the `bd + rr` term let a farther (often bigger)
+  monster replace the closer one (probe: two husks 0.2/0.6 tiles from the
+  cursor — the FAR one won when second in the array; reversing the order
+  flipped the answer; a near husk always lost to a far champion brute).
+  Clicks were never affected — click-to-attack runs its own screen-space
+  nearest test (main.js) — the red indicator lied about what was under the
+  cursor. Fix: nearest squared distance wins within the generous radius
+  (`max(tol, r + 0.25)`); lone-monster hover reach unchanged (rr still
+  gates the first pick). Found by the monster-spawn + champion cluster
+  review. Verified: 8/8 node probes with a HEAD A/B, live real-mousemove
+  contest geometry (NEAR wins; vision-confirmed ellipse on the near
+  monster), click-to-move/Tab/I regressions green, gate 3/3 PASS. See
+  DEVELOPMENT_LOG cycle 55.
 - [low] **The potion-belt refusal toast spammed every frame** — found +
   fixed cycle 54 (B-066). updateGround's walk-over pickup refuses a potion
   at the belt cap (item stays on the ground — correct), but the refusal

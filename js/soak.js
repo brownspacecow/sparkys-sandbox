@@ -216,7 +216,19 @@ window.Soak = (function () {
           const d = dist2(g.x, g.y, P.x, P.y);
           if (d < bd) { bd = d; bestG = g; }
         }
-        if (bestG && !P.pickupItem) {
+        // B-068: the pack-full pickup gate. A pickup order issued at INV_MAX
+        // is GUARANTEED refused (pickupGroundItem leaves the item on the
+        // ground and clears P.pickupItem — world.js), so it can only do one
+        // thing: overwrite the descend branch's stair path (this branch runs
+        // AFTER it in the same step, with descendOnArrival = false) and
+        // re-issue every 1.2 s — the self-sustaining cleared-floor stall
+        // (warns in cycles 51, 53 and 55; the third occurrence fired the
+        // KNOWN_ISSUES rule "if a third shows up, the repro effort is finally
+        // worth more than the parked lever"). The gate loses zero coverage:
+        // full-pack pickup orders are ALWAYS refused, so none was ever
+        // collectable. Declutter (invT, every 25 s) reopens the branch as
+        // soon as there is room.
+        if (bestG && !P.pickupItem && P.inv.length < INV_MAX) {
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
           if (path.length) { P.path = path; P.pickupItem = bestG; P.descendOnArrival = false; }
         } else if (!floorCleared) {

@@ -4964,3 +4964,149 @@ champion affix + aura lifecycle, pack-alert + de-aggro timers, champion
 label/aura rendering hooks; B-002/B-004/B-016/B-030/B-039 touched it
 piecemeal — the spawn composition itself has never been cluster-reviewed).
 The gate stays the standing pre-ship practice.
+
+---
+
+## Cycle 55 — 2026-12-13 — B-067 + B-068: the hover ellipse tells the truth, and the parked stall lever finally fires
+
+**Changed:**
+- **B-067 (js/monsters.js) — `monsterAt` picked the WRONG monster on hover.**
+  The comparison `d2 < rr * rr && d2 < bd + rr` added a linear radius to a
+  SQUARED distance — dimensionally broken — and the `bd + rr` term made a
+  farther (often bigger) monster replace the closer one whenever the closer
+  one was already recorded: probe, two husks 0.2/0.6 tiles from the cursor —
+  the FAR one won when it came second in the array, and the answer flipped
+  with array order (reversed order, the near one won). A near husk vs a far
+  champion brute always lost (the brute's bigger rr widened its steal window).
+  Only `drawCursor` reads this (the red hover ellipse) — click-to-attack runs
+  its own screen-space nearest test (main.js), so clicks always landed
+  correctly; the INDICATOR lied about what was under the cursor (pillar 1/3:
+  the hover ring is the aiming layer's promise). Fix: nearest squared distance
+  wins within the monster's generous radius (`max(tol, r + 0.25)`); hover
+  reach for a lone monster is unchanged (rr still gates the first pick —
+  probe case 8).
+- **B-068 (js/soak.js, harness-only) — the parked cleared-floor stall lever
+  FIRED.** The standing gate's sweep C reproduced the known soft stall warn
+  for the THIRD time (cycles 51, 53, 55 — depth 2, monsters 0, path 8, ~27
+  sim-min no-descend, 0 errors), and KNOWN_ISSUES' recorded rule says exactly
+  that: "if a third shows up, the repro effort is finally worth more than the
+  parked lever." The lever: the loot branch's pickup order is now gated on
+  `P.inv.length < INV_MAX`. The zero-coverage-loss argument is structural,
+  not empirical: `pickupGroundItem` ALWAYS refuses at INV_MAX (world.js —
+  item stays on the ground, `P.pickupItem` cleared, toast), so a full-pack
+  pickup order was never collectable; its only effect was overwriting the
+  descend branch's stair path (the loot branch runs AFTER it in the same
+  step, with `descendOnArrival = false`) and re-issuing every 1.2 s — the
+  documented self-sustaining conflict. Declutter (invT, every 25 s) reopens
+  the branch as soon as there is room.
+
+**Why:** cycle 54 named the monster-spawn + champion cluster as the next
+focused-review candidate; this cycle ran it (findings below). B-067 fell out
+of the `monsterAt` read. B-068 fell out of the gate: the third occurrence
+fired the recorded rule, and the run that triggered it (sweep C, first pass:
+1 descent, maxDepth 2, stall warn at simS 166) was the strongest instance yet
+— the cheapest honest resolution was the lever the record had been building
+toward, not another parked wait.
+
+**Audit null results (recorded so the cluster is not re-reviewed):**
+- Spawn composition: count `min(8 + 3·depth, 34)`; pool weights (husk×2 +
+  imp base, rattler at depth ≥ 2 or a 50% roll, brute ≥ 3, depth ≥ 5 adds
+  husk/rattler/imp); placement rules all sound — ≥ 9 tiles from entry,
+  ≥ 1.5 from the shrine (B-018), ≥ 1.1 from each other, 2000-iteration
+  guard. No monster can spawn on the shrine or crowd the entry.
+- Champion roll: chance `0.06 + 0.012·depth` (7.2% → 18% across depths),
+  brute gate 25%, buffs ×1.25 r / ×2.4 hp / ×1.5 dmg / ×1.15 speed / ×3 xp,
+  affixes 1 (depth < 4) / 2 (≥ 4) with splice-dedupe; stoneskin ×1.9 applies
+  AFTER the champion ×2.4 (compounding order is the recorded one); swift
+  ×1.32 — all exact against the codex prose.
+- `moveR` is stamped from the BASE type radius BEFORE the champion ×1.25 —
+  champion brutes (r 0.65) still carry moveR 0.42, so B-039's doorway fix
+  and B-049's hygiene stamp hold for champions.
+- Aura lifecycle: gated on non-idle + `P.alive`; fire DoT is tier-scaled and
+  attributes `P.burnBy`; frost slow refreshes at 0.3 s; storm zaps require
+  LoS on a 2.4 s cycle; `auraT` initialized at spawn. The fire/frost ring
+  radii (1.9/2.3) sit INSIDE the 2.4-tile bump-wake radius, so standing in
+  either ring always wakes its champion — there is no "visible ring, silent
+  aura" lie; the storm rim renders only while the player is in range and the
+  zap checks LoS — consistent with "walls block."
+- Pack alert (3.5 tiles): alert pop, champion hint + bestiary mark, warden
+  announce (B-030) — all re-verified against cycles 49/30's audits.
+- Hurt-aggro, de-aggro (6 s, bosses excluded via the pre-continue), focus
+  rules — re-verified against cycles 49/50's audits.
+- RNG hygiene: every gameplay roll (spawn placement, champion/affix rolls,
+  attack cooldowns, storm zap, arrow spread/damage) rides the seeded stream;
+  `Math.random` appears only in particle gates and the growl gate (documented
+  cosmetic) — daily seeds stay deterministic end-to-end.
+- Vestigial read: `killMonster` reads `m.champion.xpBonus || 0`, but nothing
+  ever SETS xpBonus (grep: one occurrence) — inert behind the `|| 0`.
+  Recorded, deliberately untouched: a dead read in the XP path is not worth
+  a change; if a future affix grants xpBonus, the read is already in place.
+- Label/ring render hooks scale with `m.r` (champions visibly bigger); the
+  known cosmetic champion-vs-boss label overlap stays recorded in
+  KNOWN_ISSUES.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (monsters.js + soak.js edited).
+- B-067 node probe (the REAL monsterAt extracted, A/B vs git HEAD): **8/8** —
+  HEAD reproduced the bug three ways (two husks: FAR wins when it is second
+  in the array; order-flip changes the answer; near husk loses to a far
+  champion brute); WT picks the NEAREST in every geometry (pair, reversed
+  pair, triple pack), preserves lone-monster hover reach (champion brute at
+  0.8 tiles still hit), dead-skip and out-of-range null semantics identical.
+- B-067 live (real run, error-hooked): two husks placed in contest geometry
+  (near 0.22 / far 0.64 tiles from the cursor — HEAD's far-steal geometry),
+  REAL mousemove event → `Input.world` (0.04 tiles from target) →
+  `monsterAt` returned **NEAR**; vision review confirmed the red ellipse
+  sits on the nearer monster; click-to-move / Tab / I / Esc regressions
+  green; screenshot vision-clean (no tofu).
+- B-068 probes: forced conflict state TWICE (cleared floor, pack pinned at
+  INV_MAX every sample, refused-able item planted 1.2–1.5 tiles from the
+  player, player 1.6–5.5 tiles from the stair) — the bot **descended cleanly
+  both times** with 0 pickup-order violations while the pack was full; the
+  coverage probe confirmed the loot branch still fires when there IS room
+  (planted item picked up, inv 0→1). One intermediate probe run came back
+  null — traced to an exhausted soak budget (bot no longer issuing orders),
+  re-run on a fresh soak passed; recorded so the null is not misread.
+- Standing gate (B-045 protocol), fresh origin per sweep (dedicated ports):
+  **3/3 PASS**. A `promote=3&minutes=8`: 28,800 steps, 0 errors, 0 warns,
+  maxCrowns 3 / maxClears 3 (crown branch). B `daily=1&minutes=4`: 14,401
+  steps, 0 errors, daily knob live. C defaults `minutes=30`: FIRST PASS ran
+  the stall warn (the third occurrence — 1 descent, maxDepth 2, warn at
+  simS 166, 0 errors); after the B-068 lever the gate C RE-RAN on a fresh
+  origin: 108,000 steps, 0 errors, **27 descents, depth 10, 2 organic NG+
+  promotions** (Normal→Torment→Hell — the two warn-channel entries are the
+  promotion info records, not stalls), **no stall warn**. The occurrence
+  record ends at three and the lever is no longer parked — it is applied.
+
+**Judgment calls (recorded):**
+- **B-067 is a read fix** — click-to-attack was already correct (its own
+  screen-space nearest test); only the hover indicator changed. No sim, no
+  RNG consumption, no balance.
+- **B-068 ships on the structural argument, not a HEAD repro.** The record
+  documents the mechanism across three organic occurrences; cycle 51's two
+  forced-repro probes both ESCAPED the state (chaotic/emergent — recorded),
+  so a fourth repro attempt was not chased this cycle. The lever's safety is
+  provable by construction (full-pack pickup orders are always refused —
+  world.js), its effect is probe-verified (forced conflict → clean descent,
+  coverage intact), and the 30-min gate re-run is clean with organic
+  promotions. If the warn class recurs a FOURTH time with the lever applied,
+  the remaining overwrite sources are the shrine-visit branch (time-boxed,
+  shopWalk) and the target branch (requires a live monster — contradicts
+  "monsters 0"); that would justify a deterministic repro hunt.
+- **The first gate-C pass of this cycle was kept in the record, not quietly
+  re-rolled** — the third occurrence is what fired the rule; hiding it would
+  have reset the occurrence count the record depends on.
+- **The stall warn's promotion-info entries are not stalls** — the re-run's
+  two warn-channel lines ("NG+ promotion — tier …") are info records; the
+  stall signature is "no kills/depth progress for 90 s". Counted accordingly.
+
+**Next priorities:** real-device mobile + mouse feedback; audio sign-off
+(human ears); balance via death telemetry once real runs accumulate; B-031
+per-champion inspect only if playtest signal arrives; B-023b set pity only if
+dupe frustration appears; B-020/B-063 re-evaluation on GPU-composited/real
+hardware. The cleared-floor stall lever is APPLIED (B-068) — no parked lever
+remains in that cluster. Next focused-review candidate: the dungeon
+generation cluster (js/dungeon.js — room/corridor connectivity, prop/decor
+placement, fog memory; B-015/B-017/B-044/B-048 touched it piecemeal — the
+generator itself has never been cluster-reviewed). The gate stays the
+standing pre-ship practice.

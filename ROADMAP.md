@@ -162,6 +162,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       conventions / identify-socket-salvage guards / hoard ordering audited
       clean; gate 3/3 PASS with 3 organic NG+ promotions (Normal→Torment→
       Hell→Crown 1) and no stall-warn recurrence.
+      Cycle 55 continued the companion practice on the monster-spawn +
+      champion cluster — B-067 (the hover ellipse pointed at the wrong
+      monster: monsterAt's dimensionally broken comparison let a farther
+      one steal the hover from a closer one; clicks were never affected) —
+      and the standing gate's third cleared-floor stall-warn occurrence
+      (cycles 51/53/55) fired the recorded rule: the parked lever applied
+      as B-068 (harness-only pack-full pickup gate, zero coverage loss by
+      construction); gate C re-ran clean (27 descents, depth 10, 2 organic
+      promotions, no stall warn), gate 3/3 PASS.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
