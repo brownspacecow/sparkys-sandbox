@@ -113,7 +113,8 @@
   #inv-panel{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
     width:min(860px,94vw);background:linear-gradient(180deg,#161020,#100c16);
     border:1px solid #3a3048;border-radius:12px;padding:18px 20px;z-index:9;
-    box-shadow:0 24px 80px rgba(0,0,0,.8)}
+    box-shadow:0 24px 80px rgba(0,0,0,.8);
+    max-height:calc(100vh - 24px);overflow-y:auto} /* B-089: the B-021 shop pattern — a tall panel on a short viewport scrolls instead of clipping its header and bottom row off-screen */
   #inv-panel h2{font-family:Georgia,serif;color:var(--gold);font-size:1.1rem;
     letter-spacing:.18em;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
   #inv-close{pointer-events:auto;cursor:pointer;background:none;border:1px solid var(--line);
@@ -192,7 +193,7 @@
     align-items:center;justify-content:center;justify-content:safe center;gap:16px;text-align:center;
     overflow-y:auto; /* B-012b: short viewports scroll instead of clipping (safe-center fallback) */
     background:radial-gradient(ellipse at center,rgba(7,6,10,.5) 0%,rgba(7,6,10,.93) 100%)}
-  .game-title{font-family:Georgia,serif;font-size:clamp(3rem,9vw,5.2rem);font-weight:700;
+  .game-title{font-family:Georgia,serif;font-size:clamp(2.2rem,9vw,5.2rem);font-weight:700; /* B-093: the 3rem floor made EMBERFALL 403px wide — clipped ~22px a side at 375 and ~49px at 320 (the overflow hid inside the overlay's own scroll box); the 2.2rem floor fits every phone */
     letter-spacing:.14em;
     background:linear-gradient(180deg,#e8c34d 20%,#c8823a 55%,#8a3a1a 90%);
     -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -356,6 +357,12 @@
      cursor everywhere, so the override is gone (the .key-hiding rule below is
      the touch-device rule that remains). */
   body.touch-device .skill .key,body.touch-device .slot .key{display:none}
+  /* B-091: the touch-device class only lands on the FIRST canvas touch (core.js) —
+     a phone run started by tapping Descend shows phantom key hints until then.
+     pointer:coarse hides them from the first frame on any touch device. */
+  @media (pointer:coarse){
+    .skill .key,.slot .key{display:none}
+  }
   @media (max-width:900px),(max-height:520px){
     .orb{width:74px;height:74px}
     .orb-num{font-size:.9rem}
@@ -374,6 +381,38 @@
     .slot{width:40px;height:40px}
     .sysbtn{min-width:30px;height:26px;font-size:.6rem;padding:0 5px}
     #zone-label{display:none}
+  }
+  /* B-088 (cycle-67 CSS-layer audit): the topbar's four boxes total ~450px —
+     wider than any phone. Left as-is, the overflow clipped the sysbox (the ONLY
+     touch path to the map/inventory — a phone has no keys) and the gold readout
+     off the right edge (measured: 92px past a 375px viewport, 147px past 320px).
+     Restructure on phones: the sysbox gets its own centered row on top, the info
+     boxes share the row below; the boss bar moves down to clear the two rows. */
+  @media (max-width:490px){
+    #topbar{flex-wrap:wrap;row-gap:5px;padding:0 8px}
+    #sysbox{order:-1;flex-basis:100%;justify-content:center}
+    #bossbar{top:100px}
+    /* B-092: the banner keeps its text after the fade (opacity 0, textContent
+       stays) and nowrap made every boss/depth/promotion line 512-681px wide —
+       137-306px past a 375px viewport, inflating the document after the first
+       banner of any run. Wrap on phones instead: short phrases, two lines. */
+    #banner{white-space:normal;max-width:92vw;line-height:1.25}
+  }
+  @media (max-width:360px){
+    #xp-bar{width:44px} /* the Lv label stays; the bar shrinks so row 2 fits even a 280px viewport */
+  }
+  /* B-089: the fixed 210px+190px grid columns overflowed the panel on narrow
+     viewports (measured: 260px of content past a 320px panel; the inventory
+     column crushed to 17px cells below 560px). Stack the three columns on
+     phones/small tablets — the panel's own max-height scroll (above) carries
+     the extra height on short viewports. */
+  @media (max-width:700px){
+    #inv-body{grid-template-columns:1fr}
+  }
+  /* B-090: the death-stats grid overhung a 320px viewport by 2px a side —
+     tighten the gaps and padding there. */
+  @media (max-width:400px){
+    .death-stats{gap:8px 18px;padding:14px 16px}
   }
 </style>
 </head>
@@ -488,7 +527,7 @@
 </div>
 
 <div class="overlay hidden" id="dead">
- <div class="game-title" id="dead-title" style="font-size:3.2rem">YOU DIED</div>
+ <div class="game-title" id="dead-title" style="font-size:clamp(2rem,8.5vw,3.2rem)">YOU DIED</div> <!-- B-093: phone-fit clamp (was a flat 3.2rem — wrapped/clipped at 320) -->
  <div id="d-cause"></div>
  <div id="d-record" style="display:none">★ New record ★</div>
   <div class="death-stats">
@@ -503,14 +542,14 @@
 </div>
 
 <div class="overlay hidden" id="chronicle">
- <div class="game-title" style="font-size:2.5rem">THE CHRONICLE</div>
+ <div class="game-title" style="font-size:clamp(1.6rem,7vw,2.5rem)">THE CHRONICLE</div> <!-- B-093: phone-fit clamp (was a flat 2.5rem — overhung 320 by 7px a side) -->
  <div class="game-sub">runs of the descent, as the ledger remembers them</div>
  <div id="chronicle-body"></div>
  <button class="btn ghost" id="btn-chronicle-back">Back to the menu</button>
 </div>
 
 <div class="overlay hidden" id="codex">
- <div class="game-title" style="font-size:2.5rem">THE CODEX</div>
+ <div class="game-title" style="font-size:clamp(1.6rem,7vw,2.5rem)">THE CODEX</div> <!-- B-093: phone-fit clamp (was a flat 2.5rem) -->
  <div class="game-sub">what the depths teach — read it before it reads you</div>
  <div id="codex-body"></div>
  <button class="btn ghost" id="btn-codex-back">Back to the menu</button>

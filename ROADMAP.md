@@ -297,6 +297,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       run until the next run start) — verified live on the real context
       (every hook flips suspended → running; the healthy-context control
       logs zero resume calls), gate 3/3 PASS with 1 organic NG+ promotion.
+      Cycle 67 ran the CSS/viewport/DOM-layout layer review — the last
+      unreviewed surface — and fixed six phone-width defects (B-088..B-093:
+      the topbar overflow that clipped the sysbox, the only touch path to
+      the inventory; the inventory panel's clipping/overflow; the banner's
+      document inflation; the clipped overlay titles — proven pre-existing
+      on the live site — plus death-stats fit and pointer:coarse key-hint
+      hygiene); touch-scrolling under `touch-action:none` verified working;
+      gate 3/3 PASS. Every game surface has now had its full review.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

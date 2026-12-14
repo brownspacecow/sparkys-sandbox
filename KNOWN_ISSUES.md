@@ -5,6 +5,13 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The death screen's seed value wraps to two lines inside its grid
+  cell at ≤320px viewports (cycle 67) — the seed is the widest stat and the
+  cell is ~85px there; grid auto-rows stretch harmlessly (nothing clips, the
+  row alignment just goes slightly uneven). A single-line fit would need a
+  ~9px font — unreadable — so the wrap is the recorded answer at that width.
+  Cosmetic-only; the knob is `#d-seed` (inline font-size in index.html) if a
+  future design ever wants it shrunk or the grid re-flowed.
 - [low] Ground loot is the one depth-sorted draw path NOT gated by the
   fog-of-war memory (cycle-59 map cluster audit) — an item whose tile was
   never explored still draws (faintly, under the lighting mask). Deliberate
@@ -276,6 +283,58 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [high] **The topbar overflowed phone viewports and clipped the sysbox —
+  touch users could not open the inventory at all** — found + fixed cycle 67
+  (B-088, the CSS/viewport layer's first review). The four top-boxes total
+  ~450px; measured 92px past a 375px viewport and 147px past a 320px one,
+  with the sysbox (pause/mute/MAP/BAG — the ONLY touch path to the map and
+  inventory, ui.js binds btn-sys-map/btn-sys-bag; a phone has no Tab/I
+  keys) and the gold readout as the casualties — at 320px BAG was entirely
+  off-screen. The whole loot loop (pillar 2) was locked on small phones.
+  Fix: at ≤490px the topbar wraps — the sysbox gets its own centered row on
+  top, the info boxes share the row below; the boss bar moves to top:100px
+  to clear the two rows; the xp-bar shrinks at ≤360px so even 280px fits.
+  Verified: zero clipped boxes/buttons at 280/320/375/390/430/490/560/768/
+  1440, boss bar clears at every breakpoint, gate 3/3 PASS.
+- [med] **The inventory panel clipped off short viewports and overflowed
+  narrow ones** — found + fixed cycle 67 (B-089). No max-height/overflow:
+  at 812×375 the 512px-tall panel bled 69px past the top AND bottom of the
+  viewport (header + close button and the bottom inventory rows
+  unreachable); the fixed 210px+190px grid columns then overflowed the
+  panel horizontally — 260px of content past a 320px panel, the inventory
+  column crushed to 17px cells below 560px. Fix: the B-021 shop pattern
+  verbatim (max-height:calc(100vh - 24px) + overflow-y:auto) plus
+  #inv-body stacking to one column at ≤700px (measured: the 3-col layout
+  only becomes sane at ~700+). Verified: no clipping at 9 viewports, zero
+  horizontal overflow, breakpoint exact at 700/701, vision-confirmed.
+- [low] **The death-stats grid overhung 320px viewports by 2px a side** —
+  found + fixed cycle 67 (B-090). Tightened gap/padding at ≤400px
+  (324px → 291px). Verified at 320/375.
+- [low] **Phantom key hints on touch devices until the first canvas touch**
+  — found + fixed cycle 67 (B-091). The touch-device class only lands on
+  the first CANVAS touch (core.js) — a phone run started by tapping Descend
+  showed the skill/belt key hints until the first in-game touch. Fix:
+  @media (pointer:coarse) hides them from the first frame; the JS class rule
+  stays (redundant, harmless). Control verified: non-coarse pointers keep
+  the hints.
+- [low] **The banner inflated the document 137-306px past phone viewports**
+  — found + fixed cycle 67 (B-092). #banner keeps its textContent after the
+  fade (opacity 0, text stays) and white-space:nowrap made every major line
+  512-681px wide on a 375px viewport — the document's scrollWidth grew
+  permanently after the first banner of any run. Fix: wrap on phones at
+  ≤490px (white-space:normal, max-width:92vw). Verified: docSW == vw with
+  the longest banners loaded.
+- [low] **Every overlay title clipped on phones** — found + fixed cycle 67
+  (B-093, proven pre-existing on the DEPLOYED HEAD before the fix). The
+  menu title's clamp floor (3rem) made EMBERFALL 403px wide — clipped ~22px
+  a side at 375, ~49px at 320 — hidden inside the overlay's own scroll box
+  (overflow-y:auto makes overflow-x auto too, which is why earlier
+  docOverX-based audits read clean); THE CHRONICLE overhung 320 by 7px a
+  side; YOU DIED/THE CODEX compressed to exactly the viewport width. Fix:
+  per-title phone-fit clamps (menu floor 3rem→2.2rem; YOU DIED
+  clamp(2rem,8.5vw,3.2rem); CHRONICLE/CODEX clamp(1.6rem,7vw,2.5rem)).
+  Desktop byte-identical (maxima unchanged; the floors bite only below
+  ~533px). Verified: one line + fitting at 320/375, desktop unchanged.
 - [low] **Mute state did not persist across reloads** — found cycle 57,
   fixed cycle 66 (B-072). The engine flag was in-memory; a page load reset
   to unmuted against the player's choice. The flag now reads `emberfall.mute`

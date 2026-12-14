@@ -12,7 +12,25 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
-Cycle 66 ran the "own look" the cycle-57 audio audit's parked candidates
+Cycle 67 ran the CSS/viewport/DOM-layout layer review (index.html) — the
+last unreviewed surface cycles 65/66 named — and it paid: six phone-width
+defects found, measured, fixed (B-088 topbar overflow clipping the sysbox,
+the ONLY touch path to map/inventory — small phones literally could not
+open the inventory; B-089 inventory panel clipped 69px top+bottom on
+landscape and overflowed 260px horizontally at narrow widths — now
+max-height-scrolled + single-column stacked ≤700px; B-090 death-stats
+2px overhang at 320; B-091 phantom key hints until the first canvas touch
+— now pointer:coarse from frame one; B-092 the banner's nowrap + persistent
+text inflating the document 137-306px past phone viewports — now wraps;
+B-093 every overlay title clipped on phones, proven pre-existing on the
+deployed HEAD — per-title phone-fit clamps, desktop byte-identical).
+Touch-scrolling under `touch-action:none` VERIFIED working (raw
+dispatchTouchEvent driver — the synthesizeScrollGesture touch path is
+broken headless, recorded as a harness note). Gate 3/3 PASS (108k steps,
+depth 10, 2 organic NG+ promotions, 0 errors). THE REVIEW QUEUE IS NOW
+FULLY EXHAUSTED — every surface of the game (js clusters, audio, CSS/
+viewport) has had its full review; the remaining backlog is ALL signal- or
+hardware-gated. Cycle 66 ran the "own look" the cycle-57 audio audit's parked candidates
 were waiting for — and closed BOTH: B-072 (the mute flag persisted to
 `emberfall.mute` — read at module load, written by every toggle, button
 painted at UI.init via syncMute, so the choice survives reloads on all
@@ -29,7 +47,9 @@ headless-verifiable; the document-target vs window-target hook subtlety;
 M-in-menu inertness is design). The remaining backlog is ALL signal- or
 hardware-gated (B-031 playtest, B-023b dupe frustration, B-020/B-063
 hardware); the only unreviewed surface left is the CSS/viewport/DOM-layout
-layer (index.html — thin ROI, needs real-device + viewport verification).
+layer (index.html — thin ROI, needs real-device + viewport verification)
+— cycle 67 addendum: reviewed, B-088..B-093 landed; the review queue is
+exhausted.
 Standing guidance governs: v1.0 polish items and user signal take priority
 over manufactured scope. Cycle 65 ran the companion practice on the main.js state machine +
 transitions cluster (cycle 64's named candidate) — newRun / loadDepth /

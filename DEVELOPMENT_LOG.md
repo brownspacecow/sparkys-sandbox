@@ -6842,3 +6842,175 @@ layer (index.html) remains the only unreviewed surface — thin ROI, needs
 real-device + viewport verification; the standing guidance governs: v1.0
 polish items and user signal take priority over manufactured scope. The gate
 stays the standing pre-ship practice.
+
+---
+
+## Cycle 67 — 2026-12-14 — The phone viewport stops clipping: B-088..B-093, the CSS/viewport layer's first full review
+
+**Changed:** the cycle-65/66 named candidate — the CSS/viewport/DOM-layout
+layer (index.html), the last unreviewed surface — got its first full review,
+and it paid immediately: six phone-width defects found, measured, and fixed.
+All changes are CSS/markup in index.html (+44/−5; zero JS touched).
+- **B-088 — the topbar overflowed narrow viewports and clipped the sysbox
+  off the right edge.** The four top-boxes total ~450px — wider than any
+  phone. Measured: the last box's right edge sat at x=467 on a 375px
+  viewport (92px past) and x=467 on a 320px one (147px past); the sysbox
+  (pause/mute/MAP/BAG) and the gold readout were the casualties — at 320px
+  BAG was entirely off-screen and MAP half. The sysbox is the ONLY touch
+  path to the map and inventory (a phone has no Tab/I keys — ui.js:63-64
+  bind btn-sys-map/btn-sys-bag), so on small phones touch users could not
+  open the inventory at all: the whole loot loop (pillar 2) was locked.
+  Fix: at ≤490px the topbar wraps — the sysbox gets its own centered row
+  on top (order:-1, flex-basis:100%), the info boxes share the row below;
+  the boss bar moves to top:100px to clear the two rows (measured: topbar
+  ends at 78px, bar at 100 — clears at every width); the xp-bar shrinks to
+  44px at ≤360px so even a 280px viewport fits on one info row. Verified:
+  zero clipped boxes/buttons at 280/320/375/390/430/490/560/768/1440.
+- **B-089 — the inventory panel clipped vertically on short viewports and
+  overflowed horizontally on narrow ones.** No max-height/overflow: at
+  812×375 the panel (512px of content) bled 69px past the top AND bottom
+  of the viewport (header + close button and the bottom inventory rows
+  unreachable); at 320×568, 28px each way. And the fixed 210px+190px grid
+  columns overflowed the panel: measured 260px of content past a 320px
+  panel, the inventory column crushed to 17px cells below 560px (27px at
+  640 — still unusable). Fix: the B-021 shop pattern verbatim —
+  max-height:calc(100vh - 24px) + overflow-y:auto on the panel — plus
+  #inv-body stacks to one column at ≤700px (the 3-col layout only becomes
+  sane at ~700+, measured cell widths). Verified: no clipping at any of
+  9 viewports, zero horizontal overflow, breakpoint exact at 700/701,
+  vision-confirmed single-column stack with the scroll carrying the rest.
+- **B-090 — the death-stats grid overhung 320px by 2px a side.** Fixed by
+  tightening gap/padding at ≤400px (324px → 291px, fits with margin).
+- **B-091 — phantom key hints on touch devices.** The touch-device class
+  only lands on the FIRST CANVAS touch (core.js:103) — a phone run started
+  by tapping Descend (a button, not the canvas) shows the skill/belt key
+  hints until the first in-game touch. Fixed with @media (pointer:coarse)
+  hiding them from the first frame; the JS class rule stays (redundant,
+  harmless). Control verified: non-coarse pointers keep the hints.
+- **B-092 — the banner inflated the document 137-306px past phone
+  viewports.** #banner keeps its textContent after the fade (opacity 0,
+  text stays) and white-space:nowrap made every major line enormous:
+  measured "DEPTH 10 — THE ASHEN KING" 557px, "PROMOTED — THE CROWN
+  REFORGES" 681px on a 375px viewport — the document's scrollWidth grew
+  after the first banner of any run (42px observed mid-session; the width
+  is permanent per longest banner). Fix: wrap on phones at ≤490px
+  (white-space:normal, max-width:92vw, line-height:1.25) — short phrases,
+  two lines, zero document overflow (re-measured: docSW == vw with the
+  longest banners loaded).
+- **B-093 — every overlay title clipped on phones (pre-existing on the
+  deployed HEAD, proven there before the fix).** The menu title's clamp
+  floor (3rem) made EMBERFALL 403px wide — clipped ~22px a side at 375 and
+  ~49px at 320 — and the overflow HID inside the overlay's own scroll box
+  (overflow-y:auto makes overflow-x auto too), which is why every earlier
+  docOverX-based menu audit read clean. THE CHRONICLE overhung 320 by 7px
+  a side; YOU DIED and THE CODEX compressed to exactly the viewport width
+  (wrapped, zero margin). The deployed HEAD reproduced the menu-title
+  clip live (403px at 375, mobile emulation) before the fix shipped.
+  Fix: per-title phone-fit clamps — .game-title floor 3rem→2.2rem (menu
+  title: 403→296px, fits every phone, one line), YOU DIED
+  clamp(2rem,8.5vw,3.2rem), THE CHRONICLE/THE CODEX
+  clamp(1.6rem,7vw,2.5rem). Desktop byte-identical (clamp maxima
+  unchanged; the floors only bite below ~533px, exactly the broken range).
+  PAUSED (230px) fit everywhere already — left alone.
+
+**Audited CLEAN (recorded so the surfaces are not re-reviewed):**
+- Menu overlay: scroll + safe-center + credit-hiding robust at 280-1920;
+  Descend/Codex reachable at every size; full menu-content audit at 320
+  and 375 (every visible descendant vs viewport): 0 violations, docOver 0.
+- Bottom bar (orbs/skills/belt): no overlap or overflow at any of 9
+  viewports (280-1440); tight-but-fitting at 320 by construction.
+- Shop panel: the B-021 treatment (top-anchor + max-height + scroll) is
+  correct at every viewport tested.
+- Boss bar: fits everywhere (name wraps, never overflows); clears the
+  topbar at every breakpoint post-B-088 (54 vs 50 above 490, 100 vs 78
+  below).
+- Codex/chronicle bodies: rows fit at 320-812, bodies scroll, back
+  buttons reachable.
+- TOUCH-SCROLLING (the big open question for a touch-action:none body):
+  VERIFIED WORKING — overlays AND nested scroll containers (codex-body)
+  pan under touch despite html/body touch-action:none (Chrome stops the
+  touch-action intersection at the scroll container). No change needed.
+- Tooltip clamping (innerWidth-280): sound at ≥320.
+
+**Test-harness notes recorded for future runs:**
+- `Input.synthesizeScrollGesture(gestureSourceType:"touch")` does NOT
+  scroll in this headless build — proven on a bare control page (zero
+  touch-action rules, zero JS: scrollTop stayed 0 where the mouse wheel
+  scrolled 280). The working driver is raw `Input.dispatchTouchEvent`
+  (touchStart → ~8 touchMove steps ~30ms apart → touchEnd): scrolled the
+  control AND the game menu/codex (285px each). Any future touch-scroll
+  probe MUST use the raw driver or it will false-negative.
+- The first touch-scroll reading of this cycle ("touch blocked") was a
+  false alarm from the broken synthesizer — the A/B (clear touch-action,
+  gesture still dead) plus the bare control page are what caught it. The
+  lesson matches cycle 56's: a probe that cannot fail is not evidence.
+- Device-metrics overrides and touch emulation PERSIST across navigations
+  within a session; check matchMedia('(pointer:coarse)') when testing
+  pointer-dependent rules, and remember the browser caches index.html —
+  cache-bust (?cb=N) or Network.setCacheDisabled before verifying CSS
+  changes (this cycle's first verification read stale bytes).
+- UI.showScreen('inv') needs P initialized (start a run first);
+  showDeath/showScreen hide #hud (boss-bar measurements need the HUD
+  visible — and the frame loop re-gates bossbar visibility per frame, so
+  verify the boss bar via computed style, not by forcing it visible).
+- The vision model reads the title's 26px drop-shadow glow as "flush to
+  the edges" where DOM measurement says 32px margins (cycle 56's vision
+  artifact, third recurrence) — trust the rects.
+
+**Why:** pillar 1 (feel) + pillar 2 (loot is the loop) — a phone-width
+clip of the sysbox literally locked touch players out of the inventory,
+and the title/banner/panel clips made the game read as broken on the most
+common device class. The CSS layer was the last unreviewed surface
+(cycles 65/66 named it); the backlog's remaining items are all
+signal/hardware-gated, so this was the highest-ROI work available.
+
+**Results (local build, 0 JS errors everywhere):**
+- `node --check` clean on all 18 js files (JS untouched — index.html only,
+  +44/−5).
+- Pre-fix HEAD repros on the DEPLOYED site: menu-title clip (403px at 375,
+  mobile emulation) — B-093 proven pre-existing, not manufactured.
+- Post-fix verification: topbar 9-width matrix (zero clipped boxes/buttons
+  280-1440); inv panel 9-viewport matrix (zero clipping, zero horizontal
+  overflow, breakpoint exact); titles one-line + fitting at 320/375 with
+  desktop unchanged; banner wrap (docSW == vw with the longest texts);
+  death-stats fit; menu-content audit 0 violations; pointer:coarse control
+  (hints hidden on coarse, shown otherwise); keyboard regressions (Tab map,
+  I inventory) green; touch-scroll re-verified on the overlays.
+- Screenshots vision-reviewed: run@375 ("no functional layout defects —
+  sysbox isolated on its own centered top row, status boxes clean"),
+  inv@375 (single column, contained, scrolls), death@320 (title one line,
+  grid fits, Rise Again visible), menu@375 + menu@1440 (titles exact).
+- Standing gate (B-045 protocol): **3/3 PASS.** A promote=3&8min — 28,800
+  steps, 0 errors, 0 warns, crowns 3/clears 3 (crown branch), audio ok.
+  B daily=1&4min — 14,401 steps, 0 errors, 0 warns, daily knob live, audio
+  ok (hell-tier badge = localStorage leftover from gate A on the test
+  origin — incidental extra coverage, the cycle-65 pattern). C defaults
+  30min — 108,000 steps, 0 errors, 22 descents, depth 10, 2 organic NG+
+  promotions (the two warns are the promotion info lines, not stall
+  signals), audio ok.
+
+**Recorded judgment calls:**
+- The death screen's long seed wraps to two lines inside its cell at
+  ≤320 (grid auto-rows stretch harmlessly; nothing clips). Fixing it would
+  mean a ~9px font — unreadable — so the wrap is the honest answer at that
+  width. Recorded as a low cosmetic known issue, not chased.
+- The stacked inventory on phones requires scrolling to reach the pack
+  grid (Worn → Attributes → Inventory order kept, DOM order unchanged).
+  Alternative (reorder pack-first) is a design change; the scroll matches
+  the shop/codex/chronicle pattern already shipped. Recorded, not chased.
+- The full-width sysbox bar (flex-basis:100%) on phones reads as an
+  intentional system row rather than a stretched pill — accepted after the
+  vision pass (run@375: clean).
+- B-093's fix changes the menu title's size on phones (48px → 35px). A
+  fully-visible smaller title beats a clipped larger one; the clamp maxima
+  leave desktop untouched.
+
+**Next priorities:** every surface of the game has now had its review — js
+clusters (cycles 46-65), audio (57/66), and now the CSS/viewport layer
+(67). The backlog is entirely signal- or hardware-gated: B-031 per-champion
+inspect (playtest signal), B-023b set pity (dupe frustration), B-020/B-063
+(GPU/real-hardware re-evaluation), and the standing v1.0 items (real-device
+mobile + mouse feedback — the phone layout fixes of this cycle are exactly
+what a real-device pass should confirm; audio sign-off — human ears;
+balance via death telemetry once real runs accumulate). The gate stays the
+standing pre-ship practice.
