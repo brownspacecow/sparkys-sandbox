@@ -8778,3 +8778,118 @@ promotion flow (B-037), sealed stairs (B-036), the run-terminator lifecycle
 Harness note: the bot's floor ledger labels each King's floor under the NEW
 tier (the promotion flips the tier label before the floor log fires) — a
 harness artifact, not a game bug; per-tier floor counts are 10/10/10.
+
+---
+
+## Cycle 84 — 2026-12-15 — B-114: the monster takes the click — the NPC radius no longer steals attack orders (the playtest's one UX finding, answered in its named review cycle)
+
+**Changed:**
+- js/main.js — handleInput's click order: the 52px monster hit-test now runs
+  FIRST, and the shrine + peddler branches (46px each) are gated on `!bestM`
+  — a monster under the cursor owns the click (D2's entity priority: monster
+  > NPC fixture > move). Net diff: ONE file, +24/-12 lines (the hit-test loop
+  moved up, two gates, the comments). Nothing else moved:
+  - the ground-item branch (B-007/B-079) keeps its slot between the NPC
+    branches and the attack branch — loot still outranks the attack;
+  - B-053's cancel chain is untouched (the attack branch cancels every walk,
+    exactly as before — an NPC click with no monster under the cursor still
+    opens the panel / walks, never a move order);
+  - the stair/move branches are downstream of the same `bestM` read (the old
+    loop's site kept `clickWorld` + the branch chain — pure hoist);
+  - touch taps ride the same `Input.leftClick` funnel (core.js) — the phone
+    path inherits the fix for free; drag-steer's cancel chain (world.js) and
+    the soak bot are unaffected (the bot drives shopWalk/peddlerWalk DIRECTLY
+    on cleared floors and never clicks — measured: soak.js has zero
+    `Input.leftClick` users, so the gate's NPC coverage rides its own path).
+
+**Why:**
+- The 2026-12-15 playtest session (db82511) recorded exactly ONE UX finding:
+  "NPC click radius (46px) precedes the monster hit-test. Fighting next to
+  the shrine/peddler can open the panel instead of attacking." KNOWN_ISSUES
+  queued it for THIS moment: "recorded for a future review cycle, not chased.
+  Levers: the click-order block in js/main.js (shrine/peddler branches
+  precede the monster branch)." The backlog's actionable queue was empty
+  (cycles 82-83) — this was the newest real-user signal in the repo and the
+  item's own gate named the next review cycle.
+- Judgment: the recorded lever ("hit-testing the monster first when one is
+  under the cursor") IS D2's real entity priority — in D2 a monster under the
+  cursor takes the click even beside a vendor. A nearest-anchor arbitration
+  was considered and REJECTED: it re-litigates B-007's recorded item-vs-
+  monster contract, adds a third resolution rule to a chain that already
+  carries two recorded pairwise rules, and deviates from the genre standard
+  for no measured gain. The B-053 contract ("an NPC click is never a MOVE
+  order") survives intact: it is about move orders, and the branch the click
+  cedes to is an ATTACK order that cancels every walk (the B-053 chain).
+
+**Results:**
+- HEAD repro (pre-fix, the deployed build): BOTH steal variants reproduced —
+  (A) player in trading range + a husk parked on the shrine + the click 6px
+  from the monster's anchor → `state: "shop"`, no attack; (B) player 14 tiles
+  away, same click → the player WALKED TO THE SHRINE (~4 s) and opened the
+  shop — no attack on the monster under the cursor.
+- WT flip — 9/9 probes, 0 window errors:
+  - F1 (in-range flip): click at 6.4px from the monster anchor / 0px from the
+    NPC anchor → P.target = the monster, state playing, shop hidden.
+  - F2 (far flip + EXECUTION): a wrapped handleInput's consumption record
+    shows the click at 0.0px from the NPC anchor / 6.0px from the monster's
+    → P.target = the husk, and the attack order RAN — the husk died (hp -4),
+    the player lived, no shop walk.
+  - R1: clean NPC click (no monster under cursor) → shop opens (act-at-once).
+  - R2: walk-to-NPC (no monster, player far) → shopWalk + path → arrival →
+    openShop → Esc closes. The whole chain is intact end-to-end.
+  - R3: triple overlap (NPC + monster + hand-placed rollItem gear, all on the
+    shrine tile) → the ITEM wins: P.pickupItem = the gear, a 13-step
+    walk-to-pickup path — B-007's loot-over-attack precedence preserved, the
+    NPC yielded, the shop never opened.
+  - R4a/R4b: clean peddler click → the gamble table opens (act-at-once, the
+    table is on the player's tile, clear of the shrine); monster on the
+    peddler → attack, the table yields (the same gate as the shrine).
+  - R5: plain move order → path set, no target. R6: stair click →
+    descendOnArrival + 14-step path (the order was cancelled before arrival —
+    no descent; the branch is unchanged, the sanity check is that the chain
+    still reaches it after the hoist).
+- node --check clean 18/18. Standing gate A (`?soak=1&promote=3&minutes=8`,
+  stock storage — the emberfall.* keys cleared at the sequence start per the
+  B-102 protocol note): 28,800 steps, **errorCount 0, ZERO warns** (no stall
+  warns), maxCrowns 3 / maxClears 3 (the ladder walked), peddlerVisits 1 /
+  shrineVisits 2 (> 0 — the cycle-72 criterion), elemHitsTaken 81 (> 0 — the
+  cycle-73 gate-A criterion), storageRestored true, audio ok. Three class
+  runs died with real killer attributions (incl. the champion "Grave-bound
+  Husk the Unquiet") and a fourth was alive at budget-exhausted (bone, Lv 9,
+  depth 4, 59 kills). Screenshot vision-clean (depth 4 Ashen Halls, full HUD,
+  minimap, orbs, belt).
+- Judgment calls recorded: (1) the triple-overlap case (NPC + monster + item
+  at one click point) resolves to the ITEM — the emergent composition of the
+  two recorded pairwise rules (monster > NPC is new; item > monster is
+  B-007); each pairwise rule is recorded and the composition is deterministic.
+  (2) The shrine branch keeps precedence over the peddler where the two NPCs
+  overlap (unchanged — first branch; one probe landed on this by accident and
+  was re-run with the peddler clear of the shrine). (3) A DYING monster no
+  longer steals a click (the loop skips the dead) — the player can shop while
+  a corpse fades at the shrine's feet. (4) The Escape-latch probe artifact is
+  NOT a real-user defect: a real Esc press+release clears via keyup; holding
+  Esc across the death screen until the next run's first frame would pause the
+  run once (harmless, one click to resume) — recorded as an observation, not
+  chased.
+- Environment notes (recorded for future browser cycles): (a) `location.reload()`
+  RACED with subsequent js() calls — the first flip probe ran against the OLD
+  context and read as "the fix didn't work"; the verification pattern is CDP
+  `Page.reload(ignoreCache=true)` + checking the LOADED code
+  (`handleInput.toString().includes(...)`) before probing. (b) Concurrent
+  sessions in the shared browser repeatedly stole the foreground tab — rAF
+  throttling froze the probe world mid-sequence (queued clicks stay queued; a
+  frozen world reads as a non-flip) and stretched gate A's wall time from ~8
+  sim-min to ~27 wall-min; the guard pattern is bringToFront + a runTime /
+  Render.time tick check before EVERY measurement. (c) A synthetic `keydown`
+  without its `keyup` latches into Input.keys and fires on the first frame
+  that consumes it (the pause order above) — dispatch pairs or clear
+  Input.keys between probe steps.
+
+**Next priorities:** unchanged from cycle 83 — the backlog's actionable queue
+stays empty (B-099 awaits a balance pass on real-run ledger telemetry; B-031 /
+B-023b await playtest signal; B-020/B-063 await GPU/real-hardware
+measurements). New evidence this cycle adds: the click-priority contract is
+now recorded AND probe-verified — the next playtest should confirm that
+fighting beside an NPC reads right (the panel no longer steals combat
+clicks). Standing next-evidence sources: real-device feedback, real-run
+ledger telemetry, further playtest sessions.

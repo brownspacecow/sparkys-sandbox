@@ -5,15 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] The shrine/peddler's 46px click radius precedes the monster hit-test, so a
-  monster standing next to an NPC steals attack clicks and opens the panel instead
-  (playtest session 2026-12-15, recorded observation) — deliberate design: B-053/B-095's
-  "an NPC click is never a move order" rule hit-tests NPCs before ground loot and monsters.
-  Rare (monsters must loiter within 46 screen px of the NPC), transient (close the panel and
-  click again), no state corruption. Fixing it would mean hit-testing the monster first when
-  one is under the cursor — a contract change the B-053 work deliberately made the other
-  way; recorded for a future review cycle, not chased. Levers: the click-order block in
-  js/main.js (shrine/peddler branches precede the monster branch).
 - [low] A Duskshot arrow carrying GEAR fire damage tints silver, not orange
   (cycle 75, B-104 audit) — the arrow projectile carries `fire: false`
   (identity: ranger arrows never burn) and the gear's fire rolls ride
@@ -297,6 +288,22 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   risk if a future environment lacks emoji fonts.
 
 ## Resolved
+
+- [low] **The shrine/peddler's 46px click radius preceded the monster hit-test — a
+  monster standing next to an NPC could steal attack clicks and open the panel
+  instead** (recorded as a deliberate-design observation, playtest session
+  2026-12-15) — resolved cycle 84 (B-114). The monster hit-test now runs FIRST
+  in handleInput's click order (js/main.js) and both NPC branches are gated on
+  `!bestM` — a monster under the cursor owns the click (D2 entity priority:
+  monster > NPC fixture > move). "An NPC click is never a MOVE order" (B-053)
+  is unchanged — with no monster under the cursor the NPC branch still owns the
+  click; the ground-item precedence (B-007/B-079) is preserved — loot still
+  outranks the attack; touch taps ride the same funnel for free. Verified: both
+  steal variants HEAD-reproduced (in-range → shop opens; far → the player walks
+  to the shrine and opens it), WT flipped 9/9 probes (the attack EXECUTES — the
+  targeted husk died; a clean NPC click still opens; the walk-to-NPC arrival
+  chain is intact; a triple overlap resolves to the ITEM; the peddler flips +
+  act-at-once; move + stairs orders), gate A 28.8k steps 0 errors 0 warns.
 
 - [low] **Touch had no inventory-management gesture — right-click was the
   game's only drop path, so phone players could not dispose of pack gear

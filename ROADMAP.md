@@ -73,6 +73,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       Audio suite v2 landed cycle 11. Touch controls landed cycle 22
       (B-013); cycle 83 (B-113) closed the last touch-only gap —
       hold-to-drop for pack gear, the phone parity for right-click.
+      Cycle 84 (B-114) answered the first playtest signal — the monster
+      hit-test now runs before the NPC click radius, so fighting beside
+      the shrine/peddler no longer opens the panel instead of attacking.
       Onboarding landed cycle 26 (B-024) — contextual first-run
       hints for the post-cycle-9 loot systems — and cycle 27 (B-026)
       extended it to the combat/depth half (champion wakes, warden floors,

@@ -436,11 +436,29 @@ function handleInput() {
     return;
   }
   if (Input.leftClick) {
+    // B-114: the monster hit-test runs FIRST — a monster under the cursor owns
+    // the click (D2's entity priority: monster > NPC fixture > move). The NPC
+    // branches below yield to it, so fighting beside the shrine/peddler no
+    // longer opens the panel instead of attacking (the playtest's steal case,
+    // recorded 2026-12-15). "An NPC click is never a MOVE order" (B-053) is
+    // untouched: with no monster under the cursor the NPC branch still owns
+    // the click, and the attack branch it cedes to cancels every walk.
+    // screen-space hit test: nearest monster within 52px of the click (D2-style generous radius)
+    const ox = Render.W / 2 - Render.camX, oy = Render.H / 2 - Render.camY;
+    let bestM = null, bestD = 52 * 52;
+    for (const m of monsters) {
+      if (m.dead) continue;
+      const mx = isoX(m.x, m.y) + ox, my = isoY(m.x, m.y) + oy - 10;
+      const ddx = mx - Input.leftClick.px, ddy = my - Input.leftClick.py;
+      const dd = ddx * ddx + ddy * ddy;
+      if (dd < bestD) { bestD = dd; bestM = m; }
+    }
     // B-018: the shrine trades like a D2 vendor — a click on it in reach opens
     // the wares; a far click walks over and opens them on arrival. Hit-tested
     // before ground loot so a click on the shrine is never a move order.
+    // B-114: ...but never over a monster under the cursor (the steal case).
     const sh = GAME.dun.shrine;
-    if (sh) {
+    if (sh && !bestM) {
       const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
       const sx = isoX(sh.x, sh.y) + vox, sy = isoY(sh.x, sh.y) + voy - 16;
       const ddx = sx - Input.leftClick.px, ddy = sy - Input.leftClick.py;
@@ -455,8 +473,9 @@ function handleInput() {
     }
     // B-095: the Odds Peddler — same click contract as the shrine (46px
     // screen radius; walk-to when out of reach; act-at-once when on top of him)
+    // B-114: ...and likewise never over a monster under the cursor.
     const pd = GAME.dun.peddler;
-    if (pd) {
+    if (pd && !bestM) {
       const vox = Render.W / 2 - Render.camX, voy = Render.H / 2 - Render.camY;
       const plx = isoX(pd.x, pd.y) + vox, pdy = isoY(pd.x, pd.y) + voy - 16;
       const ddx = plx - Input.leftClick.px, ddy = pdy - Input.leftClick.py;
@@ -491,16 +510,9 @@ function handleInput() {
       Input.leftClick = null;
       return;
     }
-    // screen-space hit test: nearest monster within 52px of the click (D2-style generous radius)
-    const ox = Render.W / 2 - Render.camX, oy = Render.H / 2 - Render.camY;
-    let bestM = null, bestD = 52 * 52;
-    for (const m of monsters) {
-      if (m.dead) continue;
-      const mx = isoX(m.x, m.y) + ox, my = isoY(m.x, m.y) + oy - 10;
-      const ddx = mx - Input.leftClick.px, ddy = my - Input.leftClick.py;
-      const dd = ddx * ddx + ddy * ddy;
-      if (dd < bestD) { bestD = dd; bestM = m; }
-    }
+    // B-114: bestM was computed at the top of the block — the click priority
+    // now reads: a monster under the cursor cedes the NPC branches; the loot
+    // branch (B-007) and the attack branch keep their recorded order.
     const w = clickWorld(Input.leftClick.px, Input.leftClick.py);
     if (bestM) {
       P.target = bestM;
