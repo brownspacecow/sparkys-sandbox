@@ -1062,6 +1062,17 @@ function pickupGroundItem(g) {
   UI.updateInv();
 }
 
+// B-029/B-107: a REVEALED set/unique teaches the codex which pieces the player
+// has faced — one rule, two consumers: the identify scroll (identifyItem) and
+// the Odds Peddler's identified reveal (gambleOnce). Sets mark as "setid:piece
+// name", uniques by name (both match the codex keys). The mark used to live
+// only inside identifyItem, so a gambled unique/set — which arrives already
+// identified and never sees a scroll — never counted toward the codex.
+function bestiaryReveal(it) {
+  if (it.rarity === "set" && it.set) bestiaryMark("sets", it.set + ":" + it.name);
+  else if (it.rarity === "unique") bestiaryMark("uniques", it.name);
+}
+
 // B-007: read an Identify Scroll over an unidentified item
 function identifyItem(i) {
   const it = P.inv[i];
@@ -1074,10 +1085,7 @@ function identifyItem(i) {
   }
   P.scrolls--;
   it.unid = false;
-  // B-029: identification is the true reveal — the bestiary learns the piece.
-  // Sets mark as "setid:piece name", uniques by name (both match the codex keys).
-  if (it.rarity === "set" && it.set) bestiaryMark("sets", it.set + ":" + it.name);
-  else if (it.rarity === "unique") bestiaryMark("uniques", it.name);
+  bestiaryReveal(it); // B-029: identification is the true reveal — the codex learns the piece
   AudioEngine.sfx.identify();
   burstParticles(P.x, P.y - 0.4, "#d8d2b8", 16, 2.2);
   UI.toast("Identified: " + it.name, RARITY_COLOR[it.rarity]);

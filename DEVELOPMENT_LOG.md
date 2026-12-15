@@ -8089,3 +8089,75 @@ the arrow/fire-gear tint watch if playtests flag it; the B-106 criteria
 are now HARD — a future gate sequence that misses any of them is a
 regression, not noise.
 
+---
+
+## Cycle 78 — 2026-12-15 — Companion practice on the peddler/gamble cluster: B-107, the Codex never learned a gambled unique or set
+
+**Changed:**
+- The companion practice ran the Odds Peddler's gamble system (B-095,
+  cycles 69–71) end to end — the newest shipped surface that had only ever
+  received cycle 75's spot-check: the pity state machine, the roll, the
+  cost/gold contract, the refusal paths, the click contract (in-range opens,
+  far click walks + arrival opens), the close paths, the panel render, and
+  the Codex interaction.
+- One real defect found and fixed (**B-107**): **a gambled unique or set piece
+  was never recorded in the Codex's seen/unseen bestiary.** The "a revealed
+  set/unique teaches the codex" rule lived only inside `identifyItem`
+  (world.js), but `gambleOnce` reveals its item pre-identified (`it.unid =
+  false`) and pushes it straight into the pack — it never sees a scroll, so it
+  never saw the mark either. The collection counters under-counted exactly the
+  pieces the peddler hands over. Fix (the one-shared-rule pattern, the B-074/
+  B-077/B-079 discipline): the two mark lines extracted into `bestiaryReveal
+  (it)` (world.js), called by BOTH reveal sites — `identifyItem` (behavior
+  unchanged) and `gambleOnce` (now marks). One rule, two consumers, no future
+  divergence; a third reveal site inherits it for free.
+- No balance change: the roll, the odds, the pity and the cost are untouched;
+  the seeded RNG stream is untouched (`bestiaryMark` consumes no RNG and is
+  best-effort, never throws). A pure collection-honesty fix.
+
+**Why:**
+- The backlog is signal/hardware-gated (the review queue closed at cycle 67),
+  so the sanctioned move was the companion practice on the newest unreviewed
+  system. The peddler was the only shipped surface that had never had a full
+  review.
+- The gap is pillar-2/pillar-4: the Codex is the collection spine (B-028/
+  B-029) and its bestiary claims to mark "which set pieces, uniques ... the
+  player has actually faced." A gambled unique IS faced. Under-counting it is
+  the same honesty wart class as B-054/B-056 (the codex lying about a system).
+
+**Results:**
+- Live HEAD repro (pre-fix): a set piece gambled on the 4th try (Wanderer's
+  Talisman) left the bestiary at 0 keys; the control (the same kind of piece
+  through the identify-scroll path) marked correctly — isolating the gap to
+  the gamble's pre-identified reveal.
+- Live WT verification (post-fix): a gambled UNIQUE (The Last Furnace, 13th
+  try) AND a gambled SET (Ashen Court Blade, 3rd try) both marked
+  (`foundMarked: true`, the expected codex keys present). The identify-scroll
+  path re-verified post-refactor (unique + set both mark; a double identify on
+  an already-identified item is a safe no-op that spends no scroll).
+- The rest of the cluster audited CLEAN: the pity state machine (60 natural
+  gambles, 0 violations — pity never exceeds 9, both forced-rare triggers
+  fired, resets on rare/unique/set, +1 on common/magic), the gold charge
+  (exact cost), the refusals (broke + pack-full, neither charges), the finds
+  cap (6, newest-first), the click contract end-to-end, the close paths, the
+  panel render (vision-clean; the 🎲 glyph is the recorded headless emoji-font
+  artifact, fine on real systems), and the B-101 depth-transition close.
+  `node --check` clean 18/18.
+- Standing gate (default 30-min sweep): 108k steps, **0 errors**, depth 10,
+  23 descents, **2 organic NG+ promotions** (the only warns the recorded
+  non-stall info lines), storage isolation intact — and the changed paths
+  exercised organically: 5 gambles + 12 identifies (both funnel through the
+  new `bestiaryReveal`), peddler visits 5 / shrine visits 6.
+- Judgment calls recorded: the 🎲 emoji glyph kept (consistent with the 💥/👑/
+  💀 convention; the headless tofu is a recorded artifact, not chased); the
+  transient toast-stack overlap under rapid-fire gambling is cosmetic and
+  self-fading (not chased); the full A/B/C gate sequence was not re-run — the
+  change is a one-helper refactor already exercised organically by gate C and
+  by the live probes, so gate C is the regression of record.
+
+**Next priorities:** the backlog remains signal/hardware-gated (B-031
+playtest, B-023b dupe frustration, B-020/B-063 hardware, B-099 balance
+pass). The gamble cluster is now review-clean on top of B-107 — a future
+peddler change starts from verified footing. Standing next-evidence sources:
+real-device feedback and real-run ledger telemetry.
+

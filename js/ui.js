@@ -803,6 +803,7 @@ function gambleOnce() {
   const pityCoin = GAME.gamblePity >= 9; // the tenth dry coin lands rare
   const it = rollItem(lootDepth(GAME.depth), pityCoin ? "rare" : null);
   it.unid = false; // identified reveal
+  bestiaryReveal(it); // B-107: the pre-identified reveal teaches the codex, exactly as a scroll's would
   P.inv.push(it);
   if (pityCoin) GAME.gamblePity = 0;
   else if (it.rarity === "rare" || it.rarity === "unique" || it.rarity === "set") GAME.gamblePity = 0;

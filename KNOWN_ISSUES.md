@@ -301,6 +301,26 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Gambled unique/set pieces never counted toward the Codex bestiary**
+  — found + fixed cycle 78 (B-107, the companion practice on the
+  peddler/gamble cluster). The "a revealed set/unique teaches the codex" mark
+  lived only inside `identifyItem` (world.js), but `gambleOnce` reveals its item
+  pre-identified (`unid=false`) and pushes it straight into the pack — it never
+  sees an Identify Scroll, so it never saw the mark either. A unique or set the
+  Odds Peddler handed over was therefore absent from the Codex's seen/unseen
+  layer (B-029) even though the player plainly faced it — the collection
+  counters under-counted the peddler's pieces (live HEAD repro: a set gambled on
+  the 4th try left the bestiary at 0 keys; the identify-path control marked the
+  same kind of piece correctly, isolating the gap to the pre-identified reveal).
+  Fix: the one-shared-rule pattern — the two mark lines extracted into
+  `bestiaryReveal(it)` (world.js), called by BOTH reveal sites: `identifyItem`
+  (behavior unchanged) and `gambleOnce` (now marks). No balance change; the
+  seeded RNG stream is untouched (`bestiaryMark` consumes no RNG, is
+  best-effort). Verified: a gambled UNIQUE (The Last Furnace) AND a gambled SET
+  (Ashen Court Blade) both mark post-fix; the identify-scroll path re-verified
+  (unique + set mark; double-identify is a safe no-op spending no scroll);
+  node --check 18/18; gate C (default 30-min) 0 errors with 5 gambles + 12
+  identifies organic. See DEVELOPMENT_LOG cycle 78.
 - [low] **Opening the shrine/peddler panel during the 0.385 s depth-fade
   carried the panel onto the next floor** — found cycle 72, fixed cycle 74
   (B-101). `openShop`/`openGamble` only guard `state === "playing"`, and

@@ -368,7 +368,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       sockets — 100% socket success in BOTH sequences; the numbers vary
       stochastically, the > 0 criterion holds): the criterion is now hard
       with confidence, and the sequence-start key clear proved
-      load-bearing in practice (docs-only cycle). Remaining: balance via
+      load-bearing in practice (docs-only cycle). Cycle 78 ran the companion
+      practice on the peddler/gamble cluster (the newest surface cycle 75 had
+      only spot-checked) and fixed B-107 — a gambled unique/set was never
+      recorded in the Codex bestiary, because the reveal mark lived only in
+      identifyItem while gambleOnce arrives pre-identified; the one-shared-rule
+      `bestiaryReveal` now serves both reveal sites (identify unchanged, gamble
+      marks), gate C clean with the changed paths exercised organically (5
+      gambles + 12 identifies). Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 
