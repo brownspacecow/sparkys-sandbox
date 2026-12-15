@@ -391,7 +391,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       longer overlap each other or the monsters they walk past; the minion
       yields (monster positions byte-identical), the player stays
       pass-through, and no RNG is consumed — 19/19 node A/B probes, gate
-      3/3 PASS. Remaining: balance via
+      3/3 PASS. Cycle 81 (B-111) gave the standing gate its last coverage
+      hole — the run-terminator lifecycle: the die=1 knob kills the player
+      through the real hurtPlayer funnel after a 30-sim-s play window,
+      sweeping death → ledger → Rise Again at scale (15 deaths, 0 errors,
+      real killer attributions) and walking the promotion ladder ACROSS
+      deaths for the first time; gates A/B/C re-run green (4/4 for the
+      sequence), zero game code touched. Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

@@ -8376,3 +8376,108 @@ pass). The recorded-mechanic-lever queue is now EMPTY — every remaining
 active KNOWN_ISSUES item is cosmetic, deliberate, or unplaytested-
 needing-human. Standing next-evidence sources: real-device feedback and
 real-run ledger telemetry.
+
+---
+
+## Cycle 81 — 2026-12-15 — B-111: the standing gate walks into death — the run-terminator lifecycle swept at scale (harness-only; zero game code)
+
+**Changed:**
+- The `die=1` knob in js/soak.js — the cycle-72/76 dead-branch discipline
+  applied to the terminator half of the bot. After `DIE_AFTER_S` (30 sim-s)
+  of play, `botStep` kills the player through the REAL `hurtPlayer` funnel:
+  `P.invulnT = 0` (an i-frame must not swallow the sweep), the nearest
+  living monster attributed as the killer (the ledger learns a real name;
+  none alive walks the src-null path), 9999 damage — the full
+  run-terminator lifecycle then runs for real, once per run
+  (`diedThisRun` latch): hurtPlayer → onPlayerDeath (state dead, the B-085
+  fade-cancel, the best* `storeSet` writes, `logRunEnd`'s ledger record) →
+  showDeath (the 1 s sim-timer) → the bot's Rise Again → newRun → class
+  rotation → `applyForcedPromotions` re-applied.
+- `deaths` joins the report, counted at the `UI.showDeath` wrapper — every
+  death overlay the sweep goes through, organic OR forced (one honest
+  number; proven organic-capable below).
+- Start/reset/report/auto-start plumbing (`die` param + opts + `S.deaths`);
+  header knob documentation.
+- ZERO game code touched — the diff is soak.js only (+40/−4), and soak.js
+  loads only under `?soak` (index.html's gate verified: the normal page
+  reports `window.Soak` undefined, before and after the change).
+
+**Why:**
+- The most repeated lifecycle in a roguelike — every failed run ends in
+  death → ledger → Rise Again — had never been swept at scale. Recorded
+  since cycle 40: "the soak bot's survival is NOT balance evidence" (the
+  bot survived every 30-min gate); cycle 79's death-path verification was a
+  one-off manual probe; organic deaths are stochastic (gate A sometimes
+  sees them under the Crown multipliers, gate C never did). The death path
+  is also where the recent cycles' writes concentrate (B-108's storeSet
+  lifecycle guards, B-109's ledger filter, B-085's death-during-transition
+  cancel) — a lifecycle that runs 14-15× per sweep exercises them far
+  harder than any manual probe.
+- Audit context (recorded judgment): the cycle also audited the
+  XP/leveling cluster — the last core cluster without a companion review.
+  Structurally CLEAN: all seven hardcoded cast-function level-gates match
+  the class table exactly (bolt 2 / nova 4 / volley 2 / windstep 3 /
+  impale 4 / armor 2 / explosion 4), the xpNeed curve is consistent with
+  the B-071 record, and the per-level unlock toasts ride the B-071 grant
+  loop correctly. The seven duplicated constants are a future-divergence
+  hazard (the B-055 class) but NOT a live defect — recorded as B-112
+  (watch) and NOT shipped speculatively, per cycle 17's ship-on-data
+  discipline.
+
+**Results:**
+- `node --check` clean 18/18.
+- Normal-page smoke (pre-gate): healthy shipped page — playing state, depth
+  1, click-to-move, Tab map open/close, 0 errors, `window.Soak` undefined.
+- **Death sweep (die=1&promote=1, 8 sim-min): 28.8k steps, errorCount 0,
+  deaths 15** (14 finished runs + 1 in-flight at budget exhaustion). Every
+  run: `outcome: death`, `runTimeS` EXACTLY 30 (the window), real killer
+  attributions (Husk, Cinder Imp), levels 2-3 / 5-10 kills (the bot really
+  plays before dying), class rotation bone 5 / ranger 5 / ember 4. The
+  promotion×death intersection walked for the first time: run 1 Torment →
+  run 2 Hell → runs 3-14 Crown-reforge Hell (maxCrowns 1, maxClears 1) —
+  applyForcedPromotions' "keeps it across deaths" claim, mechanically
+  proven. elemHitsTaken 91 (the bot took real elemental blows in its
+  window), storageRestored true, audio ok, ZERO stall warns (the 30 s death
+  cycle never trips the 90 s watchdog — by design).
+- Gate A (promote=3, 8 min): 28.8k steps, **0 errors**, maxCrowns 3,
+  pv/g/sv 1/1/3, gambles 1, elemHitsTaken 111, storageRestored true — AND
+  **deaths 2: the bot died ORGANICALLY twice** under the Crown multipliers
+  and the new counter counted both (the counter is not knob-specific — the
+  organic-death path rides the identical funnel).
+- Gate B (daily=1, 4 min): 14.4k steps, 0 errors, boots tier NORMAL
+  straight through gate A's forced promotions (B-102 isolation intact),
+  depth 4, pv/sv 1/1, elemHitsTaken 1 (the recorded "a 4-min Normal daily
+  may legitimately see little"), storageRestored true.
+- Gate C (defaults, 30 min): 108k steps, **0 errors**, 23 descents, depth
+  10, **2 organic NG+ promotions** (torment @801 s, hell @1,482 s — the
+  only warns the recorded non-stall info lines), pv/g/sv 5/4/6, gambles 4,
+  elem 187/1163/resDrops 2/maxRes 40, gearPicks 7 / identifies 7 / sockets
+  9 (9/9, 100%) / equips 33, buys 10, maxRunesHeld 11 / maxScrollsHeld 39,
+  storageRestored true, audio ok — deaths 0: the default path is untouched
+  (the trigger short-circuits on `opts.die` false).
+- Post-sequence normal-page boot: playing, tier normal, 0 errors,
+  screenshot vision-verified (HUD/orbs/skill-bar/minimap render clean — the
+  shipped page is healthy after the whole sequence).
+- Standing gate verdict: **4/4 green** (death sweep + A + B + C).
+- Judgment calls recorded: (1) DIE_AFTER_S 30 — long enough for the bot to
+  really play (measured levels 2-3, 5-10 kills, elemental damage taken)
+  before the terminator fires; (2) the killer attribution rides the nearest
+  living monster — a harness-forced death, but the ledger record stays
+  honest (a real monster name, or "the dark" when none is alive); (3) the
+  deaths counter counts ALL death overlays, organic or forced — one honest
+  number, no knob-specific field; (4) B-112 deferred as a watch candidate
+  — no live defect, values match, and a speculative refactor of core cast
+  paths ships against cycle 17's discipline; (5) the gear/NPC counters are
+  0 in the death sweep BY DESIGN (the 30 s window is combat + terminator
+  dominated; the sweep never descends past depth 1) — they are report-only
+  for this gate type; gate C still covers them end-to-end.
+- KNOWN_ISSUES: nothing resolved, nothing new — the audit found no defect
+  (B-112 is a backlog watch item, not a KNOWN_ISSUES entry).
+
+**Next priorities:** the backlog remains signal/hardware-gated (B-031
+playtest, B-023b dupe frustration, B-020/B-063 hardware, B-099 balance
+pass) plus the new B-112 watch item. The death lifecycle is now standing-
+gate coverage: any cycle touching death/ledger/run-lifecycle paths runs the
+die=1 sweep alongside the sequence (the protocol in BACKLOG carries it).
+Standing next-evidence sources: real-device feedback and real-run ledger
+telemetry.

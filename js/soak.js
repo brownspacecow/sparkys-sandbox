@@ -55,7 +55,7 @@
 //    kills/depth progress for 90 s) are recorded as warns, not errors.
 //
 // API (console or CDP):
-//   Soak.start({ minutes: 30, classes: "ember,bone,ranger", promote: 0, daily: false })
+//   Soak.start({ minutes: 30, classes: "ember,bone,ranger", promote: 0, daily: false, die: false })
 //   Soak.report()   // JSON-able summary
 //   Soak.stop()     // halt + restore every override
 // With ?soak=1&minutes=30 in the URL the soak auto-starts on load.
@@ -70,10 +70,25 @@
 //   daily=1    — force daily mode on EVERY run (the every-7th-run daily
 //                becomes every run), exercising the fixed-seed path through
 //                the bot's rotation instead of only via direct probe.
+//   die=1      — B-111: the run-terminator sweep. After DIE_AFTER_S sim
+//                seconds of play, the harness kills the player through the
+//                REAL hurtPlayer funnel (invuln cleared, the nearest living
+//                monster attributed as the killer) — the death overlay, the
+//                ledger write, the best-record writes and Rise Again then run
+//                for real, once per run, for the whole sweep. The gate bot
+//                survived every 30-min gate (recorded since cycle 40: "the
+//                soak bot's survival is NOT balance evidence"), so the most
+//                repeated lifecycle in a roguelike had never been swept at
+//                scale. Pairs with promote=N: applyForcedPromotions re-applies
+//                after every Rise Again, so die=1&promote=1 walks the full
+//                promotion ladder ACROSS deaths — an intersection no gate had
+//                ever covered. deaths joins the report (the showDeath overlay
+//                counts every death the sweep went through, organic or forced).
 
 window.Soak = (function () {
   const DT = 1 / 60;               // sim step (s)
   const SIM_ID0 = 100000;          // sim-timer id floor (never collides with real ids in a soak)
+  const DIE_AFTER_S = 30;          // B-111: the forced-death sweep's per-run survival window (sim s)
 
   const S = {
     active: false,
@@ -88,6 +103,7 @@ window.Soak = (function () {
     maxDepth: 0,
     descents: 0,
     promotions: 0,
+    deaths: 0,             // B-111: death overlays the sweep went through (organic or forced — every one)
     maxCrowns: 0,         // B-045: highest GAME.crowns seen (Crown Reforges coverage)
     maxClears: 0,         // B-045: highest GAME.clears seen (NG+ ladder coverage)
     peddlerVisits: 0,     // B-096: peddler tables opened (gamble-state entries)
@@ -179,7 +195,7 @@ window.Soak = (function () {
       npcSeen: {}, // B-096: depth -> visited flags — one visit per NPC per floor per run (cleared on a promotion's depth reset)
       clearedSince: null, // B-106: sim time the floor cleared (null = not cleared); the loot window's anchor
       errandTarget: null, // B-106: the fuel ground item the errand walk is bound for (arrival-release signal)
-      invDwell: 0, shopDwell: 0, deadT: 0,
+      invDwell: 0, shopDwell: 0, deadT: 0, diedThisRun: false, // B-111: the forced-death trigger fires once per run
       lastDepth: GAME.depth, lastKills: P.kills, progressT: 0, progressLock: false,
     };
   }
@@ -217,6 +233,21 @@ window.Soak = (function () {
     // next opening counts as a fresh visit (the counters live on S).
     if (st !== "gamble") B.gambleSeen = false;
     if (st !== "shop") B.shopSeen = false;
+    // B-111: the forced-death trigger (die=1) — the run-terminator lifecycle
+    // (hurtPlayer -> onPlayerDeath -> ledger/best writes -> showDeath -> Rise
+    // Again) swept at scale instead of left to stochastic organic deaths. The
+    // kill rides the REAL funnel: invuln cleared (an i-frame must not swallow
+    // the sweep), the nearest living monster attributed (the ledger learns a
+    // real killer; none alive walks the src-null path), and the diedThisRun
+    // latch keeps exactly one death per run even if a frame re-enters.
+    if (opts.die && st === "playing" && P.alive && !B.diedThisRun && GAME.runTime >= DIE_AFTER_S) {
+      B.diedThisRun = true;
+      try {
+        const killer = nearestLiving();
+        P.invulnT = 0;
+        hurtPlayer(9999, killer || null);
+      } catch (e) { record("die", e); }
+    }
 
     if (st === "playing" && P.alive) {
       // --- potions under pressure ---
@@ -711,6 +742,7 @@ window.Soak = (function () {
     UI.updateBossbar = function () {};
     UI.showDeath = function () {
       deathShown = true;
+      S.deaths++; // B-111: every death overlay the sweep went through counts (organic or forced)
       try { orig.uiShowDeath.apply(UI, arguments); } catch (e) { record("showDeath", e); }
     };
     UI.showVictory = function () {
@@ -855,6 +887,7 @@ window.Soak = (function () {
       classes: (o && o.classes) || "ember,bone,ranger",
       promote: Math.min(12, Math.max(0, (o && o.promote) | 0)), // B-045: forced promotions per run
       daily: !!(o && o.daily),                                // B-045: force daily mode
+      die: !!(o && o.die),                                    // B-111: forced-death sweep
     };
     const list = String(opts.classes).split(",").map((s) => s.trim()).filter((c) => CLASSES[c]);
     if (!list.length) list.push("ember");
@@ -865,6 +898,7 @@ window.Soak = (function () {
     S.errorCount = 0; S.errors = []; S.warns = []; S.runs = []; S.runCount = 0;
     S.maxDepth = 0; S.descents = 0; S.promotions = 0;
     S.maxCrowns = 0; S.maxClears = 0; // B-045
+    S.deaths = 0; // B-111
     S.peddlerVisits = 0; S.gambles = 0; S.shrineVisits = 0; // B-096
     S.elemHitsTaken = 0; S.elemDealt = 0; S.resDrops = 0; S.maxRes = 0; // B-100
     S.invIdentTries = 0; S.identifies = 0; S.socketTries = 0; S.sockets = 0; // B-106
@@ -909,6 +943,7 @@ window.Soak = (function () {
       maxDepth: S.maxDepth,
       descents: S.descents,
       promotions: S.promotions,
+      deaths: S.deaths,         // B-111: >0 = the run-terminator lifecycle ran (die=1 forces one per run)
       maxCrowns: S.maxCrowns,   // B-045: ≥1 = the Crown Reforges loop ran
       maxClears: S.maxClears,   // B-045: ≥2 = the full Normal→Torment→Hell ladder ran
       peddlerVisits: S.peddlerVisits, // B-096: >0 = the gate exercised the peddler's table
@@ -948,7 +983,7 @@ window.Soak = (function () {
 })();
 
 // ---------- auto-start ----------
-// ?soak=1&minutes=30&classes=ember,bone&promote=3&daily=1  (hash form works too: #soak&minutes=30)
+// ?soak=1&minutes=30&classes=ember,bone&promote=3&daily=1&die=1  (hash form works too: #soak&minutes=30)
 (function () {
   const q = (location.search + "&" + location.hash).replace(/^[?&#]+/, "");
   if (!/(^|[&#?])soak($|[=&#?])/.test(q)) return;
@@ -957,6 +992,7 @@ window.Soak = (function () {
   const classes = params.get("classes") || undefined;
   const promote = parseInt(params.get("promote"), 10) || 0; // B-045
   const daily = params.get("daily") === "1" || params.get("daily") === "true"; // B-045
+  const die = params.get("die") === "1" || params.get("die") === "true"; // B-111
   // let the boot settle (menu render, audio ctx creation) before hijacking
-  setTimeout(function () { window.Soak.start({ minutes: minutes, classes: classes, promote: promote, daily: daily }); }, 300);
+  setTimeout(function () { window.Soak.start({ minutes: minutes, classes: classes, promote: promote, daily: daily, die: die }); }, 300);
 })();
