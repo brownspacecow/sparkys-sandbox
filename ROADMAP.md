@@ -331,7 +331,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       gate elemental coverage — count-only wraps of the three B-098
       funnels + a per-step resist sample; gate 3/3 PASS with the bot
       wearing a 75%-capped resist stack organically (maxRes 75 over
-      108k steps, 2 organic promotions).
+      108k steps, 2 organic promotions). Cycle 74 verified the two
+      active KNOWN_ISSUES items that carry recorded levers — B-101
+      (the depth transition closes any NPC panel that opened during its
+      0.385 s fade window; both race variants live-reproduced pre-fix,
+      flipped post-fix) and B-102 (the soak harness snapshots/restores
+      every `emberfall.*` key per run — sequential gates can no longer
+      contaminate each other; gate B booted normal tier where cycle 73's
+      inherited hell); gate 3/3 PASS with the NPC counters unharmed.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

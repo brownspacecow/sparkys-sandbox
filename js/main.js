@@ -154,6 +154,20 @@ function newRun(classId, mode) {
 }
 
 function loadDepth(d) {
+  // B-101: the transition closes any NPC panel that opened during its window.
+  // openShop/openGamble only guard state === "playing", and the fade block runs
+  // in ANY state (the B-085 window), so a click landing inside the 0.385 s
+  // fade-out — or a soak-bot NPC order in the same window — used to let
+  // loadDepth fire with the shop/gamble state open: the panel then carried onto
+  // the new floor and read against the new depth's context (the gamble panel's
+  // cost line is depth-priced, so a stale open is also a stale-price surface).
+  // The quitToMenu pattern: the transition owns the moment, and the panels
+  // close through their own close funnels (state-guarded, so the other call is
+  // a no-op; their uiClick sits under the stairs sfx — judgment recorded).
+  if (GAME.state === "shop" || GAME.state === "gamble") {
+    closeShop();
+    closeGamble();
+  }
   GAME.depth = d;
   GAME.dun = generateDungeon(d, GAME.seed);
   // B-018/B-021: the Wandering Shrine wanders — it waits at the threshold

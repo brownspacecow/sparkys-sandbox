@@ -5,32 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] Sequential soak gates share the browser profile's localStorage —
-  the tier SELECTION persists across page loads by design (`GAME.tier`
-  reads `emberfall.tier` at module load, js/main.js — the menu remembers
-  the player's tier choice; the unlock flags persist too). Consequence:
-  a gate that promotes (promote=N, or an organic King kill) leaves the
-  harder tier selected, and the NEXT gate in the same profile boots at
-  it — cycle 73's daily gate ran at hell tier with clears 0 because the
-  promote gate ran first. Not a defect (a real-player convenience); a
-  gate-semantics caveat — a "defaults" run that must start stock Normal
-  needs the `emberfall.*` keys cleared first (cycle 73's gate C did;
-  the early tier was verified "normal" before the run). Lever if it
-  ever matters: the harness could snapshot/restore `emberfall.tier`
-  around a run, or the protocol could mandate a per-gate storage clear.
-- [low] Opening the shrine/peddler panel DURING the 0.385 s depth-fade
-  carries the panel onto the next floor (cycle 72 observation) —
-  `openShop`/`openGamble` only guard `state === "playing"`, and the fade
-  block runs in any state (the B-085 window), so a click landing inside
-  the fade (or a soak-bot NPC order in the same window) lets
-  `loadDepth(depth+1)` fire with the shop/gamble state open: the panel
-  then shows the NEW floor's context (prices/lootDepth/gold are
-  floor-independent; the panel closes cleanly via I/Esc or the bot's
-  dwell branch — self-recovering, gate-proven). Pre-existing since
-  B-018 (shop) and B-095 (peddler); the window is 0.385 s and the outcome
-  cosmetic. If it ever reads wrong, the levers are cancel-on-open (an
-  openShop/openGamble during `GAME.fade` defers or drops the order) or a
-  loadDepth that closes any NPC panel (the quitToMenu pattern).
 - [low] The transient DEPTH banner crosses the boss-bar band on phones
   while it fades (cycle 68) — `#banner` sits at top:17% (wrapping to two
   lines ≤490px) and the boss bar at top:100px: waking a warden within the
@@ -316,6 +290,43 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Opening the shrine/peddler panel during the 0.385 s depth-fade
+  carried the panel onto the next floor** — found cycle 72, fixed cycle 74
+  (B-101). `openShop`/`openGamble` only guard `state === "playing"`, and
+  the fade block runs in any state (the B-085 window), so a click landing
+  inside the fade-out — or a soak-bot NPC order in the same window — let
+  `loadDepth(depth+1)` fire with the shop/gamble state open: the panel rode
+  onto the new floor and read against the new depth's context (the gamble
+  panel's cost line is depth-priced — a stale open was also a stale-price
+  surface). Live pre-fix repro on the pre-fix build: `descend()` +
+  `openShop()` inside the window → `state: "shop"` at depth 2 with the
+  panel visible (same for `openGamble` → `state: "gamble"` at depth 2).
+  Fix (the recorded "loadDepth closes any NPC panel" lever): the top of
+  `loadDepth` closes whichever NPC state is open through its own close
+  funnel (state-guarded, so the other call is a no-op) — the quitToMenu
+  pattern: the transition owns the moment. Post-fix flip on both race
+  variants (`state: "playing"` at the new depth, panels hidden); normal
+  open/close + I-key regressions green; the standing gate's NPC counters
+  unaffected (the bot counts a visit on the step after openShop, long
+  before the fade completes — gate C: pv 6 / g 5 / sv 6).
+- [low] **Sequential soak gates shared the browser profile's localStorage**
+  — recorded cycle 73, fixed cycle 74 (B-102, the recorded harness lever).
+  The tier SELECTION persists across page loads by design (`emberfall.tier`
+  read at module load — the menu remembers; unlocks persist too), so a
+  gate that promotes left the harder tier selected and the NEXT gate in
+  the same profile booted at it (cycle 73's daily gate ran at hell tier).
+  Fix: the harness now snapshots every `emberfall.*` key at `Soak.start`
+  and restores it at finish (run-added keys dropped, changed/removed keys
+  put back; non-emberfall keys never touched; failures non-fatal and
+  reported). Each gate run is now self-contained. Live verification: a
+  promote=2 soak wrote tier/unlocks live mid-run and the post-run surface
+  matched the baseline exactly (`storageRestored: true`); the sequential
+  gate sequence then showed the flip IN the gates — gate B booted
+  `tier: "normal"` where cycle 73's inherited hell. One recorded nuance:
+  `UI.init` re-writes `emberfall.class` at every page load (the menu-card
+  sync, ~300 ms before the snapshot), so class is part of the pre-run
+  surface and is restored to its boot value — correct isolation semantics,
+  not a leak.
 - [low] **The boss bar rode on top of the corner minimap during every boss
   encounter on portrait phones** — found + fixed cycle 68 (B-094, by the
   systematic minimap-geometry scan that also closed the right-edge artifact

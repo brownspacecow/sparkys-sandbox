@@ -35,6 +35,9 @@
 //    player elemental hits dealt, resist gear that dropped AND entered the
 //    pack, and the highest resist actually worn — the stacking mechanic's
 //    end-to-end proof. The wraps never change what they call through to.
+//  - B-102: per-run storage isolation — every emberfall.* key is snapshot
+//    at start and restored at finish, so sequential gates in one browser
+//    profile cannot contaminate each other (cycle 73's recorded finding).
 //  - Errors are captured at every layer: per-step try/catch with full
 //    context (state/depth/class/hp), window error + unhandledrejection
 //    listeners, and a console.error wrapper. Soft "stuck" signals (no
@@ -84,6 +87,7 @@ window.Soak = (function () {
     resDrops: 0,          // B-100: resist-affix gear that entered the pack (drop -> pickup end-to-end)
     maxRes: 0,            // B-100: highest single-element resist observed on P.stats
     audioInit: "not-attempted",
+    storageRestored: "n/a", // B-102: true = the run's emberfall.* residue was unwound at finish
   };
 
   let opts = null;
@@ -97,6 +101,7 @@ window.Soak = (function () {
   let classQueue = [];
   let renderCount = 0;
   let B = null;           // per-run bot state
+  let storageSnapshot = null; // B-102: emberfall.* key->value at start (null = not snapshotted)
 
   // ---------- error capture ----------
   function record(layer, e, extra) {
@@ -516,6 +521,48 @@ window.Soak = (function () {
     }
   }
 
+  // ---------- B-102: per-run storage isolation ----------
+  // The standing gates share one browser profile, and the game's persistent
+  // surface (every emberfall.* key — tier selection, unlocks, records,
+  // class, mute, bestiary, chronicle, ledger) survives page loads by design
+  // (B-012b's convenience). Cycle 73 recorded the consequence: a promote
+  // gate leaves the harder tier selected and the NEXT gate in the same
+  // profile boots at it. The harness now snapshots every emberfall.* key at
+  // start and restores it at finish: each gate run is self-contained,
+  // sequential gates cannot contaminate each other, and a "defaults" gate
+  // starts exactly stock without an operator clear. In-run writes (forced
+  // promotions, unlocks, records) still happen live during the run — the
+  // restore only unwinds the run's residue afterwards. Non-emberfall keys
+  // are never touched. Failures are non-fatal (storage-blocked sessions
+  // soak fine; the flag reports it).
+  function snapshotStorage() {
+    storageSnapshot = {};
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf("emberfall.") === 0) storageSnapshot[k] = localStorage.getItem(k);
+      }
+    } catch (e) { storageSnapshot = null; /* session-only */ }
+  }
+  function restoreStorage() {
+    if (!storageSnapshot) return false;
+    let ok = true;
+    try {
+      // drop keys the run added that were not in the snapshot ...
+      const toRemove = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.indexOf("emberfall.") === 0 &&
+          !Object.prototype.hasOwnProperty.call(storageSnapshot, k)) toRemove.push(k);
+      }
+      for (const k of toRemove) localStorage.removeItem(k);
+      // ... and put the snapshot back (changed and removed keys alike)
+      for (const k of Object.keys(storageSnapshot)) localStorage.setItem(k, storageSnapshot[k]);
+    } catch (e) { ok = false; }
+    storageSnapshot = null;
+    return ok;
+  }
+
   // ---------- overrides ----------
   function installOverrides() {
     orig = {
@@ -613,6 +660,10 @@ window.Soak = (function () {
     S.active = false;
     S.finishReason = reason;
     restoreOverrides();
+    // B-102: unwind the run's persistent residue BEFORE the handoff, so the
+    // next gate in this profile (or a manual reload) boots stock — the run's
+    // own report is already computed from in-memory state, unaffected.
+    S.storageRestored = restoreStorage();
     // clean clock handoff: main.js's `last` is a top-level `let` (a global
     // lexical binding, reachable as a bare identifier) still pointing ~N
     // minutes into the synthetic future — reset it to real time so the first
@@ -645,10 +696,15 @@ window.Soak = (function () {
     S.maxCrowns = 0; S.maxClears = 0; // B-045
     S.peddlerVisits = 0; S.gambles = 0; S.shrineVisits = 0; // B-096
     S.elemHitsTaken = 0; S.elemDealt = 0; S.resDrops = 0; S.maxRes = 0; // B-100
+    S.storageRestored = "n/a"; // B-102: set at finish
     deathShown = false; victoryShown = false; renderCount = 0;
     installOverrides();
     // audio graph build is itself worth soaking (guarded everywhere if it fails)
     try { AudioEngine.init(); S.audioInit = "ok"; } catch (e) { S.audioInit = "FAILED: " + e.message; record("audio.init", e); }
+    // B-102: snapshot the persistent surface BEFORE the first newRun — every
+    // run write (runs counter, class selection, promotions, unlocks, records)
+    // happens live from here; finish() restores the snapshot.
+    snapshotStorage();
     // first run: first class in the list; random mode unless dailies are forced
     try { newRun(list[0], opts.daily ? "daily" : "random"); } catch (e) { record("newRun", e); }
     applyForcedPromotions(); // B-045: walk the B-037 ladder into the Crown branch
@@ -692,6 +748,7 @@ window.Soak = (function () {
       errors: S.errors,
       warns: S.warns,
       audio: S.audioInit,
+      storageRestored: S.storageRestored, // B-102: true = the run's emberfall.* residue was unwound at finish
       now: {
         state: GAME.state, depth: GAME.depth, class: GAME.classId, tier: GAME.tier,
         hp: Math.round(P.hp), alive: P.alive, level: P.level, kills: P.kills, gold: P.gold,

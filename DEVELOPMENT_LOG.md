@@ -7536,3 +7536,125 @@ source); B-099 monster elemental resistances (candidate — balance pass
 first); balance via death telemetry once real runs accumulate. The gate
 now covers: NPC visits, the promotion ladder, crowns, dailies, AND the
 elemental system — the backlog remains signal/hardware-gated otherwise.
+
+---
+
+## Cycle 74 — 2026-12-15 — B-101 + B-102: the two active KNOWN_ISSUES items with recorded levers
+
+**Scope judgment (recorded):** the backlog table is entirely
+signal/hardware-gated (B-031/B-023b await playtest signal, B-020/B-063
+await hardware, B-099 gates on a balance pass), and the js-cluster review
+queue closed at cycle 67 — so this cycle followed the cycle-68 pattern:
+verify/fix the active KNOWN_ISSUES watch items that carry recorded
+levers, rather than manufacturing scope. Two items qualified; both landed.
+
+**Changed:**
+- **B-101 (js/main.js — game-side):** `loadDepth` now closes any NPC
+  panel that opened during its window. The cycle-72 recorded race:
+  `openShop`/`openGamble` only guard `state === "playing"`, and the fade
+  block runs in ANY state (the B-085 window), so a click landing inside
+  the 0.385 s fade-out — or a soak-bot NPC order in the same window —
+  let `loadDepth(depth+1)` fire with the shop/gamble state open: the
+  panel rode onto the new floor and read against the new depth's context
+  (the gamble panel's cost line is depth-priced — a stale open was also
+  a stale-price surface). The fix is the recorded "loadDepth closes any
+  NPC panel (the quitToMenu pattern)" lever: the top of `loadDepth`
+  calls `closeShop()` + `closeGamble()` when either state is open — the
+  funnels are state-guarded, so the other call is a no-op. Judgment
+  calls: (a) REUSED the close funnels instead of inlining the close
+  (single source of truth for what closing means — salvageArm, screen,
+  tooltip); their uiClick sfx sits under the stairs sfx and only fires in
+  this rare race. (b) Scoped to shop/gamble — inv/paused are floor-
+  neutral (no stale-context surface) and were not the recorded issue.
+  (c) No cancel-on-open guard added — the loadDepth close covers every
+  path (human click, bot order, any future caller) at one site; the
+  recorded lever offered either/or.
+- **B-102 (js/soak.js — harness-only, `?soak`-gated):** per-run storage
+  isolation. The cycle-73 recorded finding: sequential gates share the
+  browser profile's localStorage (the tier SELECTION persists across page
+  loads by design — B-012b's convenience), so a promote gate left the
+  harder tier selected and the next gate booted at it. The recorded
+  harness lever ("snapshot/restore around a run") is now implemented:
+  `snapshotStorage()` captures every `emberfall.*` key at `Soak.start`
+  (before the first newRun — the snapshot point precedes every run write:
+  runs counter, class, promotions, unlocks, records, bestiary, chronicle,
+  ledger); `restoreStorage()` at finish drops run-added keys and puts the
+  snapshot back. Non-emberfall keys are never touched; storage failures
+  are non-fatal and reported (`storageRestored` joins the report). The
+  whole persistent surface lives under the `emberfall.` prefix (verified:
+  bestiary/chronicle/ledger stores are `emberfall.`-joined constants) —
+  the snapshot covers everything.
+
+**Why:** B-101 is a real (if cosmetic) state leak on the game's most
+common transition, with a recorded repro window and lever. B-102 makes
+every future gate sequence self-contained — the protocol's operator
+key-clear step is retired, and gate semantics stop depending on what ran
+before them.
+
+**Results (0 JS errors everywhere, probes + gates):**
+- `node --check` clean, 18/18 files.
+- **B-101 pre-fix repro (the pre-fix HEAD build, served separately):**
+  race 1 (`descend()` + `openShop()` in the window) → `state: "shop"` at
+  depth 2 after the fade; race 2 (`openGamble`) → `state: "gamble"` at
+  depth 2, panel visible. Both persisted — the race is real on both
+  funnels.
+- **B-101 post-fix flip (the fix build):** race 1 → `state: "playing"`,
+  depth 2, panels hidden; race 2 → `state: "playing"`, depth 3, panels
+  hidden. Regressions: normal open/close (opened: shop+visible /
+  closed: playing+hidden), I-key close — green. 0 probe errors.
+- **B-102 direct probe:** baseline captured (sentinel keys + stock tier);
+  a promote=2/1-min soak wrote `emberfall.tier: "hell"` + unlocks + runs
+  MID-RUN (live writes proven), then finished with the surface matching
+  the baseline EXACTLY — run-added keys (tier, unlocks) dropped, snapshot
+  keys restored, `other.key` untouched, `storageRestored: true`,
+  errorCount 0, 3601 steps.
+- **Standing gate 3/3 PASS** (the fix build, stock baseline, sequential):
+  - A promote=3&8min — 28,800 steps, 0 errors, 0 warns, crowns 3,
+    descents 5, pv 2 / g 1 / sv 3, elemHitsTaken 54 / elemDealt 99 /
+    resDrops 2 / maxRes 12, storageRestored true. POST-gate storage:
+    tier null — no hell left behind (cycle 73's leak, closed).
+  - B daily=1&4min — 14,401 steps, 0 errors, 0 warns, pv 1 / g 1 / sv 1,
+    elemHitsTaken 1 / elemDealt 26, resDrops 0 / maxRes 0 (report-only —
+    a Normal-tier 4-min daily may legitimately see zero). **THE B-102
+    FLIP IN THE GATES THEMSELVES: boot tier "normal"** where cycle 73's
+    gate B inherited hell from gate A. Post-gate storage clean.
+  - C defaults&30min — 108,000 steps, 0 errors, 26 descents, depth 10,
+    **2 organic NG+ promotions** (torment @692 s, hell @1324 s — the
+    organic ladder-walk also proves the stock start), pv 6 / g 5 / sv 6,
+    elemHitsTaken 145 / elemDealt 1137 / resDrops 13 / **maxRes 75** —
+    the 75%-capped resist stack wore again (cycle 73's headline result
+    reproduced), and **B-101's close did not eat a single NPC visit**
+    (the bot counts a visit on the step after openShop — 1/60 s — long
+    before the 0.385 s fade completes; pv/g/sv at cycle-73 levels).
+    Post-gate storage clean.
+- Normal-page smoke (the fix build): `Soak` undefined without `?soak`,
+  `loadDepth` carries the B-101 close, run starts via #btn-descend,
+  map/inventory toggles clean, 0 probe errors, screenshot vision-clean
+  (depth-1 catacombs, HUD intact, no panel erroneously open).
+
+**Recorded judgment calls / findings:**
+- **The boot-time class write is part of the pre-run surface, not a
+  leak:** `UI.init` calls `selectClass(GAME.classId, true)` on every page
+  load (the menu-card sync), writing `emberfall.class` ~300 ms BEFORE the
+  soak's snapshot — so class is snapshotted as the boot value and
+  restored to it (observed: post-gate storage kept `emberfall.class`,
+  dropped everything else). Correct isolation semantics: "restore to the
+  state at soak start". No action needed; recorded so a future cycle
+  doesn't read it as a missed restore.
+- B-101's close reuses the close funnels (uiClick included) rather than
+  a silent inline close — recorded above; the sfx only fires in the rare
+  race and sits under the stairs sfx.
+- The bot's NPC hold logic (cycle 72) means the fade/NPC race is narrow
+  for the bot too (the descend branch holds while a walk is in flight) —
+  the fix closes the residual window (act-at-once opens, human clicks)
+  without touching the hold design.
+- No per-gate storage clear was run before gate A beyond a one-time
+  baseline clear for the sequence — with B-102 in place the gates are
+  self-isolating; the clear is belt-and-braces now.
+
+**Next priorities:** real-device pass (the standing next-evidence
+source — B-094's portrait rule + the cycle-67 phone fixes are what it
+should confirm); B-099 monster elemental resistances (candidate — balance
+pass first); balance via death telemetry once real runs accumulate. The
+gate is now storage-isolated as well as mechanically covered — a clean
+harness for any future feature work.
