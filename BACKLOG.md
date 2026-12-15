@@ -9,11 +9,31 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
 | 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 | 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
-| 5 | B-096 | **Soak coverage: peddler visit + gamble** (candidate) — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | todo (candidate — new this cycle) |
+| 5 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
 | 6 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass + B-096 soak coverage first | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion | todo (candidate — new this cycle) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 72 closed B-096 — and the measurement behind it is the lesson: the
+shrine-visit branch the backlog text assumed was alive ("soak.js visits
+the shrine via shopWalk") had NEVER completed — a wrapped-openShop probe
+logged 0 calls across a 3-floor sweep (the descend branch's 1 s stair path
+won every race; the target branch killed walks on uncleared floors). The
+rebuilt branches are cleared-floor-gated, hold the descend/loot branches
+while a walk is in flight (holdFor scales the hold with the path), capped
+at ONE visit per NPC per floor per run (the first gate run after the hold
+landed camped a shrine 17× + a stall warn — the cap kills the camping),
+and reported through new counters (peddlerVisits/gambles/shrineVisits)
+that join the standing PASS criteria. The peddler branch also needed a
+missing loot-branch gate — caught by the counters on their first run.
+Gate 3/3 PASS (gate C: 108k steps, depth 10, 1 organic promotion, pv 4 /
+g 4 / sv 5, 0 errors). A CONCURRENT session committed Cycles 70/71 to this
+repo mid-run (B-097 belt fix, B-098 elements); its 77de077 swept up this
+cycle's first-round soak.js + the steering-cancel hygiene line (a B-053-
+class hole: drag-steer cleared shopWalk but not peddlerWalk) — recorded in
+DEVELOPMENT_LOG cycle 72, incl. the B-099 label collision with that
+session's monster-resist candidate. The backlog remains signal/hardware-
+gated otherwise; the real-device pass is the standing next-evidence source.
 Cycle 68 verified a KNOWN_ISSUES watch item instead of manufacturing scope
 — the "minimap right edge slightly clipped at 812×375" entry's own
 "verify before tuning" gate — with a systematic corner-map geometry scan
@@ -324,6 +344,36 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-096 (cycle 72): the soak gate walks the NPCs — peddler + shrine
+  visits complete end-to-end.** The backlog premise ("soak.js visits the
+  shrine via shopWalk") measured FALSE: a wrapped-openShop probe logged 0
+  calls across a 3-floor sweep — the branch fired but the descend branch's
+  1 s stair path won every race, and the target branch killed walks on
+  uncleared floors within 0.4 s; "shrine visits (buy + salvage)" had been
+  an aspirational harness comment for the gate's whole existence. Fix
+  (js/soak.js, harness-only): both NPC branches rebuilt — cleared-floor
+  gated (no target-branch cancellation), `B.npcHold` parks the descend +
+  loot branches while a walk is in flight (the measured overwriters),
+  `holdFor(path)` scales the hold with the path (a fixed 15 s expired
+  mid-walk on long/frost-slowed walks), `B.npcSeen` caps each NPC at ONE
+  visit per floor per run (the first post-hold gate run camped a shrine
+  17× + a 90 s stall warn — the 20 s re-fire pulled the bot back from the
+  stair; promotions clear the cap so rebirth floors visit afresh), and a
+  gamble branch mirrors the shop branch (count, gamble once when
+  affordable, close). The missing loot-branch hold gate — the walk died on
+  the first nearby item — was caught by the NEW counters on their first
+  run. Report gains peddlerVisits/gambles/shrineVisits, which join the
+  standing PASS criteria. Verified: placement probe 300/300 reachable
+  peddler floors on depths 2/6; gate 3/3 PASS (promote=3&8min: 28.8k
+  steps 0 errors crowns 3 pv1/g1/sv3; daily=1&4min: 14.4k 0 errors pv1/sv1;
+  defaults 30min: 108k steps, 19 descents, depth 10, 1 organic NG+
+  promotion, pv 4 / g 4 / sv 5, 0 errors); push-payload sanity soak (with
+  the concurrent B-098 build) 0 errors; the companion steering-cancel
+  hygiene line (drag-steer clears peddlerWalk — B-053's convention
+  completed) shipped inside the concurrent session's 77de077 and verified
+  live. See DEVELOPMENT_LOG cycle 72 (incl. the concurrent-session +
+  B-099-label-collision note).
 
 - **B-098 (cycle 71): elemental damage & resistances — USER REQUEST.**
   "introduce elemental damages and elemental resistances. stacking items with

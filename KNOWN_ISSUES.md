@@ -5,6 +5,19 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Opening the shrine/peddler panel DURING the 0.385 s depth-fade
+  carries the panel onto the next floor (cycle 72 observation) —
+  `openShop`/`openGamble` only guard `state === "playing"`, and the fade
+  block runs in any state (the B-085 window), so a click landing inside
+  the fade (or a soak-bot NPC order in the same window) lets
+  `loadDepth(depth+1)` fire with the shop/gamble state open: the panel
+  then shows the NEW floor's context (prices/lootDepth/gold are
+  floor-independent; the panel closes cleanly via I/Esc or the bot's
+  dwell branch — self-recovering, gate-proven). Pre-existing since
+  B-018 (shop) and B-095 (peddler); the window is 0.385 s and the outcome
+  cosmetic. If it ever reads wrong, the levers are cancel-on-open (an
+  openShop/openGamble during `GAME.fade` defers or drops the order) or a
+  loadDepth that closes any NPC panel (the quitToMenu pattern).
 - [low] The transient DEPTH banner crosses the boss-bar band on phones
   while it fades (cycle 68) — `#banner` sits at top:17% (wrapping to two
   lines ≤490px) and the boss bar at top:100px: waking a warden within the

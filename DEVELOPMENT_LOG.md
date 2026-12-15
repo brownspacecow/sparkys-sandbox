@@ -7319,3 +7319,115 @@ types; on the MONSTER side they are resistible damage.
 **Next priorities:** real-device pass (the standing next-evidence source),
 B-096 soak coverage (peddler + now elements: soak should verify a resist
 drop + a torment-tier elemental hit), B-099 candidate.
+
+---
+
+## Cycle 72 — 2026-12-14 — B-096: the soak gate walks the NPCs — peddler + shrine visits complete end-to-end
+
+**Changed:**
+- **B-096 (the backlog item):** the soak bot now visits both wanderers —
+  it walks the peddler on depths 2/6, opens the table, gambles once when
+  affordable, and closes; the shrine on 1/4 gets the same treatment (its
+  buy+salvage `manageShop` had been unreachable dead code inside the gate).
+  New report counters — `peddlerVisits` / `gambles` / `shrineVisits` — so
+  the gate verdict mechanically proves B-095/B-018 coverage instead of
+  assuming it. The gamble branch mirrors the shop branch: count the visit
+  once, gamble once when `gold >= gambleCost()` and there is pack room (the
+  pre-check keeps gambleOnce's refusal toasts quiet), close.
+- **Measurement first — why the branch was rebuilt, not copied:** wrapping
+  the global `openShop`/`closeShop` and running a 3-floor soak on the
+  pre-change harness logged **0 openShop calls**. The bot's shrine branch
+  had fired but NEVER completed: the descend branch's 1 s stair path won
+  every race against the walk, and on uncleared floors the target branch
+  killed it within 0.4 s. The harness header's "shrine visits (buy +
+  salvage)" claim had been aspirational for the gate's whole existence.
+- **The mechanism (four pieces, each with a measured failure behind it):**
+  1. **Cleared-floor gate + NPC hold** — visits fire only on cleared floors
+     (no target branch to cancel the walk); `B.npcHold` parks the descend +
+     loot branches while the walk is in flight (their 1 s / 1.2 s cadences
+     were the overwriters); released on arrival, bounded — no stall path.
+  2. **One-visit-per-floor cap** (`B.npcSeen`, cleared on a promotion's
+     depth reset in trackProgress) — the first post-hold gate run camped
+     the depth-1 shrine: 17 visits on ONE floor + a 90 s stall warn (the
+     20 s re-fire pulled the bot back from the stair and re-opened the shop
+     on top of it). The cap keeps the first visit; NG+ rebirth floors visit
+     afresh.
+  3. **`holdFor(path)`** — the hold scales with path length (0.7 s/tile,
+     15–30 s cap): a fixed 15 s hold expired mid-walk on long or
+     frost-slowed walks while the cap had already spent the visit (measured:
+     a promote=3 sweep that crossed depth 2 without reaching the peddler).
+  4. **The missing loot gate** — the last piece, found by diagnosis: the
+     1.2 s loot branch still overwrote the walk (no hold check in its
+     condition) — the peddler branch fired, marked the cap, and the walk
+     died on the first nearby item. One condition (`&& B.npcHold <= 0`)
+     turned pv=0 into pv=1/g=1 on the very next run. A planned patch that
+     was never issued — the gate's own counters caught it on their first
+     run; the counters earned their keep immediately.
+- **Steering-cancel hygiene (shipped inside the concurrent session's
+  commit 77de077 — see the note below):** world.js's drag-steer branch
+  cleared `shopWalk` but not `peddlerWalk` — B-053's convention had a hole
+  from B-095: steering cancels the stair + shrine walks, so a peddler walk
+  could dangle and — via a tap-cast target + a chase-path completion —
+  re-open the table unbidden (the B-053 class). One line
+  (`P.peddlerWalk = false`), verified live: plant a peddler walk + hold the
+  joystick → flag + path cleared in-frame; control (no steering) survives;
+  0 errors. (First probe attempt was invalid — a background tab's rAF
+  throttling; `Page.bringToFront` + a runTime liveness check first. Harness
+  note recorded.)
+- **Concurrent-session note (recorded, not resolved):** a second session
+  committed Cycle 70 (B-097, a084d1e) and Cycle 71 (B-098, 77de077) to this
+  same repo DURING this run, and 77de077 swept up this cycle's first-round
+  soak.js work + the steering line without mentioning them. Consequences:
+  (a) the steering line ships inside their commit — it stays in HEAD and
+  world.js was deliberately NOT touched again this cycle (a comment-only
+  edit was not worth a live-file contention); (b) that line's inline "B-099"
+  label now collides with the backlog's B-099 (monster elemental
+  resistances — the other session's candidate) — cosmetic, recorded here so
+  the two B-099s are not confused; (c) HEAD carried a defective first-round
+  harness (no loot gate → visits never complete) until this commit's +31/-8
+  completion. The two sessions' work is otherwise disjoint (they: game
+  systems; this cycle: the test harness + one hygiene line).
+
+**Results:**
+- Functional (4 m defaults): peddlerVisits 1, gambles 1 (gold charged),
+  shrineVisits 1, 0 errors, 0 warns.
+- Placement probe: 300/300 floors carry a REACHABLE peddler on depths 2 and
+  6 — the pv=0 runs were bot-side, never placement.
+- **Standing gate 3/3 PASS** on the final build:
+  A promote=3&8min — 28.8k steps, 0 errors, crowns 3, pv 1 / g 1 / sv 3, no
+  stall warns (the pre-cap run had camped: 17 visits + 1 warn).
+  B daily=1&4min — 14.4k steps, 0 errors, pv 1, sv 1, no warns.
+  C defaults 30min — 108k steps, 0 errors, 19 descents, depth 10, 1 organic
+  NG+ promotion (tier hell, crowns 1 — the recorded non-stall info line),
+  pv 4 / g 4 / sv 5, no stall warns.
+- Sanity on the EXACT push payload (HEAD 77de077 with B-098 + this
+  completion): 3-minute soak, 0 errors, pv 1 / g 1 / sv 1 — the B-096
+  branches ride the elemental combat build cleanly.
+- Normal-page regressions: no soak loader without `?soak`, run starts,
+  real-CDP drag-steer moves the player, click-to-move path 2, 0 errors,
+  screenshot vision-clean. node --check clean 18/18.
+
+**Recorded judgment calls:**
+- The cap marks on FIRE, not arrival: a findPath failure would spend the
+  floor's visit — placement is 100% reachable (300-floor probe), and the
+  alternative (20 s retries) reintroduces the camping class. Bounded
+  coverage loss preferred.
+- No affordability gate on the peddler WALK: a broke visit still exercises
+  the full path + the silent pre-check (the refusal-toast path stays quiet
+  for real players); gamble counts land when gold allows (gate C: 4/4).
+- The shrine branch got the same cap/hold treatment as the peddler even
+  though the backlog item named only the peddler — the measurement showed
+  the shrine branch was equally dead, and leaving a known-dead branch next
+  to a live one would make the gate dishonest about both.
+- The NPC-open-during-fade edge (openShop/openGamble during the 0.385 s
+  depth fade → the panel persists onto the next floor; it closes cleanly —
+  pre-existing since B-018/B-095, the bot's recovery gate-proven) — NOT
+  fixed this cycle; recorded in KNOWN_ISSUES as a low observation.
+
+**Next priorities:** real-device pass (the standing next-evidence source);
+the B-096 elemental extension the cycle-71 log names (soak should verify a
+resist drop + a torment-tier elemental hit) folds naturally into the next
+gate touch; B-099 monster elemental resistances (the other session's
+candidate); balance via death telemetry once real runs accumulate. The new
+counters (peddlerVisits/gambles/shrineVisits) join the standing PASS
+criteria.

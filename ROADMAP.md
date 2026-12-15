@@ -313,6 +313,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       map's fixed y96 panel during every warden fight; the map's phone home
       is now below the bar band (`py = W ≤ 490 ? 156 : 96`, the same
       breakpoint the CSS uses), desktop byte-identical, gate 3/3 PASS.
+      Cycle 72 (B-096) made the standing gate walk the NPCs — the shrine
+      branch measured DEAD (0 openShop calls across a 3-floor sweep; the
+      descend branch won every race), so both NPC visits were rebuilt:
+      cleared-floor-gated, path-scaled hold, one visit per floor per run,
+      gamble-on-arrival — the gate now proves B-095/B-018 coverage
+      mechanically (counters pv/g/sv join the PASS criteria; gate C: 4
+      peddler tables, 4 gambles, 5 shrine visits over 108k steps).
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

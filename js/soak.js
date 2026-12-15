@@ -135,6 +135,7 @@ window.Soak = (function () {
     B = {
       targetT: 0, skillT: 0, wanderT: 0, descendT: 0, invT: 8, mapT: 12, shopT: 6,
       peddlerT: 6, npcHold: 0, gambleDwell: 0, gambleSeen: false, shopSeen: false, // B-096
+      npcSeen: {}, // B-096: depth -> visited flags — one visit per NPC per floor per run (cleared on a promotion's depth reset)
       invDwell: 0, shopDwell: 0, deadT: 0,
       lastDepth: GAME.depth, lastKills: P.kills, progressT: 0, progressLock: false,
     };
@@ -154,6 +155,17 @@ window.Soak = (function () {
       if (d < bd) { bd = d; best = m; }
     }
     return best;
+  }
+
+  // B-096: the NPC-walk hold scales with the path length — a long walk
+  // (a frost aura halves walking speed: ~2.4 tiles/s) must finish INSIDE
+  // the hold, or the descend branch's 1 s re-issue overwrites it mid-stride
+  // and the once-per-floor cap has already spent the visit (measured: a
+  // promote=3 sweep that crossed depth 2 without ever reaching the peddler).
+  // The 30 s cap covers the longest realistic map diagonal; arrival at the
+  // table releases the hold early.
+  function holdFor(path) {
+    return Math.min(30, Math.max(15, path.length * 0.7));
   }
 
   function botStep() {
@@ -243,7 +255,7 @@ window.Soak = (function () {
         // full-pack pickup orders are ALWAYS refused, so none was ever
         // collectable. Declutter (invT, every 25 s) reopens the branch as
         // soon as there is room.
-        if (bestG && !P.pickupItem && P.inv.length < INV_MAX) {
+        if (bestG && !P.pickupItem && P.inv.length < INV_MAX && B.npcHold <= 0) { // B-096: a pickup order would overwrite the NPC walk
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestG.x), Math.floor(bestG.y));
           if (path.length) { P.path = path; P.pickupItem = bestG; P.descendOnArrival = false; }
         } else if (!floorCleared) {
@@ -272,30 +284,40 @@ window.Soak = (function () {
       // branch killed it within 0.4 s), and a 3-floor sweep logged 0
       // openShop calls. The fix: cleared-floor only (no target branch to
       // cancel the walk) + B.npcHold parks the descend/loot branches while
-      // the walk is in flight (capped 15 s, released on arrival — it cannot
-      // stall the descent).
+      // the walk is in flight (holdFor scales it with the path, capped 30 s,
+      // released on arrival — it cannot stall the descent).
       const shr = GAME.dun && GAME.dun.shrine;
       B.shopT -= DT;
-      if (shr && floorCleared && B.npcHold <= 0 && B.shopT <= 0) {
+      const sKey = "s" + GAME.depth;
+      // B-096 addendum: ONE visit per NPC per floor per run. The 20 s re-fire
+      // camped cleared floors — the bot walked to the stair, the timer re-fired
+      // and pulled it back, and the shrine re-opened on top of it (a measured
+      // promote=3 sweep: 17 shrine visits on ONE floor, one 90 s stall warn).
+      // The cap keeps the first visit; a promotion's depth reset clears the
+      // map in trackProgress, so NG+ rebirth floors visit afresh.
+      if (shr && floorCleared && B.npcHold <= 0 && B.shopT <= 0 && !B.npcSeen[sKey]) {
         B.shopT = 20;
+        B.npcSeen[sKey] = true;
         if (dist2(shr.x, shr.y, P.x, P.y) <= 2.6 * 2.6) {
           openShop(); // standing on top of it — the click contract's near branch
         } else {
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(shr.x), Math.floor(shr.y));
-          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.peddlerWalk = false; P.path = path; P.shopWalk = true; B.npcHold = 15; }
+          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.peddlerWalk = false; P.path = path; P.shopWalk = true; B.npcHold = holdFor(path); }
         }
       }
 
-      // --- B-096: the peddler's beat (depths 2 & 6) — same contract, same hold ---
+      // --- B-096: the peddler's beat (depths 2 & 6) — same contract, same hold, same cap ---
       const ped = GAME.dun && GAME.dun.peddler;
       B.peddlerT -= DT;
-      if (ped && floorCleared && B.npcHold <= 0 && B.peddlerT <= 0) {
+      const pKey = "p" + GAME.depth;
+      if (ped && floorCleared && B.npcHold <= 0 && B.peddlerT <= 0 && !B.npcSeen[pKey]) {
         B.peddlerT = 20;
+        B.npcSeen[pKey] = true;
         if (dist2(ped.x, ped.y, P.x, P.y) <= 2.6 * 2.6) {
           openGamble(); // the act-at-once branch of the click contract
         } else {
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(ped.x), Math.floor(ped.y));
-          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.path = path; P.peddlerWalk = true; B.npcHold = 15; }
+          if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.path = path; P.peddlerWalk = true; B.npcHold = holdFor(path); }
         }
       }
 
@@ -433,6 +455,7 @@ window.Soak = (function () {
         S.promotions++;
         warn("NG+ promotion — tier " + GAME.tier + ", crowns " + GAME.crowns + ", clears " + GAME.clears);
       }
+      B.npcSeen = {}; // B-096: the rebirth floor's NPCs are visited afresh
       B.lastDepth = GAME.depth;
     }
     if (P.kills > B.lastKills) { B.lastKills = P.kills; B.progressT = 0; B.progressLock = false; }
