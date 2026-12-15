@@ -29,6 +29,12 @@
 //    management (identify / socket / equip / drop), descend orders on
 //    cleared floors (the real click-to-descend path via descendOnArrival),
 //    and Rise Again on death with class rotation + occasional dailies.
+//  - B-100: the elemental counters ride along — count-only wraps of the
+//    three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem)
+//    plus a per-step P.stats resist sample: elemental monster blows taken,
+//    player elemental hits dealt, resist gear that dropped AND entered the
+//    pack, and the highest resist actually worn — the stacking mechanic's
+//    end-to-end proof. The wraps never change what they call through to.
 //  - Errors are captured at every layer: per-step try/catch with full
 //    context (state/depth/class/hp), window error + unhandledrejection
 //    listeners, and a console.error wrapper. Soft "stuck" signals (no
@@ -73,6 +79,10 @@ window.Soak = (function () {
     peddlerVisits: 0,     // B-096: peddler tables opened (gamble-state entries)
     gambles: 0,           // B-096: gambles that actually charged gold
     shrineVisits: 0,      // B-096: shrine shops opened (shop-state entries)
+    elemHitsTaken: 0,     // B-100: elemental monster blows that reached the player (elem && elemFrac > 0)
+    elemDealt: 0,         // B-100: player elemental damage events (fire/frost/shock flags on damageMonster)
+    resDrops: 0,          // B-100: resist-affix gear that entered the pack (drop -> pickup end-to-end)
+    maxRes: 0,            // B-100: highest single-element resist observed on P.stats
     audioInit: "not-attempted",
   };
 
@@ -464,6 +474,12 @@ window.Soak = (function () {
     // B-045 coverage counters: the Crown Reforges branch and the NG+ ladder
     if ((GAME.crowns || 0) > S.maxCrowns) S.maxCrowns = GAME.crowns || 0;
     if ((GAME.clears || 0) > S.maxClears) S.maxClears = GAME.clears || 0;
+    // B-100: the resist stack the player actually wears — the stacking
+    // mechanic's end-to-end signal (drop -> pickup -> equip -> recalcStats).
+    // Sampled every step: an equip's recalc lands between two tracks.
+    if (P.stats.resFire > S.maxRes) S.maxRes = P.stats.resFire;
+    if (P.stats.resFrost > S.maxRes) S.maxRes = P.stats.resFrost;
+    if (P.stats.resShock > S.maxRes) S.maxRes = P.stats.resShock;
     // stuck watchdog: one warn per episode
     if (!B.progressLock && B.progressT > 90 && GAME.state === "playing" && P.alive) {
       B.progressLock = true;
@@ -511,6 +527,9 @@ window.Soak = (function () {
       uiUpdateBossbar: UI.updateBossbar,
       uiShowDeath: UI.showDeath,
       uiShowVictory: UI.showVictory,
+      hurtPlayer: window.hurtPlayer,
+      damageMonster: window.damageMonster,
+      pickupGroundItem: window.pickupGroundItem,
       consoleError: console.error,
       onError: null, onRejection: null,
     };
@@ -534,6 +553,29 @@ window.Soak = (function () {
       victoryShown = true;
       try { orig.uiShowVictory.apply(UI, arguments); } catch (e) { record("showVictory", e); }
     };
+    // B-100: the elemental coverage wraps — count-only, the calls pass
+    // through untouched (the game's own guards apply; the wrappers prove
+    // the B-098 paths RUN, they never change what they do). hurtPlayer is
+    // the single player-damage funnel (melee, boss swings, ember rain,
+    // storm zaps, projectiles); damageMonster the player-dealt funnel
+    // (element flags ride opts); pickupGroundItem the drop -> pack funnel —
+    // a res piece counts only when it actually LEFT the ground (the
+    // INV_MAX refusal leaves it there), so the count is honest end-to-end.
+    window.hurtPlayer = function (dmg, src, elem, elemFrac) {
+      if (elem && elemFrac > 0) S.elemHitsTaken++;
+      return orig.hurtPlayer.apply(null, arguments);
+    };
+    window.damageMonster = function (m, dmg, opts) {
+      if (opts && (opts.fire || opts.frost || opts.shock)) S.elemDealt++;
+      return orig.damageMonster.apply(null, arguments);
+    };
+    window.pickupGroundItem = function (g) {
+      const r = orig.pickupGroundItem.apply(null, arguments);
+      if (g && g.kind === "item" && g.item && g.item.stats &&
+        (g.item.stats.resFire || g.item.stats.resFrost || g.item.stats.resShock) &&
+        groundItems.indexOf(g) < 0) S.resDrops++;
+      return r;
+    };
     console.error = function () {
       record("console.error", Array.prototype.join.call(arguments, " "));
       orig.consoleError.apply(console, arguments);
@@ -554,6 +596,9 @@ window.Soak = (function () {
     UI.updateBossbar = orig.uiUpdateBossbar;
     UI.showDeath = orig.uiShowDeath;
     UI.showVictory = orig.uiShowVictory;
+    window.hurtPlayer = orig.hurtPlayer;
+    window.damageMonster = orig.damageMonster;
+    window.pickupGroundItem = orig.pickupGroundItem;
     console.error = orig.consoleError;
     if (orig.onError) window.removeEventListener("error", orig.onError);
     if (orig.onRejection) window.removeEventListener("unhandledrejection", orig.onRejection);
@@ -599,6 +644,7 @@ window.Soak = (function () {
     S.maxDepth = 0; S.descents = 0; S.promotions = 0;
     S.maxCrowns = 0; S.maxClears = 0; // B-045
     S.peddlerVisits = 0; S.gambles = 0; S.shrineVisits = 0; // B-096
+    S.elemHitsTaken = 0; S.elemDealt = 0; S.resDrops = 0; S.maxRes = 0; // B-100
     deathShown = false; victoryShown = false; renderCount = 0;
     installOverrides();
     // audio graph build is itself worth soaking (guarded everywhere if it fails)
@@ -636,6 +682,10 @@ window.Soak = (function () {
       peddlerVisits: S.peddlerVisits, // B-096: >0 = the gate exercised the peddler's table
       gambles: S.gambles,             // B-096: >0 = gambles charged gold
       shrineVisits: S.shrineVisits,   // B-096: >0 = the shrine branch completes end-to-end
+      elemHitsTaken: S.elemHitsTaken, // B-100: >0 = elemental monster blows reached the player (the B-098 rider path ran)
+      elemDealt: S.elemDealt,         // B-100: >0 = player elemental damage events (gear-dependent by design)
+      resDrops: S.resDrops,           // B-100: >0 = resist-affix gear dropped AND entered the pack
+      maxRes: S.maxRes,               // B-100: the highest single-element resist the player wore
       promote: opts ? opts.promote : 0,
       daily: !!(opts && opts.daily),
       errorCount: S.errorCount,

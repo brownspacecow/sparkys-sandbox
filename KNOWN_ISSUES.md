@@ -5,6 +5,19 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Sequential soak gates share the browser profile's localStorage —
+  the tier SELECTION persists across page loads by design (`GAME.tier`
+  reads `emberfall.tier` at module load, js/main.js — the menu remembers
+  the player's tier choice; the unlock flags persist too). Consequence:
+  a gate that promotes (promote=N, or an organic King kill) leaves the
+  harder tier selected, and the NEXT gate in the same profile boots at
+  it — cycle 73's daily gate ran at hell tier with clears 0 because the
+  promote gate ran first. Not a defect (a real-player convenience); a
+  gate-semantics caveat — a "defaults" run that must start stock Normal
+  needs the `emberfall.*` keys cleared first (cycle 73's gate C did;
+  the early tier was verified "normal" before the run). Lever if it
+  ever matters: the harness could snapshot/restore `emberfall.tier`
+  around a run, or the protocol could mandate a per-gate storage clear.
 - [low] Opening the shrine/peddler panel DURING the 0.385 s depth-fade
   carries the panel onto the next floor (cycle 72 observation) —
   `openShop`/`openGamble` only guard `state === "playing"`, and the fade

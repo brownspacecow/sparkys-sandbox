@@ -5,15 +5,32 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
-| 2 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 3 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
-| 4 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
-| 5 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
-| 6 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass + B-096 soak coverage first | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion | todo (candidate — new this cycle) |
+| 1 | B-100 | **Elemental coverage for the standing gate** — count-only wraps of the three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats resist sample: elemHitsTaken / elemDealt / resDrops / maxRes join the gate report; gate A requires elemHitsTaken > 0, gate C requires the res-path counters > 0 | The named next task (the cycle-71 + cycle-72 logs); B-098 was the newest big system change and the gate had zero coverage of it. Harness-only = zero balance risk | done (cycle 73 — gate 3/3 PASS; the bot wore a 75%-capped resist stack organically) |
+| 2 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
+| 3 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 4 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 5 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
+| 6 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
+| 7 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion | todo (candidate — balance pass ahead) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 73 closed the elemental-coverage gap the cycle-71 and cycle-72
+logs both named — B-100: count-only wraps of the three B-098 funnels
+(hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats
+resist sample ride the gate report (elemHitsTaken / elemDealt / resDrops
+/ maxRes); gate A requires elemHitsTaken > 0, gate C requires the
+res-path counters (gate B reports them — imps are depth 5+; elemDealt is
+gear-dependent by design). Gate 3/3 PASS — gate C (storage cleared
+first, stock Normal): 108k steps, 0 errors, 2 organic promotions, 26
+descents, depth 10, pv 6 / g 6 / sv 6, and the stacking mechanic proven
+organically: 11 resist drops entered the pack and the bot WORE a
+75%-capped resist stack (maxRes 75). Recorded finding: the tier
+selection persists across page loads (`emberfall.tier` — by design, the
+menu remembers it), so sequential gates share the browser profile's
+storage; the protocol note is now in the gate protocol below. The
+world.js steering-cancel comment's "B-099" label (the cycle-72
+collision note) relabeled to B-095 — closed at the source.
 Cycle 72 closed B-096 — and the measurement behind it is the lesson: the
 shrine-visit branch the backlog text assumed was alive ("soak.js visits
 the shrine via shopWalk") had NEVER completed — a wrapped-openShop probe
@@ -344,6 +361,40 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-100 (cycle 73): elemental coverage for the standing gate.** The
+  cycle-71 + cycle-72 logs' named next task ("soak should verify a
+  resist drop + a torment-tier elemental hit ... folds naturally into
+  the next gate touch"). js/soak.js (harness-only, `?soak`-gated): four
+  new report counters — `elemHitsTaken` (wrap of hurtPlayer, the single
+  player-damage funnel: calls with elem && elemFrac > 0), `elemDealt`
+  (wrap of damageMonster: opts carrying fire/frost/shock), `resDrops`
+  (wrap of pickupGroundItem: resist-affix items that actually LEFT the
+  ground — the INV_MAX refusal leaves it there, so the count is honest
+  end-to-end), and `maxRes` (a per-step P.stats.resFire/resFrost/
+  resShock sample — the drop→pickup→identify→equip→recalcStats chain's
+  end product). The wraps are count-only (every call passes through
+  untouched; restoreOverrides restores all three; the normal page has
+  no wraps — verified). PASS criteria: gate A requires elemHitsTaken >
+  0; gate C requires elemHitsTaken + resDrops + maxRes all > 0; gate B
+  reports the elem counters (a Normal-tier 4-min daily may legitimately
+  see zero — imps are depth 5+); elemDealt is report-only everywhere
+  (gear-dependent by design). Verified: node --check clean; normal-page
+  smoke (Soak undefined, run starts, 0 errors, no wrap leak); quick
+  soak 10.8k steps 0 errors with the counters firing; gate 3/3 PASS —
+  A: 28.8k steps 0 errors crowns 3 pv1/sv2 elemHitsTaken 114; B: 14.4k
+  steps 0 errors pv1/sv1; C (localStorage cleared first — stock Normal,
+  early tier verified): 108k steps 0 errors, 26 descents, depth 10, 2
+  organic NG+ promotions (the recorded non-stall info lines), pv 6 / g
+  6 / sv 6, elemHitsTaken 184 / elemDealt 1218 / resDrops 11 / maxRes
+  75 — the bot wore a 75%-capped resist stack: the user-requested
+  stacking mechanic proven end-to-end, organically. Plus the cycle-72
+  label-collision cleanup: the world.js steering-cancel comment's "B-099"
+  relabeled to B-095. Recorded finding: the tier selection persists
+  across page loads (`emberfall.tier` — by design) — sequential gates
+  share the profile's storage (gate B inherited hell tier from gate A);
+  a "defaults" run that must start stock Normal needs the keys cleared
+  first (cycle 73's C did). See DEVELOPMENT_LOG cycle 73.
 
 - **B-096 (cycle 72): the soak gate walks the NPCs — peddler + shrine
   visits complete end-to-end.** The backlog premise ("soak.js visits the
@@ -1138,9 +1189,21 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
   **Standing gate protocol (this is the "before risky changes land"
   half of B-045):** `?soak=1&promote=3&minutes=8` + `?soak=1&daily=1&
   minutes=4` + `?soak=1&minutes=30`; PASS = errorCount 0, maxCrowns ≥ 1,
-  no stuck warns beyond soft signals. The scheduling half (a weekly
-  cron) is an operator action — recorded in DEVELOPMENT_LOG cycle 42;
-  the user can green-light it any time. See DEVELOPMENT_LOG cycle 42.
+  no stuck warns beyond soft signals; cycle 72 added peddlerVisits/
+  shrineVisits > 0 (gamble counts are gold-gated — reported, not
+  required); cycle 73 (B-100) added the elemental counters: gate A
+  requires elemHitsTaken > 0, gate C requires elemHitsTaken > 0 AND
+  resDrops > 0 AND maxRes > 0 (gate B reports them — a Normal-tier
+  4-min daily may legitimately see zero: imps are depth 5+; elemDealt
+  is report-only everywhere — it is gear-dependent by design). One
+  operator note (cycle 73): the tier SELECTION persists across page
+  loads (`emberfall.tier`, by design — the menu remembers it; unlocks
+  persist too), so sequential gates share the browser profile's storage
+  — clear the `emberfall.*` keys before a "defaults" run if it must
+  start stock Normal (cycle 73's gate C did; early tier verified
+  "normal"). The scheduling half (a weekly cron) is an operator action
+  — recorded in DEVELOPMENT_LOG cycle 42; the user can green-light it
+  any time. See DEVELOPMENT_LOG cycles 42/72/73.
 
 - **B-044 (cycle 41): arena rim torches.** The warden lair (B-036) sits
   outside the far room's rect, so the room-edge torch pass never reached

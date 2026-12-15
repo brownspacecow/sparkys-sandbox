@@ -1185,7 +1185,7 @@ function updatePlayer(dt, dun) {
   // behind the 88% opaque map (monsters still swing) contradicts that intent.
   const jm = Math.hypot(Input.joystick.x, Input.joystick.y);
   if (jm > 0.15 && !GAME.mapOpen) {
-    P.path = []; P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.peddlerWalk = false; // B-034/B-053/B-099: steering cancels the stair + shrine + peddler walks (B-097 taken by the belt fix, B-098 by the elemental work — a concurrent-session note)
+    P.path = []; P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.peddlerWalk = false; // B-034/B-053/B-095: steering cancels the stair + shrine + peddler walks
     let wx = (Input.joystick.x / TW2 + Input.joystick.y / TH2) / 2;
     let wy = (Input.joystick.y / TH2 - Input.joystick.x / TW2) / 2;
     const wm = Math.hypot(wx, wy) || 1;

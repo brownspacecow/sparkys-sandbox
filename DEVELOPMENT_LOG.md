@@ -7431,3 +7431,108 @@ gate touch; B-099 monster elemental resistances (the other session's
 candidate); balance via death telemetry once real runs accumulate. The new
 counters (peddlerVisits/gambles/shrineVisits) join the standing PASS
 criteria.
+
+---
+
+## Cycle 73 — 2026-12-15 — B-100: the standing gate covers the elements — count-only wraps prove B-098 at scale
+
+**Changed:**
+- **B-100 (the named next task — the cycle-71 and cycle-72 logs both
+  logged it):** "soak should verify a resist drop + a torment-tier
+  elemental hit ... folds naturally into the next gate touch."
+  js/soak.js (harness-only, `?soak`-gated): four new report counters,
+  three count-only wraps of the B-098 funnels, and a per-step stats
+  sample:
+  - `elemHitsTaken` — a wrap of `hurtPlayer` (the single player-damage
+    funnel: melee, boss swings, ember rain, storm zaps, projectiles all
+    route through it): counts calls carrying `elem && elemFrac > 0` —
+    the elemental rider path EXECUTING under combat.
+  - `elemDealt` — a wrap of `damageMonster`: counts opts carrying
+    fire/frost/shock — the player-side elements riding the hits.
+  - `resDrops` — a wrap of `pickupGroundItem`: counts resist-affix
+    items that actually LEFT the ground (the INV_MAX refusal leaves the
+    item on the ground — the count is honest end-to-end, drop → pack).
+  - `maxRes` — a per-step sample of P.stats.resFire/resFrost/resShock
+    in trackProgress — the stacking chain's end product (drop → pickup
+    → identify → equip → recalcStats), caught between any two tracks.
+  - The wraps are COUNT-ONLY: every call passes through untouched (the
+    game's own guards apply — the wrappers prove the paths run, they
+    never change what they do); restoreOverrides restores all three;
+    the normal page installs none (verified live: `wrapLeak: clean`,
+    Soak undefined without `?soak`).
+- **Label relabel (hygiene — cycle 72's recorded collision):**
+  world.js's drag-steer cancel comment read "B-034/B-053/B-099" — that
+  B-099 collided with the backlog's monster-resist candidate (recorded
+  cycle 72 as cosmetic). Relabeled to B-095 (the peddler feature the
+  line actually serves); the collision history lives in this log, not
+  in the code. Comment-only; node --check clean.
+
+**Why:** B-098 (elements) is the newest big system change (user request,
+cycle 71) and the gate had ZERO coverage of it — "the elements work"
+rested on per-cycle probes alone. The counters turn it into a standing
+mechanical criterion, the way B-096 did for the NPCs. Harness-only =
+zero balance risk (B-099 monster resists stay gated on the balance
+pass, per the backlog's own ranking).
+
+**Results (0 JS errors everywhere, probes + gates):**
+- `node --check` clean, 18/18 files.
+- Normal-page smoke: Soak undefined without `?soak`, Descend starts a
+  run (playing, alive, hp 62), 0 probe errors, no wrap leak.
+- Functional quick soak (promote=3, 3 sim-min): 10.8k steps, 0 errors,
+  0 warns — elemHitsTaken 27, elemDealt 15: the counters fire on the
+  first run (resDrops/maxRes 0 — expected at 3 min with a single
+  descent; the res chain needs the long gate).
+- **Standing gate 3/3 PASS** (the B-100 counters join the criteria):
+  - A promote=3&8min — 28,800 steps, 0 errors, 0 warns, crowns 3,
+    pv 1 / sv 2 (g 0 — gold-gated, reported not required),
+    **elemHitsTaken 114** (crown tier: every blow elemental).
+  - B daily=1&4min — 14,401 steps, 0 errors, 0 warns, pv 1 / sv 1,
+    elemHitsTaken 26 / elemDealt 22 / resDrops 1 / maxRes 0 — the run
+    inherited hell tier from gate A's persisted selection (the finding
+    below); resDrops 1 with maxRes 0 is the unid chain, not a miss
+    (res gear drops unidentified; the bot equips only identified
+    pieces — scroll-gated).
+  - C defaults&30min — the `emberfall.*` keys CLEARED first (stock
+    Normal start verified: early tier "normal"), 108,000 steps, 0
+    errors, 26 descents, depth 10, **2 organic NG+ promotions** (the
+    recorded non-stall info lines — tier torment @659 s, tier hell
+    @1264 s), pv 6 / g 6 / sv 6, **elemHitsTaken 184 / elemDealt
+    1218 / resDrops 11 / maxRes 75** — the bot wore a resist stack at
+    the 75% CAP: the user-requested stacking mechanic proven
+    end-to-end, organically, over the full Normal→Hell ladder.
+- PASS criteria codified (BACKLOG gate protocol): A requires
+  elemHitsTaken > 0; C requires elemHitsTaken + resDrops + maxRes all
+  > 0; B reports the elem counters; elemDealt is report-only everywhere.
+
+**Recorded judgment calls / findings:**
+- **The tier selection persists across page loads — by design (B-012b):**
+  `GAME.tier` initializes from `emberfall.tier` (main.js) and the menu
+  writes it on selection; unlocks persist too. Consequence for the
+  gate: sequential gates share the browser profile's localStorage —
+  gate A's forced promotions left "hell" selected and gate B booted at
+  it (its report: tier hell, clears 0). Not a defect (a real-player
+  convenience); a gate-semantics caveat — recorded as a KNOWN_ISSUES
+  active low with the lever (harness snapshot/restore, or a protocol
+  per-gate clear). This cycle's gate C cleared the keys first so the
+  "defaults" run was the true stock experience (comparable to the
+  recorded reference numbers).
+- resDrops counts GROUND pickups only — gamble/shop entries ride their
+  own paths (B-096's pv/g/sv already cover those; double-counting one
+  chain through two counters would misread).
+- g (gambles) stays report-soft in the PASS criteria: the gamble
+  pre-check is gold-gated and the bot's economy varies run to run
+  (cycle 72's gate A: g 1; this cycle's A and B: g 0 — pv/sv prove the
+  visits completed, which is the structural claim).
+- elemDealt's gear dependence is a DESIGN property, not a gap: a
+  pure-physical build rolls no element flags (gate A's single seed
+  never equipped elemental damage gear: 0 events; gate C's rotation
+  equipped it: 1218). A hard requirement would fire false failures on
+  legitimate play.
+- The world.js relabel is comment-only — behavior byte-identical; the
+  concurrent-session note it carried is preserved in cycles 72/73.
+
+**Next priorities:** real-device pass (the standing next-evidence
+source); B-099 monster elemental resistances (candidate — balance pass
+first); balance via death telemetry once real runs accumulate. The gate
+now covers: NPC visits, the promotion ladder, crowns, dailies, AND the
+elemental system — the backlog remains signal/hardware-gated otherwise.

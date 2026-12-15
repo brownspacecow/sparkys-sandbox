@@ -320,6 +320,18 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       gamble-on-arrival — the gate now proves B-095/B-018 coverage
       mechanically (counters pv/g/sv join the PASS criteria; gate C: 4
       peddler tables, 4 gambles, 5 shrine visits over 108k steps).
+      The user-driven cycles 69–71 landed between 68 and 72 (a
+      concurrent session — recorded here so the milestone record stays
+      honest): B-095 The Odds Peddler (a gambling NPC at depths 2 & 6 —
+      pity meter, identified reveals), B-097 the belt-full refusal
+      speaks once, and B-098 elemental damage & resistances (the
+      FIRE/FROST/SHOCK triad; the tier rider SPLITS monster damage,
+      never adds; stacking resist gear is the hard-tier counter —
+      player-side per the request). Cycle 73 (B-100) gave the standing
+      gate elemental coverage — count-only wraps of the three B-098
+      funnels + a per-step resist sample; gate 3/3 PASS with the bot
+      wearing a 75%-capped resist stack organically (maxRes 75 over
+      108k steps, 2 organic promotions).
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
