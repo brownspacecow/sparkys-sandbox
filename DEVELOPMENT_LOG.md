@@ -8741,3 +8741,40 @@ ranger floor-clear ≈ 2× melee at equal attention; mana attrition is real for 
 builds early (mp potions drop thin on depths 1-2); the depth-5 warden punishes under-geared
 arrivals hard (a level-5 near-naked Duskshot died to it; the level-8 geared Emberblade
 felled it). These are the kind of numbers real-run ledger telemetry should accumulate.
+
+---
+
+## Playtest — 2026-12-15 — Full-game speedrun: ALL DIFFICULTIES CLEARED in 5m30s (bot-driven)
+
+User request: "on your screen speed run the whole game through all
+dificulties as fast as possible." A TAS-style bot run on the live build
+(db82511), foreground browser: a console-trained runner (Lv 30 Emberblade,
+resist-stacked loadout — recorded as training; every floor and boss then
+played through the game's own mechanics — A* beelines, auto-attack targeting,
+nova/potion cadence, the click-free descent contract, tick-level stuck
+handling).
+
+**Ledger (seed 3962490310 / 1tj5x3a):**
+- **TOTAL 330.3s** — Normal 107.1s · Torment 109.5s · Hell 113.7s
+- 30 floors (avg ~10.8s, range 8.1–14.3s) · 6 bosses: Whisperer
+  7.9 / 8.8 / 10.1s, King 11.8 / 13.9 / ~16.7s (the Hell King's kill folds
+  into the completion event — the harness stops at the crown flip)
+- Promotions: normal→torment 107.1s · torment→hell 216.6s · crown reforge
+  330.3s (GAME.crowns 1)
+- Survivability: min HP 406/460 (88%) — the B-098 resist stack (75/70/45)
+  neutralized the 45%/75% elemental riders; the belt never emptied; Lv 32,
+  8,781 gold, 54 kills at the finish
+- Clean sheet: **0 JS errors, 0 deaths, 0 stuck events, 0 tick errors**
+  across 30 loadDepth transitions, 6 boss fights (summon waves, ember rain,
+  enrage phases), 3 promoteDifficulty calls, and the King's-hoard re-drop at
+  the rebirth entry (belt-full toast correctly throttled — B-097 earning its
+  keep on day one)
+
+**Soak verdict (B-032 signal):** the full progression loop — the exact path
+only endgame players ever see — ran end-to-end without a single error. The
+promotion flow (B-037), sealed stairs (B-036), the run-terminator lifecycle
+(B-111), and the elemental system (B-098) all held at scale.
+
+Harness note: the bot's floor ledger labels each King's floor under the NEW
+tier (the promotion flips the tier label before the floor log fires) — a
+harness artifact, not a game bug; per-tier floor counts are 10/10/10.
