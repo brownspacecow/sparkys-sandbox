@@ -141,9 +141,11 @@ function renderCodex() {
     "its aura draws a colored ring on the ground — danger you can read before it reads you. " +
     "One affix in the shallow depths, two from depth 4. Champions always drop better loot.</div>";
   const champEffects = {
-    fire: "Standing in the ring sets you burning — fire damage over time, and deeper depths burn hotter.",
+    // fire/storm resist lines ride B-098: the ring you can read is the ring
+    // you can resist (fire softens the burn; storm zaps are fully resistible)
+    fire: "Standing in the ring sets you burning — fire damage over time; deeper depths burn hotter, and fire resist softens it.",
     frost: "The ring slows your feet to a crawl while you stand in it. Break the ring, or break the champion.",
-    storm: "Every few seconds, if the storm can see you, lightning cracks you — the blow grows with the depth.",
+    storm: "Every few seconds, if the storm can see you, lightning cracks you — fully resistible shock, and the blow grows with the depth.",
     stoneskin: "No ring — but nearly double the life of its kind. Kill it fast, or not at all.",
     swift: "No ring — but a third faster than its kind. It will not wait for you.",
   };
@@ -205,6 +207,40 @@ function renderCodex() {
         '<span class="cx-desc" style="padding-left:28px">' + b.at + " pieces — " + b.desc + "</span></div>";
     }
   }
+
+  // ---------- the elements (B-098's triad; section added cycle 75) ----------
+  // The reference the gear affixes, runes, monster types and tier riders all
+  // quote — and the one system the codex never mentioned (B-054's lesson:
+  // the reference must cover every hidden system). Everything quotable IS
+  // data: the tier fractions come from TIERS, the bearers from MTYPES +
+  // BOSS_DEFS, the colors from the champion aura table (the rings the player
+  // already reads). The 75% cap and the 35% warden floor are prose keyed to
+  // recalcStats/hurtPlayer and wardenFrac() (js/bosses.js) — the codex's
+  // standing convention for inline constants.
+  const elemColor = (id) => {
+    const af = CHAMP_AFFIXES.find((a) => a.id === (id === "shock" ? "storm" : id));
+    return af ? af.color : "#e8e2d0";
+  };
+  const bearersOf = (e) => {
+    const out = [];
+    for (const k in MTYPES) if (MTYPES[k].elem === e) out.push(MTYPES[k].n);
+    for (const k in BOSS_DEFS) if (BOSS_DEFS[k].elem === e) out.push(BOSS_DEFS[k].name);
+    return out.join(", ");
+  };
+  h += cxHead("The Elements");
+  h += '<div class="cx-p">Every blow carries physical damage — and on the crueler tiers, elemental damage too. ' +
+    "The tier decides the share: on " + TIERS.torment.n + ", " + Math.round(TIERS.torment.elem * 100) +
+    "% of monster damage arrives elemental; on " + TIERS.hell.n + ", " + Math.round(TIERS.hell.elem * 100) +
+    "%; each Clock past Hell leans a little further. The wardens always lean (floor 35%) — the first boss " +
+    "teaches resistance. Resistance softens ONLY the elemental portion of a blow; Defense still answers the rest.</div>";
+  for (const em of [{ id: "fire", n: "Fire" }, { id: "frost", n: "Frost" }, { id: "shock", n: "Shock" }]) {
+    h += '<div class="cx-row"><span class="cx-glyph" style="color:' + elemColor(em.id) + '">✦</span>' +
+      '<span class="cx-name" style="color:' + elemColor(em.id) + '">' + em.n + "</span>" +
+      '<span class="cx-desc">Carried by ' + bearersOf(em.id) + " — answerable by " + em.n.toLowerCase() + " resistance.</span></div>";
+  }
+  h += '<div class="cx-p">Resist gear stacks across affixes, uniques and runes up to <b>75%</b>, the old ceiling — ' +
+    "on the hard tiers it IS the counter. The damage numbers teach the triad: cyan is frost, yellow is shock, " +
+    "orange is fire. And the name is the warning: Cinder Imps always chip with a little fire, even on Normal.</div>";
 
   // ---------- the tiers ----------
   // Names, multipliers and unlock hints all come from the TIERS table.

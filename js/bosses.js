@@ -46,6 +46,14 @@ const BOSS_DEFS = {
 // which boss guards which depth
 const BOSS_DEPTH = { 5: "whisperer", 10: "king" };
 
+// B-098/B-103: the warden's elemental fraction — ONE rule, every warden
+// damage path reads it: floor 0.35 on every tier (the first boss teaches
+// resistance before the hard tiers demand it), leaning further with the
+// tier and each Clock. The melee grasp and the whisper nova share it (the
+// nova orbs carried no element at all until B-103 — the frost warden's
+// signature attack landed unresisted, untinted and unattributed).
+const wardenFrac = () => Math.max(0.35, tierOf(GAME.tier).elem || 0);
+
 let bossZones = []; // ember-rain telegraphs (The Ashen King)
 
 // B-030: the warden's wake announcement — roar + banner + shake, ONE channel
@@ -234,8 +242,9 @@ function updateBossAI(m, dt, dun, P) {
         }
       } else {
         // B-098: wardens always lean elemental (floor 0.35) — the first boss
-        // teaches resistance before the hard tiers demand it
-        const bef = Math.max(0.35, tierOf(GAME.tier).elem || 0);
+        // teaches resistance before the hard tiers demand it. B-103: the
+        // shared wardenFrac() rule (the nova reads the same one).
+        const bef = wardenFrac();
         if (d < def.atkRange + 0.5) hurtPlayer(randInt(m.dmg[0], m.dmg[1]), m, def.elem || null, bef);
         let bs = null, bd = 1e9;
         const sr = def.atkRange + 0.5;
@@ -334,6 +343,11 @@ function bossReleaseCast(m, dun, P) {
       x: m.x, y: m.y, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5,
       r: 0.2, life: 2.4, dmg: def.novaDmg * tierOf(GAME.tier).dmg, from: "monster", // B-012b: the tier bites the nova too
       orb: true, color: def.glow,
+      // B-103: the nova IS the warden — it carries its element, the shared
+      // warden fraction (floor 0.35: the signature attack teaches resistance
+      // like the grasp does) and its owner (B-011 attribution — a nova death
+      // used to blame nobody, or the previous tracked hit).
+      owner: m, elem: def.elem || null, ef: wardenFrac(),
     });
   }
   burstParticles(m.x, m.y, def.glow, 24, 3);

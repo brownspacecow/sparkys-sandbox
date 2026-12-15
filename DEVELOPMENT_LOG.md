@@ -7658,3 +7658,191 @@ should confirm); B-099 monster elemental resistances (candidate — balance
 pass first); balance via death telemetry once real runs accumulate. The
 gate is now storage-isolated as well as mechanically covered — a clean
 harness for any future feature work.
+
+---
+
+## Cycle 75 — 2026-12-15 — B-103 + B-104 + B-105: the elements cluster's companion review — the warden's nova learns its element, the melee tint joins the shared rule, and the codex finally teaches the triad
+
+**Scope judgment (recorded):** the backlog table is entirely
+signal/hardware-gated (B-031/B-023b await playtest signal, B-020/B-063
+await hardware, B-099 gates on a balance pass that has no telemetry to
+build on yet), and the js-cluster review queue closed at cycle 67 — so
+this cycle ran the companion practice on the NEWEST system the queue
+never covered: **B-098's elemental damage & resistances** (cycle 71, the
+biggest cross-cutting change since the codex existed — items/world/
+monsters/bosses/ui/render surfaces, landed between review cycles and
+scrutinized since only by its own implementation battery + the B-100 gate
+counters). The peddler cluster (B-095) got a spot-check pass alongside —
+it has carried more post-land scrutiny (cycle 69 battery + cycle 72 soak
+rebuild + cycle 74 gate counters) and the spot-check found nothing new.
+
+**Audit method:** every damage path traced end-to-end — playerDamageRoll
+→ every cast site (strike/bolt/scatter/pierce/nova/pyre/shot/volley) →
+damageMonster opts → number tints → hit sparks; every monster/boss damage
+path → hurtPlayer split (melee, arrows, boss melee, nova, ember rain,
+storm zap, burn DoT); every UI consumer of the new stats (Attributes
+column, comparison tooltip, itemStatLines, gamble finds, tier cards,
+codex); the generation side (affix table, uniques, runes, socket merge,
+recalcStats caps).
+
+**Changed:**
+- **B-103 (js/bosses.js — game-side): the whisper nova learns its element.**
+  The warden's signature attack — 14 orbs, the highest-damage AoE in the
+  game — was the ONE monster damage path that carried no element: no
+  `elem`, no `ef`, no `owner`. Every sibling path has all three (boss
+  melee: def.elem + the 0.35 warden floor; rattler arrows: m.elem +
+  elemFracFor; ember rain: fire ≥ 50%; storm zap: shock 1; monster melee:
+  elemFracFor). Consequences, all reproduced: the frost warden's own nova
+  ignored frost resist (the B-098-designed counter did nothing against its
+  biggest hit), the number read red/physical on a frost boss (contradicting
+  the cyan-teaches-frost lesson at the game's readability climax), and a
+  nova death attributed to nobody — `hurtPlayer`'s `src` was undefined, so
+  `P.lastHurtBy` never updated and the ledger blamed the previous tracked
+  hit (or nothing; B-011's attribution contract broken for the boss).
+  Fix: the orbs now carry `owner: m, elem: def.elem || null, ef:
+  wardenFrac()` — and `wardenFrac()` (floor 0.35, tier+Clock lean) is
+  extracted as the ONE warden-element rule, read by BOTH the melee grasp
+  and the nova (the melee site's inline `Math.max(0.35, ...)` replaced —
+  the B-074/B-077 one-rule-one-place pattern). The rider still SPLITS,
+  never adds: totals unchanged, resistance only reduces, Normal's tuned
+  baseline keeps its recorded warden floor (the grasp was always 35% frost
+  on Normal — the nova now matches its own boss).
+- **B-104 (js/world.js — game-side): one damage-number tint rule.** The
+  melee and projectile number chains DISAGREED: melee tinted fire only
+  (`fire > 0 ? orange : bone : white`) — frost/shock gear read PLAIN WHITE
+  on swings, the most-used attack path in the game — while projectiles
+  tinted frost-first (cyan > yellow > silver/ember). Fix: `hitTint(crit,
+  fire, frost, shock, fallback)` — crit is king, then the teaching order
+  frost > shock > fire, then the caller's identity color (bone white,
+  arrow-silver, bolt-ember) — read by BOTH sites. The projectile site is a
+  pure refactor (identical reads by construction: bolts carry fire, arrows
+  don't); the melee site gains the frost/shock tints + one honesty detail:
+  `fireLit = sear || fire > 0` now feeds BOTH the burn flag and the tint —
+  Sear's unconditional ignite reads orange even on a pure-phys blade (it
+  burned; the number should say fire), and fire gear tints the choir's
+  blunt swings without giving them burn (the bone branch carries no fire
+  flag — recorded).
+- **B-105 (js/codex.js — prose-only): the codex teaches the triad.** The
+  reference screen whose premise is "never drift from the game" said
+  NOTHING about the element system B-098 added — the one hidden system
+  with no reference (B-054's lesson: the codex must cover every hidden
+  system). New "The Elements" section between Set Pieces and The Tiers,
+  data-driven wherever a table exists: tier fractions from TIERS
+  (45%/75% — the section reads the same numbers the menu cards do),
+  bearers from MTYPES + BOSS_DEFS (Fire: Husk, Cinder Imp, The Ashen King;
+  Frost: Rattler, The Whisperer Below; Shock: Gravebound Brute), colors
+  from the champion aura table (the rings the player already reads).
+  Prose covers the split mechanic (resist softens ONLY the elemental
+  portion; Defense answers the rest), the 75% cap (keyed to
+  recalcStats/hurtPlayer — the standing convention for inline constants),
+  the warden 35% floor (keyed to wardenFrac), the number-tint lesson
+  (cyan/yellow/orange), and the Cinder Imp chip ("the name is the
+  warning"). The champion aura texts gained their resist lines: fire
+  ("fire resist softens it"), storm ("fully resistible shock") — B-098's
+  own recorded line, "the ring you can read is the ring you can resist."
+
+**Why:** B-103 is a real consistency gap on the game's readability climax
+(the first boss's signature attack ignoring the resistance system built
+around it) with a broken telemetry attribution beside it. B-104 closes a
+read divergence on the most-used attack path — the element lesson broke
+exactly where players spend the most time. B-105 closes the reference gap
+for the newest core system. All three are the companion practice's target
+class: the B-074/B-077/B-079 divergence pattern in the newest code.
+
+**Results (0 JS errors everywhere, probes + gates):**
+- `node --check` clean, 18/18 files.
+- **B-103 HEAD pre-fix repro (the pre-fix build, served separately):**
+  spawnBoss(whisperer) + bossReleaseCast → 14 orbs, ALL with
+  `elem: MISSING, ef: MISSING, owner: MISSING`, attribution would fail —
+  the wart is real on HEAD, not theoretical.
+- **B-103 WT flip:** orbs carry `elem: "frost", ef: 0.35` (the warden
+  floor at Normal tier), `owner === boss`; live orb hit at 0% resFrost:
+  taken 10, number CYAN (#9fd8ff), `P.lastHurtBy === boss`; at 75%
+  resFrost: taken 7 — the exact hand-computed split (6.5 phys + 3.5 × 0.25
+  = 7.375 → 7). The designed counter now works against the signature
+  attack, end-to-end, through the real projectile hit path.
+- **B-104 melee cases (controlled fake monster, atomic probes):** frost
+  gear → cyan (HEAD: white); no gear → white identity kept; fire gear →
+  orange + burnT 2 (the burn flag rides); shock gear → yellow (HEAD:
+  white); frost+fire → cyan (teaching order) + burn kept; crit → gold
+  (crit stays king over everything). 6/6 hitTint unit cases exact.
+- **B-104 projectile parity:** bolt no-gear → ember orange (HEAD-identical),
+  bolt + frost → cyan, bolt crit → gold + crit flag; arrow no-gear →
+  silver (HEAD-identical), arrow + frost (flag = roll.frost > 0, the
+  fireShot contract) → cyan. The refactor changed nothing at the
+  projectile site by construction; the arrow/fire-gear edge is recorded
+  below (KNOWN_ISSUES watch).
+- **B-105 codex live:** section present between Set Pieces and The Tiers
+  (DOM order check exact); 45%/75% fractions render from TIERS; all three
+  bearer lists exact; aura texts carry the resist lines; tier cards +
+  tier rows byte-identical; screenshot vision-clean (colored ✦ glyphs, no
+  tofu, no clipping).
+- **Standing gate 3/3 PASS** (the fix build, sequential, B-102 isolation):
+  - A promote=3&8min — 28,800 steps, 0 errors, 0 warns, crowns 3, clears
+    3, descents 4, pv 1 / g 0 / sv 2, elemHitsTaken 113, storageRestored
+    true.
+  - B daily=1&4min — 14,401 steps, 0 errors, 0 warns, pv 1 / g 1 / sv 1,
+    elemHitsTaken 1 / elemDealt 26, booted tier normal after gate A's
+    forced promotions (the B-102 flip holds), storageRestored true.
+  - C defaults&30min — 108,000 steps, 0 errors, 27 descents, depth 10,
+    **2 organic NG+ promotions** (torment @668 s, hell @1243 s — the
+    recorded non-stall info lines), pv 6 / g 6 / sv 6, elemHitsTaken 187 /
+    elemDealt 1235 / resDrops 12 / maxRes 52 — all three gate-required
+    res-path counters > 0. maxRes 52 this run (cycle 74's 75): the bot's
+    gear rolled cooler — the counters are the criterion, not the cap.
+    elemHitsTaken 187 vs cycle 74's 145: part of the rise is the nova
+    orbs now counting (whisperer-floor orb hits are real elemental hits
+    since B-103) — the expected shift, not a regression.
+- Normal-page smoke: `Soak` undefined without `?soak`, run starts via
+  #btn-descend, `wardenFrac`/`hitTint` present, 0 probe errors; run +
+  codex screenshots vision-clean (depth-1 catacombs, HUD intact; the
+  Elements section rendering exact).
+
+**Recorded judgment calls / findings:**
+- **Arrow + fire gear reads silver (KNOWN_ISSUES watch, not fixed):** the
+  arrow projectile carries `fire: false` (identity — ranger arrows never
+  burn) and the GEAR's fire damage rides unflagged inside the mixed
+  total, so a fire-gear-only Duskshot arrow tints silver, not orange.
+  Tinting it would need a new per-projectile flag for a cosmetic edge
+  (ranger + fire gear + no frost/shock gear); the common case keeps the
+  silver identity. The lever is the fireShot/castVolley push sites +
+  hitTint's flag set if playtests ever flag it.
+- **The burn DoT's resist softening is computed at application**
+  (monsters.js aura tick: `(1 - resFire/100)` baked into burnDps when the
+  ring sets it) — equipping resist gear mid-ring updates it (the ring
+  re-applies every frame via Math.max); a lingering DoT after leaving the
+  ring keeps the resist it was applied under. Recorded as correct (the
+  DoT was applied under that resist), no action.
+- **The hurtPlayer defRed-on-elem-part question audited CLEAN:** Defense
+  reduces the elemental portion too (`elemPart * defRed * (1 - res)`) —
+  cycle 71's verified numbers (def 60: 100 @ 75% frac → 22) bake it in;
+  Defense is generic reduction, resist is element-specific, they stack.
+  Not a wart; recorded so it is not re-flagged.
+- **The unique bonus affix's unfiltered `pick(AFFIXES)` is safe by
+  arithmetic:** the branch only runs at depth ≥ 4, where every affix's
+  minDepth (≤ 4) is met — no new-affix leak; recorded, not touched.
+- **The peddler spot-check (B-095) came back clean:** gambleCost formula
+  ((25 + depth×15) × tier.gold), pity (≥9 → guaranteed rare; reset on
+  rare/unique/set or the pity coin; dry-streak ++), finds cap 6,
+  identified reveal, open/close state guards (B-101's close funnels ride
+  them), steering-cancel hygiene (B-053/B-095 conventions) — all
+  consistent with the recorded design. No full re-review warranted
+  (cycle 69 battery + cycle 72 soak rebuild + cycle 74 gate counters
+  already cover it).
+- **Harness lessons (this session):** (1) the "frames dead" false
+  negative — a mana heartbeat probe reads DEAD when mp is already at
+  max (regen caps) AND when the state is 'inv' (updatePlayer gated);
+  drain mp or step frames manually (`window.__step` driving the global
+  `frame(t)` — the soak's own technique) before concluding rAF is
+  paused. (2) Tab/I/click probes read one frame behind when keys are
+  dispatched synchronously — dispatch, step/dispatch-wait, THEN read.
+  (3) The harness page may not appear on the CDP /json/list endpoint
+  (separate instance) — bringToFront/json-list checks are not proof of
+  tab state; the page's own globals are.
+
+**Next priorities:** real-device pass (the standing next-evidence source);
+B-099 monster elemental resistances (candidate — still gates on a balance
+pass; the elements cluster is now review-clean, so a future B-099 starts
+from verified footing); balance via death telemetry once real runs
+accumulate; the arrow/fire-gear tint watch if playtests flag it.
+

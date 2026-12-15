@@ -5,6 +5,17 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] A Duskshot arrow carrying GEAR fire damage tints silver, not orange
+  (cycle 75, B-104 audit) — the arrow projectile carries `fire: false`
+  (identity: ranger arrows never burn) and the gear's fire rolls ride
+  unflagged inside the mixed damage total, so the number-tint rule
+  (`hitTint`, js/world.js) cannot see the fire. Cosmetic edge only: it
+  needs ranger + fire gear + NO frost/shock gear to surface, and the
+  common no-element arrow keeps its recorded silver identity (B-025).
+  Fixing it would add a per-projectile tint flag at the fireShot/castVolley
+  push sites — recorded as a judgment call, not chased. The frost/shock
+  tints ride arrows correctly (the flags exist), and the melee/bolt paths
+  are fully tinted since B-104.
 - [low] The transient DEPTH banner crosses the boss-bar band on phones
   while it fades (cycle 68) — `#banner` sits at top:17% (wrapping to two
   lines ≤490px) and the boss bar at top:100px: waking a warden within the

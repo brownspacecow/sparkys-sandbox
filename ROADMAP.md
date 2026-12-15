@@ -339,6 +339,24 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       every `emberfall.*` key per run — sequential gates can no longer
       contaminate each other; gate B booted normal tier where cycle 73's
       inherited hell); gate 3/3 PASS with the NPC counters unharmed.
+      Cycle 75 ran the companion practice on the elements cluster —
+      B-098 (cycle 71), the newest big system the closed review queue
+      never covered — and found three warts: B-103 (the whisper nova —
+      the frost warden's signature attack — was the ONE monster damage
+      path carrying no element: it ignored frost resist, read
+      red/physical, and attributed nova deaths to nobody; the orbs now
+      ride `owner/elem/ef` from a shared `wardenFrac()` rule, HEAD-
+      reproduced and flipped live: 75% resFrost takes exactly 7 of 10),
+      B-104 (the melee and projectile number-tint chains disagreed —
+      frost/shock gear read PLAIN WHITE on swings; one `hitTint()` rule
+      now serves both, the projectile site a proven pure refactor), and
+      B-105 (the codex said nothing about the element system — a new
+      "The Elements" section, data-driven from TIERS/MTYPES/BOSS_DEFS/
+      the aura colors, closes the B-054-class reference gap). The
+      peddler spot-check came back clean; gate 3/3 PASS (C: 108k steps,
+      2 organic promotions, res-path counters all > 0). The elements
+      cluster is review-clean — a future B-099 starts from verified
+      footing.
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

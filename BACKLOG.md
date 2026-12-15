@@ -13,10 +13,25 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 6 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
 | 7 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 | 8 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
-| 9 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion | todo (candidate — balance pass ahead) |
+| 9 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion. The elements cluster is review-clean since cycle 75 (B-103/B-104/B-105) — the footing is verified; the gate still waits on a balance pass (no real-run telemetry yet) | todo (candidate — balance pass ahead) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 75 ran the companion practice on the elements cluster — B-098
+(cycle 71), the newest big system and the one the closed review queue
+never covered — and the peddler spot-check alongside (clean): B-103 (the
+whisper nova was the ONE monster damage path with no element — the frost
+warden's signature attack ignored frost resist, read red/physical, and
+attributed nova deaths to nobody; now `owner/elem/ef` ride the orbs from
+the shared `wardenFrac()` rule, HEAD-reproduced and flipped live: 75%
+resFrost takes exactly 7 of 10), B-104 (the melee and projectile
+number-tint chains disagreed — frost/shock gear read PLAIN WHITE on
+swings; one `hitTint()` rule now serves both, projectile site a proven
+pure refactor), B-105 (the codex said nothing about the element system —
+new "The Elements" section, data-driven from TIERS/MTYPES/BOSS_DEFS/aura
+colors). Gate 3/3 PASS (C: 108k steps, 2 organic promotions, pv/g/sv
+6/6/6, res-path counters all > 0). The elements cluster is now
+review-clean — a future B-099 starts from verified footing.
 Cycle 74 verified the two active KNOWN_ISSUES items that carry recorded
 levers instead of manufacturing scope (the cycle-68 pattern, the backlog
 being signal/hardware-gated): B-101 — the depth transition now closes any
@@ -384,6 +399,48 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
 
+- **B-103 + B-104 + B-105 (cycle 75): the elements cluster's companion
+  review — the newest system the closed review queue never covered.**
+  B-098 (cycle 71) was the biggest cross-cutting change since the codex
+  existed; the companion practice traced every damage path and every UI
+  consumer end-to-end and found three warts. **B-103 (js/bosses.js):**
+  the whisper nova — the frost warden's signature attack, the game's
+  highest-damage AoE — was the ONE monster damage path carrying no
+  element (`elem`/`ef`/`owner` all missing: HEAD-reproduced, 14/14 orbs):
+  frost resist (the designed counter) did nothing against it, the number
+  read red/physical on a frost boss, and a nova death attributed to nobody
+  (B-011's ledger contract broken for the boss). Fix: the orbs carry
+  `owner/elem/ef` from a new `wardenFrac()` (floor 0.35 + tier/Clock lean)
+  — the ONE warden-element rule, now read by BOTH the melee grasp and the
+  nova (the melee site's inline expression replaced). The rider still
+  splits, never adds; live flip: orb hit at 75% resFrost takes exactly 7
+  of 10 (the hand-computed split), cyan number, `lastHurtBy === boss`.
+  **B-104 (js/world.js):** the melee and projectile number-tint chains
+  disagreed — melee tinted fire ONLY (frost/shock gear read PLAIN WHITE on
+  swings, the most-used attack path) while projectiles tinted frost-first.
+  Fix: one `hitTint()` rule (crit king > frost > shock > fire > identity
+  color) read by both sites; the projectile site is a proven pure refactor
+  (bolt/arrow reads HEAD-identical without gear), the melee site gains the
+  missing tints + Sear's unconditional ignite now reads orange (one fire
+  flag feeds burn and tint). 6/6 melee cases + 6/6 unit cases + 5/5
+  projectile cases exact. **B-105 (js/codex.js, prose-only):** the codex —
+  the reference that "never drifts from the game" — said NOTHING about the
+  element system (B-054's lesson): new "The Elements" section (tier
+  fractions from TIERS, bearers from MTYPES + BOSS_DEFS, colors from the
+  aura table — data-driven wherever a table exists), covering the split
+  mechanic, the 75% cap, the warden floor, the number-tint lesson and the
+  Cinder Imp chip; the fire/storm aura texts gained their resist lines.
+  The peddler cluster got a spot-check alongside — clean, no re-review
+  warranted. Judgments recorded: arrow + fire gear reads silver (watch
+  item — needs a new projectile flag for a cosmetic edge); the burn DoT's
+  resist softening at application is correct; defRed-on-elem-part is
+  intended (cycle 71's verified numbers bake it in); the unique bonus
+  affix's unfiltered pick is safe by arithmetic. Standing gate 3/3 PASS
+  (A: crowns 3, elemHitsTaken 113; B: pv/g/sv 1/1/1, normal tier boot;
+  C: 108k steps, depth 10, 2 organic promotions, pv/g/sv 6/6/6,
+  elemHitsTaken 187 / resDrops 12 / maxRes 52 — the rise in
+  elemHitsTaken is partly the nova orbs now counting, expected). See
+  DEVELOPMENT_LOG cycle 75.
 - **B-101 (cycle 74): the depth transition closes any NPC panel that
   opened during its window.** The cycle-72 recorded race, via the
   recorded "loadDepth closes any NPC panel" lever: `openShop`/`openGamble`

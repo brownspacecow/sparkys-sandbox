@@ -254,6 +254,18 @@ function playerDamageRoll() {
   return { total: dmg + fire + frost + shock, phys: dmg, fire, frost, shock, crit };
 }
 
+// B-104: the ONE damage-number tint rule — crit is king; otherwise the
+// element the hit carries, in the teaching order frost > shock > fire
+// (cyan means frost, yellow means shock, orange means fire — the lesson
+// hurtPlayer's own numbers teach); otherwise the caller's identity color
+// (bone, arrow-silver, bolt-ember). The melee and projectile chains used
+// to DISAGREE: melee tinted fire only — frost/shock gear read plain white
+// on swings — while projectiles tinted frost first (two consumers of one
+// read; the B-074/B-077/B-079 class). Number colors are the B-098 ones.
+function hitTint(crit, fire, frost, shock, fallback) {
+  return crit ? "#ffe14d" : frost ? "#9fd8ff" : shock ? "#fff2a0" : fire ? "#ff9a4d" : fallback;
+}
+
 function tryStrike(dun) {
   if (P.attackCd > 0 || !P.alive) return false;
   const isBone = GAME.classId === "bone"; // B-003: Bone Choir flanks with blunt bone damage
@@ -282,6 +294,11 @@ function tryStrike(dun) {
     if (!cleave && dot < arcCos) continue; // B-009 Cleave: the sweep is a full circle
     const roll = playerDamageRoll();
     const fire = sear ? Math.round(roll.fire * 1.5) : roll.fire; // B-009 Sear
+    // B-104: one fire flag for BOTH masters — the Emberblade's burn (opts)
+    // and the number's tint (hitTint). Sear ignites unconditionally (it is
+    // the fire-identity form); fire gear tints even on the choir's blunt
+    // swings (the bone branch simply carries no burn flag).
+    const fireLit = sear || fire > 0;
     let phys = roll.total - roll.fire;
     if (crack) phys = Math.round(phys * 1.6); // B-019 Skull Crack: the staff lands like a siege hammer
     const dealt = phys + fire;
@@ -290,9 +307,9 @@ function tryStrike(dun) {
       ? { crit: roll.crit, frost: roll.frost > 0, shock: roll.shock > 0 } // no burn DoT — the choir does blunt damage (B-098: frost/shock still ride the staff as element flags)
       // B-009 Sear ignites unconditionally — it is the fire-identity form and
       // its burns must read true even on a pure-phys blade (fire=0 roll)
-      : { crit: roll.crit, fire: sear || fire > 0, frost: roll.frost > 0, shock: roll.shock > 0, burnDps: (2 + P.level * 0.5) * (sear ? 2 : 1) });
+      : { crit: roll.crit, fire: fireLit, frost: roll.frost > 0, shock: roll.shock > 0, burnDps: (2 + P.level * 0.5) * (sear ? 2 : 1) });
     addText(m.x, m.y - m.r - 0.35, String(dealt),
-      roll.crit ? "#ffe14d" : fire > 0 ? "#ff9a4d" : isBone ? "#d8d2b8" : "#e8e2d0", roll.crit);
+      hitTint(roll.crit, fireLit, roll.frost > 0, roll.shock > 0, isBone ? "#d8d2b8" : "#e8e2d0"), roll.crit);
     if (P.stats.lifesteal > 0) {
       const heal = Math.max(1, Math.round(dealt * P.stats.lifesteal / 100));
       P.hp = Math.min(P.stats.maxHp, P.hp + heal);
@@ -724,8 +741,11 @@ function updateProjectiles(dt, dun) {
           damageMonster(m, b.dmg, { fire: b.fire, frost: b.frost, shock: b.shock, burnDps: 2 + P.level * 0.4, crit: b.crit });
           // B-025: arrows read silver (gold on crit); fire bolts keep their ember orange
           // B-098: frost/shock gear tints the number (crit stays king)
+          // B-104: the shared hitTint rule — identical reads here by
+          // construction (bolts carry fire, arrows don't; the fallback is
+          // the arrow's silver / the bolt's ember), one rule with melee.
           addText(m.x, m.y - m.r - 0.35, String(b.dmg),
-            b.crit ? "#ffe14d" : b.frost ? "#9fd8ff" : b.shock ? "#fff2a0" : b.arrow ? "#cfe0f0" : "#ff9a4d", !!b.crit);
+            hitTint(b.crit, b.fire, b.frost, b.shock, b.arrow ? "#cfe0f0" : "#ff9a4d"), !!b.crit);
           if (b.kb) { // B-025: heavy arrows shove — away from the bow
             const kd = Math.hypot(m.x - P.x, m.y - P.y) || 1;
             m.vx += ((m.x - P.x) / kd) * b.kb;
