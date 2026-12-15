@@ -35,6 +35,17 @@
 //    player elemental hits dealt, resist gear that dropped AND entered the
 //    pack, and the highest resist actually worn — the stacking mechanic's
 //    end-to-end proof. The wraps never change what they call through to.
+//  - B-106: the inventory/shop management funnels get the same treatment —
+//    count-only wraps of the six manageInventory/manageShop sites
+//    (identifyItem / socketRuneOnItem / equipFromInv / dropFromInv /
+//    buyShopItem / salvageShopItem) with tries + honest successes, plus
+//    per-step fuel samples (max runes held / max scrolls held). The bot
+//    ran these paths since cycle 40 and the gate NEVER measured them —
+//    the cycle-72 dead-branch discipline applied to the loot-management
+//    half of the bot (the NPC half got measured in cycle 72; this is the
+//    other half). Successes are end-to-end honest: identify counts only
+//    when the scroll actually spent, socket only on the true return,
+//    equip/drop only when the item actually LEFT the pack.
 //  - B-102: per-run storage isolation — every emberfall.* key is snapshot
 //    at start and restored at finish, so sequential gates in one browser
 //    profile cannot contaminate each other (cycle 73's recorded finding).
@@ -86,6 +97,21 @@ window.Soak = (function () {
     elemDealt: 0,         // B-100: player elemental damage events (fire/frost/shock flags on damageMonster)
     resDrops: 0,          // B-100: resist-affix gear that entered the pack (drop -> pickup end-to-end)
     maxRes: 0,            // B-100: highest single-element resist observed on P.stats
+    invIdentTries: 0,     // B-106: identifyItem calls (the bot's manageInventory site)
+    identifies: 0,        // B-106: identifies that actually spent a scroll
+    gearPicks: 0,         // B-106: ANY gear that left the ground into the pack (demand-side supply)
+    socketTries: 0,       // B-106: socketRuneOnItem calls
+    sockets: 0,           // B-106: runes actually seated (true return)
+    equipTries: 0,        // B-106: equipFromInv calls
+    equips: 0,            // B-106: items that actually left the pack for a slot
+    dropTries: 0,         // B-106: dropFromInv calls (declutter + the B-084 scatter)
+    drops: 0,             // B-106: items that actually left the pack
+    buyTries: 0,          // B-106: buyShopItem calls (manageShop at the shrine)
+    buys: 0,              // B-106: purchases that actually charged gold
+    salvageTries: 0,      // B-106: salvageShopItem calls
+    salvages: 0,          // B-106: salvage payouts that actually landed
+    maxRunesHeld: 0,      // B-106: highest total rune-pouch count observed (fuel supply)
+    maxScrollsHeld: 0,    // B-106: highest scroll count observed (fuel supply)
     audioInit: "not-attempted",
     storageRestored: "n/a", // B-102: true = the run's emberfall.* residue was unwound at finish
   };
@@ -149,8 +175,10 @@ window.Soak = (function () {
   function resetBot() {
     B = {
       targetT: 0, skillT: 0, wanderT: 0, descendT: 0, invT: 8, mapT: 12, shopT: 6,
-      peddlerT: 6, npcHold: 0, gambleDwell: 0, gambleSeen: false, shopSeen: false, // B-096
+      peddlerT: 6, errandT: 4, npcHold: 0, gambleDwell: 0, gambleSeen: false, shopSeen: false, // B-096 / B-106 (errand: later than the NPC timers — a contested floor keeps NPC priority)
       npcSeen: {}, // B-096: depth -> visited flags — one visit per NPC per floor per run (cleared on a promotion's depth reset)
+      clearedSince: null, // B-106: sim time the floor cleared (null = not cleared); the loot window's anchor
+      errandTarget: null, // B-106: the fuel ground item the errand walk is bound for (arrival-release signal)
       invDwell: 0, shopDwell: 0, deadT: 0,
       lastDepth: GAME.depth, lastKills: P.kills, progressT: 0, progressLock: false,
     };
@@ -206,6 +234,22 @@ window.Soak = (function () {
       // descending. On cleared floors the bot's job is loot + descend;
       // wandering there only fights the stair order.)
       const floorCleared = !monsters.some((m) => !m.dead);
+      // B-106: the LOOT WINDOW — a cleared floor gets 10 sim-seconds of loot
+      // before the descend branch re-issues stair orders. Measured (cycle 76,
+      // 6-min promote=3 sweep): the descend branch's 1.0 s cadence won every
+      // race against the loot branch's 1.2 s, so the bot's cleared-floor
+      // window was a few seconds — the pack stayed near-empty (2 identifies,
+      // 1 equip, 0 drops in six minutes), which starved the demand side of
+      // the rune loop (no socketed gear in the pack to seat held runes into:
+      // maxRunesHeld 1 with socketTries 0) and left the gear-heavy paths
+      // (socket/equip/drop/salvage variety) unexercised. The window is
+      // TIME-BOXED — descend resumes unconditionally after it, so it cannot
+      // stall a floor (the B-046/B-068 lesson: every parked branch here is
+      // bounded). clearedSince resets when the floor re-fills (a summon wave
+      // re-opens the fight; the window re-arms when it clears again).
+      if (floorCleared) { if (B.clearedSince === null) B.clearedSince = simNow; }
+      else B.clearedSince = null;
+      const lootWindowOpen = B.clearedSince !== null && (simNow - B.clearedSince) < 10000;
 
       // --- hunting: keep a live target; the real target AI chases + swings ---
       B.targetT -= DT;
@@ -237,7 +281,7 @@ window.Soak = (function () {
       B.descendT -= DT;
       if (B.descendT <= 0 && GAME.dun && GAME.dun.stairs) {
         B.descendT = 1.0;
-        if (floorCleared && B.npcHold <= 0) { // B-096: an NPC detour in flight owns the path
+        if (floorCleared && B.npcHold <= 0 && !lootWindowOpen) { // B-096: an NPC detour in flight owns the path; B-106: the cleared-floor loot window owns it first
           const sh = GAME.dun.stairs;
           if (tileTypeAt(GAME.dun, Math.floor(P.x), Math.floor(P.y)) === T.STAIRS_DOWN) {
             tryDescend();
@@ -249,8 +293,16 @@ window.Soak = (function () {
       }
 
       // --- loot + wander (only when no target is locked) ---
+      // B-106: on a CLEARED floor the loot branch owns the window and the
+      // window owns it — once the window closes, descend takes the floor and
+      // no more gear orders can overwrite the stair path. The ungated version
+      // was the cycle-76 v=2 stall-warn mechanism (a successful gear pickup —
+      // unlike B-068's refused ones — still overwrote the stair path every
+      // 1.2 s, so a gear-rich cleared floor could defer the descent
+      // indefinitely; the watchdog's 90 s kill/depth clock caught it once).
+      // Live floors keep the old behavior (loot between fights).
       B.wanderT -= DT;
-      if (B.wanderT <= 0 && !P.target) {
+      if (B.wanderT <= 0 && !P.target && (lootWindowOpen || !floorCleared)) {
         B.wanderT = 1.2;
         let bestG = null, bd = 64; // 8 tiles
         for (const g of groundItems) {
@@ -333,6 +385,55 @@ window.Soak = (function () {
         } else {
           const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(ped.x), Math.floor(ped.y));
           if (path.length) { P.target = null; P.pickupItem = null; P.descendOnArrival = false; P.shopWalk = false; P.path = path; P.peddlerWalk = true; B.npcHold = holdFor(path); }
+        }
+      }
+
+      // --- B-106: the errand — deliberately fetch rune/scroll FUEL, the
+      // supply the manageInventory branch consumes. Measured DEAD (cycle 76,
+      // 6-min promote=3 sweep): runes drop at 4%/kill but the bot NEVER
+      // walked over one (maxRunesHeld 0 across the whole sweep) — walk-over
+      // pickup is incidental (0.45-tile radius; the bot paths to monsters,
+      // stairs and gear, never to fuel), so socketTries sat at 0 and the
+      // rune-attunement loop (B-009/B-019 variants, B-055's cd overlay) had
+      // zero soak coverage. The contract mirrors the NPC branches exactly:
+      // cleared-floor-gated (the target branch kills walks on live floors —
+      // cycle 72), B.npcHold parks descend/loot while the walk is in flight,
+      // holdFor scales with the path, ONE errand per floor per run (the
+      // B-096 camping cap). Scroll supply rides the same walk (the nearest
+      // fuel of either kind); arrival is walk-over by construction — the
+      // path ends on the fuel's own tile and updateGround's 0.45-tile radius
+      // claims it. An unreachable/failed errand simply spends the cap.
+      // B-106 sequencing: the errand fires AFTER the loot window closes
+      // (!lootWindowOpen) — its hold parks the loot branch for up to 30 s,
+      // and an errand fired inside the window would eat it whole (the v=3
+      // measurement: window + errand on the same floor left gearPicks 0).
+      // The cleared-floor sequence is now: loot window -> errand -> descend,
+      // every step bounded.
+      B.errandT -= DT;
+      // B-106: errand arrival — the NPC branches release the hold on their
+      // state entry; an errand has none, so the ground/arrival state IS the
+      // signal: the fuel left the ground (walk-over claimed it) or the path
+      // ran out (arrived; a near-miss just fails the errand) -> release.
+      // The hold decays unconditionally every step regardless (<= 30 s cap),
+      // so a release is an optimization, never a correctness dependency.
+      if (B.errandTarget) {
+        if (groundItems.indexOf(B.errandTarget) < 0 || !P.path.length) { B.errandTarget = null; B.npcHold = 0; }
+      }
+      if (B.errandT <= 0 && floorCleared && !P.target && B.npcHold <= 0 && !P.pickupItem && !lootWindowOpen) {
+        B.errandT = 20;
+        const eKey = "e" + GAME.depth;
+        if (!B.npcSeen[eKey]) {
+          B.npcSeen[eKey] = true;
+          let bestE = null, beD = 144; // 12 tiles
+          for (const g of groundItems) {
+            if (g.kind !== "rune" && g.kind !== "scroll") continue;
+            const d = dist2(g.x, g.y, P.x, P.y);
+            if (d < beD) { beD = d; bestE = g; }
+          }
+          if (bestE) {
+            const path = findPath(GAME.dun, Math.floor(P.x), Math.floor(P.y), Math.floor(bestE.x), Math.floor(bestE.y));
+            if (path.length) { P.target = null; P.descendOnArrival = false; P.shopWalk = false; P.peddlerWalk = false; P.path = path; B.npcHold = holdFor(path); B.errandTarget = bestE; }
+          }
         }
       }
 
@@ -485,6 +586,16 @@ window.Soak = (function () {
     if (P.stats.resFire > S.maxRes) S.maxRes = P.stats.resFire;
     if (P.stats.resFrost > S.maxRes) S.maxRes = P.stats.resFrost;
     if (P.stats.resShock > S.maxRes) S.maxRes = P.stats.resShock;
+    // B-106: fuel supply samples — did runes/scrolls ever REACH the pouch at
+    // all? The tries counters answer "did the bot try"; these answer "was
+    // there anything to try with" (a socketTries 0 with maxRunesHeld 0 is a
+    // supply gap; with maxRunesHeld > 0 it is a demand/socket gap).
+    {
+      let rt = 0;
+      for (const k in P.runes) rt += P.runes[k];
+      if (rt > S.maxRunesHeld) S.maxRunesHeld = rt;
+      if (P.scrolls > S.maxScrollsHeld) S.maxScrollsHeld = P.scrolls;
+    }
     // stuck watchdog: one warn per episode
     if (!B.progressLock && B.progressT > 90 && GAME.state === "playing" && P.alive) {
       B.progressLock = true;
@@ -577,6 +688,12 @@ window.Soak = (function () {
       hurtPlayer: window.hurtPlayer,
       damageMonster: window.damageMonster,
       pickupGroundItem: window.pickupGroundItem,
+      identifyItem: window.identifyItem,       // B-106
+      socketRuneOnItem: window.socketRuneOnItem, // B-106
+      equipFromInv: window.equipFromInv,       // B-106
+      dropFromInv: window.dropFromInv,         // B-106
+      buyShopItem: window.buyShopItem,         // B-106
+      salvageShopItem: window.salvageShopItem, // B-106
       consoleError: console.error,
       onError: null, onRejection: null,
     };
@@ -618,9 +735,57 @@ window.Soak = (function () {
     };
     window.pickupGroundItem = function (g) {
       const r = orig.pickupGroundItem.apply(null, arguments);
-      if (g && g.kind === "item" && g.item && g.item.stats &&
-        (g.item.stats.resFire || g.item.stats.resFrost || g.item.stats.resShock) &&
-        groundItems.indexOf(g) < 0) S.resDrops++;
+      if (g && g.kind === "item" && groundItems.indexOf(g) < 0) {
+        S.gearPicks++; // B-106: ANY gear that left the ground into the pack (demand-side supply)
+        if (g.item && g.item.stats &&
+          (g.item.stats.resFire || g.item.stats.resFrost || g.item.stats.resShock)) S.resDrops++;
+      }
+      return r;
+    };
+    // B-106: the inventory/shop management wraps — count-only, the calls
+    // pass through untouched. Tries prove the bot's manageInventory/
+    // manageShop sites RUN; successes prove the GAME accepted the operation
+    // (the honest end-to-end signal — a refused identify/socket/buy leaves
+    // no trace otherwise). identify: the scroll actually spent; socket: the
+    // true return; equip/drop: the item actually left the pack; buy/salvage:
+    // the true returns (both gold-charging).
+    window.identifyItem = function (i) {
+      S.invIdentTries++;
+      const s0 = P.scrolls;
+      const r = orig.identifyItem.apply(null, arguments);
+      if (P.scrolls < s0) S.identifies++;
+      return r;
+    };
+    window.socketRuneOnItem = function (i, runeId) {
+      S.socketTries++;
+      const r = orig.socketRuneOnItem.apply(null, arguments);
+      if (r === true) S.sockets++;
+      return r;
+    };
+    window.equipFromInv = function (i) {
+      S.equipTries++;
+      const it = P.inv[i];
+      const r = orig.equipFromInv.apply(null, arguments);
+      if (it && P.inv.indexOf(it) < 0) S.equips++;
+      return r;
+    };
+    window.dropFromInv = function (i) {
+      S.dropTries++;
+      const it = P.inv[i];
+      const r = orig.dropFromInv.apply(null, arguments);
+      if (it && P.inv.indexOf(it) < 0) S.drops++;
+      return r;
+    };
+    window.buyShopItem = function (id) {
+      S.buyTries++;
+      const r = orig.buyShopItem.apply(null, arguments);
+      if (r === true) S.buys++;
+      return r;
+    };
+    window.salvageShopItem = function (id) {
+      S.salvageTries++;
+      const r = orig.salvageShopItem.apply(null, arguments);
+      if (r === true) S.salvages++;
       return r;
     };
     console.error = function () {
@@ -646,6 +811,12 @@ window.Soak = (function () {
     window.hurtPlayer = orig.hurtPlayer;
     window.damageMonster = orig.damageMonster;
     window.pickupGroundItem = orig.pickupGroundItem;
+    window.identifyItem = orig.identifyItem;               // B-106
+    window.socketRuneOnItem = orig.socketRuneOnItem;       // B-106
+    window.equipFromInv = orig.equipFromInv;               // B-106
+    window.dropFromInv = orig.dropFromInv;                 // B-106
+    window.buyShopItem = orig.buyShopItem;                 // B-106
+    window.salvageShopItem = orig.salvageShopItem;         // B-106
     console.error = orig.consoleError;
     if (orig.onError) window.removeEventListener("error", orig.onError);
     if (orig.onRejection) window.removeEventListener("unhandledrejection", orig.onRejection);
@@ -696,6 +867,11 @@ window.Soak = (function () {
     S.maxCrowns = 0; S.maxClears = 0; // B-045
     S.peddlerVisits = 0; S.gambles = 0; S.shrineVisits = 0; // B-096
     S.elemHitsTaken = 0; S.elemDealt = 0; S.resDrops = 0; S.maxRes = 0; // B-100
+    S.invIdentTries = 0; S.identifies = 0; S.socketTries = 0; S.sockets = 0; // B-106
+    S.gearPicks = 0;
+    S.equipTries = 0; S.equips = 0; S.dropTries = 0; S.drops = 0; // B-106
+    S.buyTries = 0; S.buys = 0; S.salvageTries = 0; S.salvages = 0; // B-106
+    S.maxRunesHeld = 0; S.maxScrollsHeld = 0; // B-106
     S.storageRestored = "n/a"; // B-102: set at finish
     deathShown = false; victoryShown = false; renderCount = 0;
     installOverrides();
@@ -742,6 +918,18 @@ window.Soak = (function () {
       elemDealt: S.elemDealt,         // B-100: >0 = player elemental damage events (gear-dependent by design)
       resDrops: S.resDrops,           // B-100: >0 = resist-affix gear dropped AND entered the pack
       maxRes: S.maxRes,               // B-100: the highest single-element resist the player wore
+      // B-106: the inventory/shop management funnels — tries prove the bot's
+      // sites run, successes prove the game accepted them; the max*Held
+      // samples separate a supply gap (no fuel ever reached the pouch) from
+      // a demand gap (fuel held, never consumed).
+      invIdentTries: S.invIdentTries, identifies: S.identifies,
+      gearPicks: S.gearPicks,
+      socketTries: S.socketTries, sockets: S.sockets,
+      equipTries: S.equipTries, equips: S.equips,
+      dropTries: S.dropTries, drops: S.drops,
+      buyTries: S.buyTries, buys: S.buys,
+      salvageTries: S.salvageTries, salvages: S.salvages,
+      maxRunesHeld: S.maxRunesHeld, maxScrollsHeld: S.maxScrollsHeld,
       promote: opts ? opts.promote : 0,
       daily: !!(opts && opts.daily),
       errorCount: S.errorCount,

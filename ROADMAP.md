@@ -356,7 +356,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       peddler spot-check came back clean; gate 3/3 PASS (C: 108k steps,
       2 organic promotions, res-path counters all > 0). The elements
       cluster is review-clean — a future B-099 starts from verified
-      footing.
+      footing. Cycle 76 (B-106) instrumented the standing gate's last
+      unmeasured surface — the bot's inventory/shop management funnels —
+      and the measurement found the rune supply DEAD (zero runes ever
+      reached the pouch; the attunement loop had zero soak coverage):
+      errand + loot-window harness branches flipped the whole chain
+      (gate C: 12 gear picks / 10 identifies / 11 sockets / 54 equips,
+      gate 3/3 PASS; js/soak.js only — game code untouched).
       Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*

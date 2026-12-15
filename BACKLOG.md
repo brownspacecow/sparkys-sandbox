@@ -5,18 +5,44 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-101 | **The depth transition closes any NPC panel that opened during its window** — the cycle-72 recorded race (openShop/openGamble only guard `state === "playing"`, the fade block runs in any state): a click inside the 0.385 s fade-out rode the shop/gamble panel onto the new floor | Active KNOWN_ISSUES item with a recorded lever; game-side, one site (loadDepth), both race variants reproduced pre-fix and flipped post-fix | done (cycle 74 — the quitToMenu pattern; gate C pv 6 / g 5 / sv 6) |
-| 2 | B-102 | **Per-run storage isolation for the standing gate** — the cycle-73 recorded finding (sequential gates share the browser profile's localStorage; a promote gate leaves the harder tier selected for the next): the harness snapshots every `emberfall.*` key at start and restores it at finish | Active KNOWN_ISSUES item with a recorded harness lever; makes every future gate sequence self-contained — no more operator key-clears | done (cycle 74 — gate B booted tier normal where cycle 73's inherited hell) |
-| 3 | B-100 | **Elemental coverage for the standing gate** — count-only wraps of the three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats resist sample: elemHitsTaken / elemDealt / resDrops / maxRes join the gate report; gate A requires elemHitsTaken > 0, gate C requires the res-path counters > 0 | The named next task (the cycle-71 + cycle-72 logs); B-098 was the newest big system change and the gate had zero coverage of it. Harness-only = zero balance risk | done (cycle 73 — gate 3/3 PASS; the bot wore a 75%-capped resist stack organically) |
-| 4 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
-| 5 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 6 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
-| 7 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
-| 8 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
-| 9 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion. The elements cluster is review-clean since cycle 75 (B-103/B-104/B-105) — the footing is verified; the gate still waits on a balance pass (no real-run telemetry yet) | todo (candidate — balance pass ahead) |
+| 1 | B-106 | **The standing gate never measured the inventory/shop management funnels — and the bot's rune supply was measurably DEAD** — count-only wraps of the six manageInventory/manageShop sites (identify/socket/equip/drop/buy/salvage) + a gear-pick counter + per-step fuel samples; the measurement found runes NEVER reached the pouch (maxRunesHeld 0) so the rune-attunement loop had zero coverage — fixed with an errand branch (fetch rune/scroll fuel on cleared floors) + a 10 s cleared-floor loot window + window-gated loot (the stall-warn mechanism) | Active gate-coverage gap found by the cycle-72 dead-branch discipline applied to the loot-management half of the bot; harness-only = zero balance risk; the attunement loop (B-009/B-019/B-055) is pillar-2 and had NO soak coverage | done (cycle 76 — gate C: gearPicks 12 / identifies 10 / sockets 11 / equips 54, gate 3/3 PASS) |
+| 2 | B-101 | **The depth transition closes any NPC panel that opened during its window** — the cycle-72 recorded race (openShop/openGamble only guard `state === "playing"`, the fade block runs in any state): a click inside the 0.385 s fade-out rode the shop/gamble panel onto the new floor | Active KNOWN_ISSUES item with a recorded lever; game-side, one site (loadDepth), both race variants reproduced pre-fix and flipped post-fix | done (cycle 74 — the quitToMenu pattern; gate C pv 6 / g 5 / sv 6) |
+| 3 | B-102 | **Per-run storage isolation for the standing gate** — the cycle-73 recorded finding (sequential gates share the browser profile's localStorage; a promote gate leaves the harder tier selected for the next): the harness snapshots every `emberfall.*` key at start and restores it at finish | Active KNOWN_ISSUES item with a recorded harness lever; makes every future gate sequence self-contained — no more operator key-clears | done (cycle 74 — gate B booted tier normal where cycle 73's inherited hell) |
+| 4 | B-100 | **Elemental coverage for the standing gate** — count-only wraps of the three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats resist sample: elemHitsTaken / elemDealt / resDrops / maxRes join the gate report; gate A requires elemHitsTaken > 0, gate C requires the res-path counters > 0 | The named next task (the cycle-71 + cycle-72 logs); B-098 was the newest big system change and the gate had zero coverage of it. Harness-only = zero balance risk | done (cycle 73 — gate 3/3 PASS; the bot wore a 75%-capped resist stack organically) |
+| 5 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
+| 6 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 7 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 8 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
+| 9 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
+| 10 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion. The elements cluster is review-clean since cycle 75 (B-103/B-104/B-105) — the footing is verified; the gate still waits on a balance pass (no real-run telemetry yet) | todo (candidate — balance pass ahead) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 76 applied the cycle-72 dead-branch discipline to the OTHER half of
+the bot — the inventory/shop management funnels the standing gate never
+measured — and the measurement paid: runes NEVER reached the pouch across
+a full sweep (maxRunesHeld 0; walk-over fuel pickup is incidental and the
+bot paths to monsters/stairs/gear, never to fuel), so socketTries sat at 0
+and the rune-attunement loop (B-009/B-019 variants, B-055) had zero soak
+coverage; the gear economy was equally starved (the descend branch's 1.0 s
+cadence won every race against the 1.2 s loot branch — 2 identifies, 1
+equip, 0 drops in six minutes). Fix (harness-only, zero game code): count-
+only wraps of all six manageInventory/manageShop funnels (tries + honest
+successes) + a gear-pick counter + per-step fuel samples; an ERRAND branch
+(deliberately fetch the nearest rune/scroll on cleared floors — the NPC-
+branch contract: cleared-gated, hold-parked, one per floor per run,
+arrival-released); a 10 s cleared-floor LOOT WINDOW (descend waits, loot
+owns the floor); and the window-gated loot branch (a successful gear
+pickup no longer overwrites the stair path indefinitely — the v=2 stall-
+warn mechanism, a sibling of B-068's refused-pickup class). The cleared-
+floor sequence is now bounded end to end: loot window -> errand -> NPC ->
+descend. Gate C flipped the whole chain: gearPicks 12 / identifies 10 /
+sockets 11 (100% success) / equips 54 / maxRunesHeld 15, 2 organic NG+
+promotions, gate 3/3 PASS. Recorded nuance: B-102's isolation restores each
+gate's START snapshot but cannot reset a NON-STOCK baseline (the test
+profile had inherited tier=hell from a prior session — the defaults gate
+boots hell); the one-time emberfall.* key clear remains the sequence-start
+step whenever a stock-Normal gate is required (protocol note reinstated).
 Cycle 75 ran the companion practice on the elements cluster — B-098
 (cycle 71), the newest big system and the one the closed review queue
 never covered — and the peddler spot-check alongside (clean): B-103 (the
@@ -398,6 +424,48 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-106 (cycle 76): the standing gate measures the inventory/shop
+  management funnels — and the bot's rune supply was DEAD.** The cycle-72
+  dead-branch discipline ("the branch the backlog text assumed was alive
+  never completed — measure it") applied to the loot-management half of the
+  bot: the six manageInventory/manageShop funnels (identifyItem /
+  socketRuneOnItem / equipFromInv / dropFromInv / buyShopItem /
+  salvageShopItem) had run since cycle 40 with ZERO gate counters. The
+  measurement (6-min promote=3 sweep): maxRunesHeld 0 across the whole
+  sweep — runes drop at 4%/kill but walk-over fuel pickup is INCIDENTAL
+  (0.45-tile dist² radius; the bot paths to monsters, stairs and gear,
+  never to fuel) — so socketTries 0 and the rune-attunement loop (B-009
+  variants, B-019 choir variants, B-055's cd overlay) had no soak coverage
+  at all; the gear economy was starved beside it (the descend branch's
+  1.0 s cadence beat the 1.2 s loot branch every race: 2 identifies, 1
+  equip, 0 drops in six minutes). Fix (js/soak.js ONLY — zero game code):
+  (1) count-only wraps of all six funnels — tries + honest successes
+  (identify: the scroll actually spent; socket: the true return;
+  equip/drop: the item actually left the pack; buy/salvage: the true
+  returns) + gearPicks + per-step fuel samples (maxRunesHeld /
+  maxScrollsHeld separate a supply gap from a demand gap); (2) an ERRAND
+  branch — on cleared floors the bot deliberately walks to the nearest
+  rune/scroll within 12 tiles (the NPC-branch contract: cleared-gated,
+  hold-parked via holdFor, one per floor per run via npcSeen, arrival-
+  released when the fuel leaves the ground); (3) a 10 s cleared-floor LOOT
+  WINDOW — descend waits, loot owns the floor; (4) the window-gated loot
+  branch — after the window closes no gear order can overwrite the stair
+  path (the v=2 stall-warn mechanism: a SUCCESSFUL gear pickup — unlike
+  B-068's refused ones — still overwrote the stair path every 1.2 s, so a
+  gear-rich cleared floor deferred the descent indefinitely; the watchdog
+  caught it once). The cleared-floor sequence is now bounded end to end:
+  loot window -> errand -> NPC -> descend. Sequencing lessons recorded
+  (v=3): an errand fired inside the window ate it whole (the hold parks
+  the loot branch) — errands now fire AFTER the window. Gate C flipped the
+  chain: gearPicks 12 / identifies 10 / sockets 11 (100%) / equips 54 /
+  buys 14 / maxRunesHeld 15 / maxScrollsHeld 35, 2 organic NG+ promotions,
+  pv 5 / g 5 / sv 6, gate 3/3 PASS. Recorded: drops/declutter still never
+  fires in the gate (54 equips keep the pack under the 23-item threshold —
+  healthy play, and B-084 has its own 720-drop battery); the B-102
+  baseline nuance (isolation restores the start snapshot but cannot reset
+  a non-stock baseline — the sequence-start key clear is reinstated as the
+  stock-Normal step). See DEVELOPMENT_LOG cycle 76.
 
 - **B-103 + B-104 + B-105 (cycle 75): the elements cluster's companion
   review — the newest system the closed review queue never covered.**
@@ -1314,9 +1382,23 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
   gates are self-contained — no per-gate storage clear is needed (cycle
   73's "clear the keys before a defaults run" step is now belt-and-braces
   only; verified: gate B booted tier normal directly after gate A's
-  forced promotions). The scheduling half (a weekly cron) is an operator
+  forced promotions). Cycle 76 (B-106) added the inventory/shop management
+  counters: gate C additionally requires gearPicks > 0 AND identifies > 0
+  AND sockets > 0 (the loot-management chain must fire end-to-end on a
+  stock 30-min run — measured 12/10/11 with margin); gates A/B report them
+  (gearPicks/identifies are environment-dependent — a promote=3 sweep is
+  death-dominated and a 4-min daily is short). Cycle 76 ALSO reinstated
+  one belt-and-braces step with a sharper rule: B-102's isolation restores
+  each gate's START snapshot, so the sequence is only stock-Normal if the
+  FIRST gate starts stock — a profile whose baseline already carries
+  `emberfall.tier=hell` (a prior session's promotion wrote it; promote-
+  Difficulty() persists the reached tier by design) boots every "defaults"
+  gate at hell. Before a gate sequence that must be stock-Normal: clear
+  the `emberfall.*` keys once (the cycle-76 sequence did — the defaults
+  gate then booted normal and recorded 2 organic promotions). The
+  scheduling half (a weekly cron) is an operator
   action — recorded in DEVELOPMENT_LOG cycle 42; the user can green-light
-  it any time. See DEVELOPMENT_LOG cycles 42/72/73/74.
+  it any time. See DEVELOPMENT_LOG cycles 42/72/73/74/76.
 
 - **B-044 (cycle 41): arena rim torches.** The warden lair (B-036) sits
   outside the far room's rect, so the room-edge torch pass never reached

@@ -7846,3 +7846,156 @@ pass; the elements cluster is now review-clean, so a future B-099 starts
 from verified footing); balance via death telemetry once real runs
 accumulate; the arrow/fire-gear tint watch if playtests flag it.
 
+## Cycle 76 — 2026-12-15 — B-106: the standing gate measures the inventory/shop funnels — and the bot's rune supply was DEAD (harness-only; zero game code)
+
+**Scope judgment (recorded):** the backlog table is entirely
+signal/hardware-gated (B-031/B-023b/B-099 await playtest signal or
+telemetry, B-020/B-063 await hardware) and every js/CSS cluster has had
+its full review — so this cycle ran the cycle-72 dead-branch discipline
+("the branch the text assumed was alive never completed — MEASURE it")
+on the one harness surface the gate never instrumented: the bot's
+**inventory/shop management funnels**. Cycle 72 measured the NPC half of
+the bot and found the shrine branch dead; this is the loot-management
+half — six funnels (identifyItem / socketRuneOnItem / equipFromInv /
+dropFromInv / buyShopItem / salvageShopItem) that have run since cycle
+40 with ZERO counters. Harness-only by construction: zero balance risk,
+the live site untouched.
+
+**Audit method:** read the bot's manageInventory/manageShop call sites
+against the game's own contracts (rollItem's `unid: rarity !== "common"`,
+the walk-over pickup radii in updateGround, the 4%/kill rune rate), then
+instrument and MEASURE — count-only wraps (the B-096/B-100 pattern:
+calls pass through untouched; successes detected honestly — identify
+counts only when the scroll actually spent, socket only on the true
+return, equip/drop only when the item actually LEFT the pack, buy/salvage
+on the true returns) + gearPicks + per-step fuel samples (maxRunesHeld /
+maxScrollsHeld — the samples separate a SUPPLY gap (no fuel ever reached
+the pouch) from a DEMAND gap (fuel held, never consumed)).
+
+**The measurement (6-min promote=3 sweep, 21.6k steps, 0 errors):**
+- **maxRunesHeld: 0 — runes NEVER reached the pouch.** They drop at
+  4%/kill (champions 12%) like every fuel source, but walk-over pickup is
+  INCIDENTAL (dist² < 0.45 ≈ 0.67-tile radius) and the bot paths to
+  monsters, stairs and gear — never to fuel. Consequence: socketTries 0,
+  sockets 0 — **the rune-attunement loop (B-009 variants, B-019 choir
+  variants, B-055's cd overlay — six fixes since cycle 13) had ZERO soak
+  coverage.** This is the cycle-72 finding verbatim: an assumed-alive
+  branch, dead.
+- **The gear economy was starved beside it:** the descend branch's 1.0 s
+  cadence won every race against the loot branch's 1.2 s, so the bot's
+  cleared-floor window was a few seconds — 2 identifies, 1 equip, 0 drops
+  in six minutes; the pack never grew enough to declutter (drops dead) or
+  to give the socket branch candidates (the demand side of the rune loop).
+- Healthy controls: buys 5/5, salvages 1/1, NPC visits, element counters,
+  storage isolation — the gate's measured surfaces were alive; the
+  unmeasured half was the gap.
+
+**Changed (js/soak.js ONLY — game code byte-identical):**
+- **The six funnel wraps** (tries + honest successes, above) + **gearPicks**
+  (any gear that left the ground — the demand-side supply signal) +
+  **maxRunesHeld / maxScrollsHeld** per-step samples. All seven restore
+  paths verified (install/orig/restore symmetry probe + a live post-finish
+  source check: every wrapped global reads the game original again — no
+  leak).
+- **The errand branch** — on cleared floors the bot deliberately walks to
+  the nearest rune/scroll within 12 tiles. The contract mirrors the B-096
+  NPC branches exactly (the proven pattern): cleared-floor-gated (the
+  target branch kills walks on live floors — cycle 72), B.npcHold parks
+  descend/loot while the walk is in flight, holdFor scales with the path
+  (≤30 s cap), ONE errand per floor per run (npcSeen, the B-096 camping
+  cap, cleared on a promotion's depth reset), and an arrival-release the
+  NPC branches don't need: the fuel leaving the ground (or the path
+  running out) releases the hold at once — descend resumes immediately.
+  An unreachable/failed errand simply spends the cap (the hold decays
+  unconditionally every step, so a release is an optimization, never a
+  correctness dependency).
+- **The 10 s cleared-floor loot window** — `clearedSince` anchors the
+  moment the floor clears; the descend branch waits out the window (loot
+  owns the cleared floor), resetting when a summon wave re-fills it.
+  TIME-BOXED: descend resumes unconditionally after (the B-046/B-068
+  lesson — every parked branch here is bounded).
+- **The window-gated loot branch** — on cleared floors, loot runs inside
+  the window and not after: once the window closes, descend takes the
+  floor and NO gear order can overwrite the stair path. This closed the
+  cycle's one stall-warn (v=2 sweep: "depth 2, monsters 0, target none,
+  path 50" after 90 s — the mechanism is a SIBLING of B-068: a
+  successful gear pickup — unlike the refused ones B-068 gated — still
+  overwrote the stair path every 1.2 s, so a gear-rich cleared floor
+  deferred the descent indefinitely; the watchdog's 90 s kill/depth clock
+  caught it once). Live floors keep the old behavior (loot between
+  fights).
+- **Sequencing lesson (v=3, recorded):** the errand fired INSIDE the loot
+  window and its hold (≥15 s) ate the window whole — gearPicks stayed 0.
+  Errands now fire AFTER the window (`!lootWindowOpen`); the cleared-
+  floor sequence is bounded end to end: **loot window -> errand -> NPC ->
+  descend**.
+- **Gate protocol (BACKLOG):** gate C additionally requires gearPicks > 0
+  AND identifies > 0 AND sockets > 0 (measured 12/10/11 — margin); gates
+  A/B report-only (a promote=3 sweep is death-dominated, a 4-min daily is
+  short — environment-dependent by design).
+
+**Results (0 JS errors everywhere; node --check clean 18/18):**
+- **The chain flip, measured:** pre-fix maxRunesHeld 0 / socketTries 0 /
+  sockets 0 / equips 1 / gearPicks ~0-1 → **gate C (30 min, stock Normal,
+  108k steps): gearPicks 12 / identifies 10 / socketTries 11 / sockets 11
+  (100% success) / equips 54 / buys 14 / salvages 1 / maxRunesHeld 15 /
+  maxScrollsHeld 35** — the rune-attunement loop ran end-to-end,
+  organically, for the first time in the gate's history.
+- **Gate 3/3 PASS** (sequential, after the sequence-start key clear —
+  below): A promote=3&8min — 28.8k steps, 0 errors, 0 warns, crowns 3,
+  clears 3, pv 1 / g 1 / sv 2, elemHitsTaken 61, sockets 1, storage-
+  restored true. B daily=1&4min — 14.4k steps, 0 errors, 0 warns, pv 1 /
+  g 1 / sv 1, gearPicks 1 / identifies 1, **booted tier normal after gate
+  A's forced promotions (the B-102 flip holds)**, storage-restored true.
+  C defaults&30min — 108k steps, 0 errors, the only two warns being the
+  recorded non-stall NG+ promotion info lines (torment @760 s, hell @
+  1477 s — NOT stall warns), 22 descents, depth 10, **2 organic NG+
+  promotions**, pv 5 / g 5 / sv 6 (the errand/loot-window changes did not
+  eat a single NPC visit), elemHitsTaken 192 / elemDealt 1162 / resDrops
+  3 / maxRes 55, storage-restored true, 0 stall warns. Descent rate 22 vs
+  cycle 55's 27: the loot window delays each descent by ≤10 s (+ errand
+  holds on fuel floors) — the predicted, bounded cost; depth 10 ×2 holds.
+- **Normal-page regression:** `Soak` undefined without `?soak`, all seven
+  wraps read the game original after finish (no leak), run starts via
+  #btn-descend, Tab/inventory cycles clean, 0 window errors, screenshot
+  vision-clean (depth-1 catacombs, HUD/skill bar/orbs intact).
+- **drops/declutter recorded unfired:** dropTries 0 even in gate C — the
+  bot's 54 equips keep the pack under the 23-item declutter threshold
+  (healthy play, not a defect); B-084's scatter path has its own 720-drop
+  battery from cycle 64. Not a gate criterion.
+
+**Recorded findings / judgment calls:**
+- **The B-102 baseline nuance (protocol reinstated with a sharper rule):**
+  the test profile's baseline carried `emberfall.tier: "hell"` from a
+  prior session (promoteDifficulty() persists the reached tier by design —
+  bosses.js writes emberfall.tier on every promotion), and B-102's
+  isolation restored each gate's START snapshot faithfully (every
+  storageRestored true) — it cannot reset a NON-STOCK baseline, so the
+  first "defaults" sweep booted hell (death-dominated runs, thin demand
+  numbers) until the one-time `emberfall.*` key clear re-stocked it. The
+  isolation guarantees the SEQUENCE is self-contained; the sequence is
+  only stock-Normal if the FIRST gate starts stock. The clear is back in
+  the protocol as the sequence-start step whenever a stock-Normal gate is
+  required (the post-clear gate B booted normal straight through gate A's
+  forced promotions — the isolation itself verified working again).
+- **Commons drop identified (`unid: rarity !== "common"`)** — the v=4
+  sweep's first socket landed on a common with zero identifies; recorded
+  so the counter semantics (identifies vs sockets) are not misread.
+- **The errand targets the nearest fuel of EITHER kind** (rune or scroll)
+  — one branch supplies both loops; runes are the scarce supply, scrolls
+  ride along (maxScrollsHeld 35 in gate C — the identify loop now has
+  fuel too).
+- **No game code touched; no seed/RNG stream changed** — the wraps are
+  count-only pass-throughs and the bot branches steer the same game
+  functions a real player's clicks do (findPath orders, the real
+  walk-over pickup, the real manageInventory).
+
+**Next priorities:** real-device pass (the standing next-evidence
+source); B-099 monster elemental resistances (candidate — gates on a
+balance pass with no telemetry yet); balance via death telemetry once
+real runs accumulate; the arrow/fire-gear tint watch if playtests flag
+it; a future gate-sequence run should confirm the B-106 criteria (12/10/
+11) hold across seeds — sockets is the stochastic one (the chain needs
+rune + socketed-gear overlap; 11 with margin is a strong signal, two
+clean sequences would make it a hard criterion with confidence).
+
