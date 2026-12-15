@@ -290,16 +290,40 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   tofu in the headless test browser (no emoji font) but fine on real
   systems (the game already ships 💥 on the skill bar). Cosmetic-only
   risk if a future environment lacks emoji fonts.
-- [low] Minions have no separation pass — skeletons can overlap monsters and
-  each other while walking/hovering (moveWithCollision is walls-only; the
-  B-004/B-035 separation passes cover monster-vs-monster and monster-vs-
-  player only). Cosmetic — combat stops at attack range, so a skeleton never
-  stands INSIDE its own target; recorded cycle 50 (B-058 review). A minion
-  separation pass is a new mechanic with feel/balance implications —
-  deliberately left out of a thin cycle; the lever is an updateMinions pass
-  mirroring the B-004 loop.
 
 ## Resolved
+
+- [low] **Minions had no separation pass — skeletons overlapped each other
+  and the monsters they walked past** — found cycle 50 (B-058 review), fixed
+  cycle 80 (B-110, the last recorded mechanic lever). The item's recorded
+  lever — "an updateMinions pass mirroring the B-004 loop" — landed as a
+  separation pass at the end of updateMinions (js/summons.js): the NaN-safe
+  overlap test (the B-003 lesson), the gentle (minD - sep) * 0.35 push,
+  wall-safe moveWithCollision, a deterministic wobble-phase exact-overlap
+  nudge (the B-035 convention — never the seeded RNG stream). Two inner
+  loops: minion-vs-minion (the push splits between the pair) and
+  minion-vs-monster (the YIELD convention — the skeleton moves alone at
+  B-004's closure rate; the monster half never moves, so monster positions
+  and every AI read of them stay byte-identical). Judgment calls: the
+  player stays pass-through — the choir never pushes its summoner (B-035's
+  convention is about hostile attacks whiffing from inside a sprite;
+  skeletons never attack the player), kiting with a choir stays legal, and
+  minion-vs-player separation was NOT added (the item's recorded scope is
+  "overlap monsters and each other"; the hover-crowd look is the B-038
+  design). No balance delta beyond positioning: attack cadence untouched
+  (every separation distance — 0.32 + r + 0.05, ~1.02 max — sits well
+  inside the 1.15 + m.r attack stop); no RNG consumed (seeded streams
+  byte-untouched). Verified: 19/19 node vm probes with a true git A/B (HEAD
+  reproduces both warts — 0.0000 exact overlap, 0.1000 inside-monster; WT
+  flips both — 0.6900/0.7300 exactly with the monster byte-identical and
+  identical damage counts; non-overlap parity byte-identical; RNG 9/9;
+  NaN-safe; wall-safe; deterministic; perf trivial), live (a triple-
+  overlap choir converged to 0.690; an immortal-husk yield measured monster
+  drift EXACTLY 0.0000 — after tracing two probe artifacts, a corpse
+  measurement and knockback from three sister skeletons, as methodology
+  rather than defects), input/lifecycle regressions green, gate 3/3 PASS
+  (C: 108k steps, 0 errors, 2 organic NG+ promotions, every criterion
+  green). See DEVELOPMENT_LOG cycle 80.
 
 - [low] **Blocked storage bricked the boot; a mid-run storage failure would
   break the run lifecycle** — found + fixed cycle 79 (B-108, the persistence/

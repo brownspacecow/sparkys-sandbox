@@ -8278,3 +8278,101 @@ every storage access rides one rule, and a blocked or tampered store degrades
 to session-only everywhere instead of bricking the boot. Standing
 next-evidence sources: real-device feedback and real-run ledger telemetry.
 
+
+---
+
+## Cycle 80 — 2026-12-15 — B-110: the choir has volume — the minion separation pass (the last recorded mechanic lever)
+
+**Changed:**
+- The recorded KNOWN_ISSUES lever applied — "Minions have no separation
+  pass … the lever is an updateMinions pass mirroring the B-004 loop"
+  (recorded cycle 50, the B-058 review; "deliberately left out of a thin
+  cycle") — as **B-110**: a separation pass at the end of `updateMinions`
+  (js/summons.js), mirroring B-004 exactly: the NaN-safe overlap test
+  (`!(dd < minD*minD)`, the B-003 lesson), the gentle `(minD - sep) * 0.35`
+  push, wall-safe `moveWithCollision`, and a deterministic exact-overlap
+  nudge (the B-035 wobble phase). Two inner loops: minion-vs-minion (the
+  push splits between the pair) and minion-vs-monster (the skeleton yields
+  — it moves alone, taking both halves at B-004's closure rate; the monster
+  half never moves).
+- Two judgment calls recorded: (1) **the yield convention** — monster
+  positions (and every AI read of them: B-016 focus, B-022 boss focus,
+  B-035 push-out, B-004 separation) stay byte-identical; only the skeleton
+  moves. (2) **The player stays pass-through** — the choir never pushes its
+  summoner (B-035's convention is about hostile attacks whiffing from inside
+  a sprite; skeletons never attack the player), so kiting with a choir stays
+  legal. The item's recorded scope ("overlap monsters and each other") is
+  exactly what the pass covers — minion-vs-player separation was NOT added
+  (the hover-crowd-at-the-summoner look is the B-038 design).
+- No balance delta beyond the positioning fix itself: attack cadence is
+  untouched (every separation distance — 0.32 + r + 0.05, ~1.02 max for a
+  champion brute — sits well inside the 1.15 + m.r attack stop, so a
+  fighting skeleton is never pushed out of its swing); no RNG consumed (the
+  pass draws nothing — wobble is state, moveWithCollision is pure), so the
+  seeded stream is byte-untouched; no monster/boss/world code touched.
+
+**Why:**
+- The backlog is signal/hardware-gated (B-031/B-023b need playtest signal,
+  B-020/B-063 need hardware, B-099 needs real-run telemetry), so the
+  sanctioned move was the recorded-lever pattern (cycles 68/74). The minion
+  separation item was the LAST active KNOWN_ISSUES entry with a concrete
+  mechanic lever — and the only one that serves pillar 1 (Feel): a screen of
+  overlapping skeletons reads as a bug; D2's summons have volume.
+
+**Results:**
+- `node --check` clean 18/18.
+- **19/19 node vm probes, true git A/B** (the real `updateMinions`, HEAD vs
+  WT, stubbed cross-module deps): HEAD reproduces both warts (exact overlap
+  never separates — d stays 0.0000; a skeleton stands INSIDE the monster at
+  d=0.1000); WT flips both (separates to exactly minD 0.6900; yields to
+  0.7300 with the monster byte-identical and the attack cadence preserved —
+  identical damage counts); non-overlap parity byte-identical across builds
+  (minion + monster positions), RNG draws identical (9/9 — the pass consumes
+  none), damage calls identical (9/9); a NaN skeleton poisons nothing (the
+  healthy pair still separates — the B-003 guard holds); wall-safe under
+  separation pressure (no corner in VOID, the pair separates along the open
+  axis); deterministic (same seed-state → same result); perf trivial
+  (6 minions × 34 monsters × 300 frames: HEAD 10ms / WT 17ms).
+- **Live** (localhost, Bone Choir run): a 4-skeleton choir with a forced
+  triple-overlap converged to a min pair distance of exactly 0.690, all
+  finite, the world advancing, 0 errors. The monster yield on an immortal
+  frozen husk: the skeleton at 0.15 yielded to exactly 0.730 with the
+  monster's drift EXACTLY 0.0000 — the yield convention holds live. Two
+  probe artifacts were traced and recorded (methodology, not game defects):
+  the first husk died to the choir mid-probe (the pass correctly skips the
+  dead — the corpse was being measured), and a second monster drift read
+  0.54 was knockback from the other three skeletons attacking it (legitimate
+  gameplay; with all attackers silenced, drift is 0.0000).
+- Input/lifecycle regressions green: Rise Again → playing (Bone Choir, depth
+  1), Tab mapOpen True→False, I inv→playing, Esc paused→playing,
+  click-to-move smoke, 0 errors throughout (an unattended idle player died
+  mid-probe session — the death screen, Rise Again and the error hook all
+  behaved; the recorded "check GAME.state before combat probes" rule
+  re-verified the hard way).
+- **Standing gate 3/3 PASS.** Gate A (promote=3, 8 min): 28.8k steps, 0
+  errors, crowns 3, pv/g/sv 1/1/1, gambles 1, elemHitsTaken 96, no warns,
+  storageRestored true. Gate B (daily=1, 4 min): 14.4k steps, 0 errors,
+  booted tier normal straight through gate A's forced promotions (B-102
+  isolation intact), pv/g/sv 1/1/1, elemHitsTaken 1 (a Normal 4-min daily
+  may legitimately see little — imps are depth 5+). Gate C (defaults, 30
+  min): 108k steps, 0 errors, 23 descents, depth 10, 2 organic NG+
+  promotions (torment @740 s, hell @1,473 s — the only warns the recorded
+  non-stall info lines), pv/g/sv 5/5/6, gambles 5, elem 177/1096/resDrops 2/
+  maxRes 39, gearPicks 8 / identifies 3 / sockets 6 (6/6, 100%) / equips
+  39/39, buys 12, salvages 5, maxRunesHeld 17 / maxScrollsHeld 37,
+  storageRestored true, audio ok — the new pass ran under the Bone Choir
+  rotation the whole sweep with zero errors, stalls or NaN.
+- Judgment calls recorded: the pass lives at the END of updateMinions (it
+  reads the frame's final positions; the frame order
+  updatePlayer→updateMonsters→updateMinions means monsters have already
+  resolved B-004/B-035 by then); the exact-overlap nudge uses the B-035
+  wobble phase rather than B-004's fixed +x (strictly better at walls — a
+  +x nudge into a wall is a no-op, the wobble picks an open direction —
+  still deterministic, still no RNG).
+
+**Next priorities:** the backlog remains signal/hardware-gated (B-031
+playtest, B-023b dupe frustration, B-020/B-063 hardware, B-099 balance
+pass). The recorded-mechanic-lever queue is now EMPTY — every remaining
+active KNOWN_ISSUES item is cosmetic, deliberate, or unplaytested-
+needing-human. Standing next-evidence sources: real-device feedback and
+real-run ledger telemetry.

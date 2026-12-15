@@ -385,7 +385,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       ledger — one tampered record can no longer throw inside UI.init and
       brick the menu); both HEAD-reproduced with exact signatures, both
       flipped WT, gate C 30-min: 0 errors, 2 organic promotions, every
-      criterion green. Remaining: balance via
+      criterion green. Cycle 80 (B-110) applied the last recorded mechanic
+      lever — the minion separation pass (the KNOWN_ISSUES item recorded at
+      cycle 50): updateMinions now mirrors the B-004 loop, so skeletons no
+      longer overlap each other or the monsters they walk past; the minion
+      yields (monster positions byte-identical), the player stays
+      pass-through, and no RNG is consumed — 19/19 node A/B probes, gate
+      3/3 PASS. Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

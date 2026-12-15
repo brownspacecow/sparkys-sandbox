@@ -212,6 +212,62 @@ function updateMinions(dt, dun) {
       }
     }
   }
+  // B-110: separation — the choir has volume. The recorded KNOWN_ISSUES
+  // lever ("an updateMinions pass mirroring the B-004 loop"): skeletons
+  // used to overlap each other and every monster they walked past —
+  // B-004/B-035 only ever covered monster-vs-monster and monster-vs-player.
+  // The pass mirrors B-004 exactly: the NaN-safe overlap test (`!(dd < x)`,
+  // the B-003 lesson), the gentle (minD - sep) * 0.35 push, wall-safe
+  // moveWithCollision, and a deterministic exact-overlap nudge (the B-035
+  // wobble phase — never the seeded RNG stream; the pass consumes no RNG
+  // at all, so dungeon rolls stay reproducible). Two recorded judgment
+  // calls: (1) the MINION yields — minion-vs-minion splits the push between
+  // the pair, minion-vs-monster moves the skeleton only (it takes both
+  // halves, B-004's closure rate), so monster positions — and every AI read
+  // of them — stay byte-identical. (2) The player stays pass-through: the
+  // choir never pushes its summoner (B-035's convention is about hostile
+  // attacks whiffing from inside a sprite — skeletons never attack the
+  // player), so kiting with a choir stays legal. Attack cadence is
+  // untouched: every separation distance (0.32 + r + 0.05, ~1.02 max for a
+  // champion brute) sits well inside the 1.15 + m.r attack stop.
+  for (let i = 0; i < minions.length; i++) {
+    const a = minions[i];
+    if (a.dead) continue;
+    for (let j = i + 1; j < minions.length; j++) {
+      const b = minions[j];
+      if (b.dead) continue;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const minD = a.r + b.r + 0.05;
+      const dd = dx * dx + dy * dy;
+      if (!(dd < minD * minD)) continue; // NaN-safe (B-003)
+      if (dd < 1e-9) {
+        const wa = (a.wobble * 7) % TAU; // deterministic nudge, B-035 convention
+        moveWithCollision(b, Math.cos(wa) * 0.05, Math.sin(wa) * 0.05, b.r, dun);
+        continue;
+      }
+      const sep = Math.sqrt(dd);
+      const push = (minD - sep) * 0.35; // gentle, split between the pair (B-004)
+      const px = (dx / sep) * push, py = (dy / sep) * push;
+      moveWithCollision(a, -px, -py, a.r, dun);
+      moveWithCollision(b, px, py, b.r, dun);
+    }
+    // the skeleton yields to the beast — the monster half never moves
+    for (const m of monsters) {
+      if (m.dead) continue;
+      const dx = m.x - a.x, dy = m.y - a.y;
+      const minD = a.r + m.r + 0.05;
+      const dd = dx * dx + dy * dy;
+      if (!(dd < minD * minD)) continue;
+      if (dd < 1e-9) {
+        const wa = (a.wobble * 7) % TAU;
+        moveWithCollision(a, -Math.cos(wa) * 0.05, -Math.sin(wa) * 0.05, a.r, dun);
+        continue;
+      }
+      const sep = Math.sqrt(dd);
+      const push = (minD - sep) * 0.7; // the skeleton takes both halves — B-004's closure rate
+      moveWithCollision(a, -(dx / sep) * push, -(dy / sep) * push, a.r, dun);
+    }
+  }
 }
 
 // ---------- bone armor ----------
