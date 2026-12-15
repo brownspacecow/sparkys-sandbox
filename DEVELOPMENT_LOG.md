@@ -8670,3 +8670,74 @@ telemetry; B-031/B-023b await playtest signal; B-020/B-063 await
 GPU/real-hardware measurements). New evidence sources this cycle adds:
 real-device touch feedback on the hold gesture. Standing next-evidence
 sources remain real-device feedback and real-run ledger telemetry.
+
+## Playtest session — 2026-12-15 — full-game playtest, three classes, live build (user-requested; docs-only, zero game code)
+
+User asked for a full playtest ("play test the whole game several runs"). Played the LIVE
+deployed build (cycle-82 code) through real input events (synthetic mouse/keyboard on the
+canvas + DOM button clicks — the game's own input pipeline), driven by an in-page bot
+(combat/loot/descend/potion/skill heuristics) plus targeted UI probes. Three classes, four
+runs, ~45 min wall clock. **Verdict: the game is healthy — zero JS errors across every
+session, every surface exercised, every recorded contract held.**
+
+**Runs played:**
+- **Run 1 — Emberblade (melee), seed 1u9p13u, Normal:** depth 1→8, level 8, 174 kills,
+  2,172 gold. Felled The Whisperer Below at depth 5 through real input (sealed stair opened,
+  bestiary marked) — which wrote `emberfall.unlock.torment` (B-012b "the warden's fall opens
+  the crueler depths"), and the menu tier picker reflected it within the same session: the
+  meta-progression loop works end-to-end. Full loot loop exercised: 24-slot pack, 4 uniques
+  identified by scroll (Kingshatter, The Ashen Vow ×2, Wanderer's Last Step), 7 equipment
+  slots filled via the inventory UI (Worn Sword 2-5 → Kingshatter loadout 25-49 dmg / 22%
+  crit / 11 def), 8 rune kinds collected, 3 NPC visits, 31 potions drunk.
+- **Run 2 — Bone Choir (summoner), seed 2olc8y:** depth 1→4, level 4, 50 kills. The choir
+  grew to 2 skeletons (maxMinions scales with level), skeleton health bars render, B-110's
+  separation holds (no overlap on screen). Found the Odds Peddler on depth 2 (B-095 placement
+  correct), panel open/close walked. Forced death through the real hurtPlayer funnel →
+  death screen exact (depth/level/kills/gold/time 12:43/seed 2olc8y = base36 of the numeric
+  seed, NEW RECORD, killer attribution), ledger record complete and honest (killerBase
+  "the dark" for the nameless forced killer), chronicle + bestDepth/bestGold written,
+  Rise Again → instant fresh run.
+- **Run 3 — Duskshot (ranged), seed zb4199:** depth 1→5 in ~3 min, level 5, 62 kills —
+  the ranged kiting loop clears floors roughly twice as fast as the melee run at equal
+  attention (single data point, near-naked gear — a balance OBSERVATION, not verdict).
+  All four skills live (shot/volley/windstep/impale), arrows in flight. Died NATURALLY to
+  The Whisperer Below at depth 5 (level 5, mana 10, no pack management) — death screen:
+  "Slain by The Whisperer Below" (boss killer attribution works), NEW RECORD depth 5.
+  The warden is a real wall for an under-geared character: readable danger doing its job.
+- **Run 4 — Duskshot (restart after Rise Again):** reached level 2 / 8 kills, then stopped
+  for the UI probes; left at the menu, bot halted, window clean.
+
+**UI/lifecycle probes (all green):** inventory via BAG button (24 cells, "Unidentified ·
+click to read" hints, click-to-identify spending scrolls, click-to-equip, ringB equipped);
+pause via button; Codex from pause (6,261 chars — Elements/Whisperer/Runes/Rarities/
+Champions sections all render, B-105 + B-054 text present); automap via Tab (full overlay,
+legend, stairs/shrine markers, caption, "TAB — close"); chronicle (deepest/most slain/most
+gold cards from the session's runs); death screen ×2 (forced + natural boss death);
+Rise Again ×2; tier picker lock→unlock transition.
+
+**Findings recorded (no defects — three contracts worth writing down):**
+1. **Click-pickup is gear-only; consumables are walk-over pickups.** `groundItemUnderCursor`
+   skips non-`kind:"item"` entries (potions/scrolls/runes), and a full pack refuses pickup
+   with the B-097 toast. A test bot that "clicks loot at any cost" deadlocks standing on a
+   dropped UNIQUE with a full pack — the game is correct (a real player salvages/drops/
+   descends); the lesson is for harness authors: respect the kind filter + INV_MAX.
+2. **The order-replacement contract is aggressive and correct.** Every new click order
+   cancels walk-to-pickup / stair-walk / NPC-walk (B-007/B-034/B-053 as recorded). A bot
+   that re-clicks its target every tick cancels its own orders (a move-order click landing
+   off the item's 40px ring clears `pickupItem` mid-walk). Single intentional clicks work;
+   spam works too but churns orders.
+3. **NPC click radius (46px) precedes the monster hit-test.** Fighting next to the shrine/
+   peddler can open the panel instead of attacking (recorded in KNOWN_ISSUES as a low,
+   deliberate-design observation — B-053/B-095's "shrine clicks are never move orders"
+   rule bought this; the monster-steal case is rare, transient, self-recovers).
+
+**Environment note for future playtests:** hidden tabs throttle rAF to zero — the world
+freezes while in-page `setInterval` bots keep ticking (clicks queue unconsumed). Always
+`Page.bringToFront` before measuring; "stuck" diagnoses must rule out visibility first.
+Chrome's timer throttling also delays `setTimeout` close-handlers in background tabs.
+
+**Balance observations (telemetry for the v1.0 pillar — single-session, not verdicts):**
+ranger floor-clear ≈ 2× melee at equal attention; mana attrition is real for bolt-spam
+builds early (mp potions drop thin on depths 1-2); the depth-5 warden punishes under-geared
+arrivals hard (a level-5 near-naked Duskshot died to it; the level-8 geared Emberblade
+felled it). These are the kind of numbers real-run ledger telemetry should accumulate.

@@ -5,6 +5,15 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The shrine/peddler's 46px click radius precedes the monster hit-test, so a
+  monster standing next to an NPC steals attack clicks and opens the panel instead
+  (playtest session 2026-12-15, recorded observation) — deliberate design: B-053/B-095's
+  "an NPC click is never a move order" rule hit-tests NPCs before ground loot and monsters.
+  Rare (monsters must loiter within 46 screen px of the NPC), transient (close the panel and
+  click again), no state corruption. Fixing it would mean hit-testing the monster first when
+  one is under the cursor — a contract change the B-053 work deliberately made the other
+  way; recorded for a future review cycle, not chased. Levers: the click-order block in
+  js/main.js (shrine/peddler branches precede the monster branch).
 - [low] A Duskshot arrow carrying GEAR fire damage tints silver, not orange
   (cycle 75, B-104 audit) — the arrow projectile carries `fire: false`
   (identity: ranger arrows never burn) and the gear's fire rolls ride
