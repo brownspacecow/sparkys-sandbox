@@ -27,7 +27,7 @@ function bestiaryLoad() {
   _bestiary = {};
   for (const cat of BESTIARY_CATS) _bestiary[cat] = {};
   try {
-    const v = JSON.parse(localStorage.getItem(BESTIARY_STORE));
+    const v = JSON.parse(storeGet(BESTIARY_STORE)); // B-108: the read rides the shared rule (blocked -> null -> {})
     if (v && typeof v === "object" && !Array.isArray(v)) {
       for (const cat of BESTIARY_CATS) {
         const c = v[cat];
@@ -50,8 +50,8 @@ function bestiaryMark(cat, id) {
     const box = b[cat];
     if (!box || box[id]) return; // known, or a category/name that cannot exist
     box[id] = true;
-    localStorage.setItem(BESTIARY_STORE, JSON.stringify(b));
-  } catch (e) { /* full or blocked — telemetry of the soul is best-effort too */ }
+    storeSet(BESTIARY_STORE, JSON.stringify(b)); // B-108: full or blocked — telemetry of the soul is best-effort too
+  } catch (e) { /* corrupt mid-write or blocked — the next mark retries */ }
 }
 
 // A champion first stirs: its kind AND its affixes are encountered together.

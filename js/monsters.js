@@ -95,11 +95,11 @@ const tierOf = (id) => {
 function tierUnlocked(id) {
   if (id === "normal") return true;
   if (!TIERS[id]) return false;
-  return localStorage.getItem("emberfall.unlock." + id) === "1";
+  return storeGet("emberfall.unlock." + id) === "1"; // B-108: blocked storage reads as locked, never throws
 }
 
 function unlockTier(id) {
-  if (TIERS[id] && id !== "normal") localStorage.setItem("emberfall.unlock." + id, "1");
+  if (TIERS[id] && id !== "normal") storeSet("emberfall.unlock." + id, "1");
 }
 
 function scaleForDepth(depth) {

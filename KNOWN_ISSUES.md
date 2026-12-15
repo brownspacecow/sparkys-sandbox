@@ -301,6 +301,54 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **Blocked storage bricked the boot; a mid-run storage failure would
+  break the run lifecycle** — found + fixed cycle 79 (B-108, the persistence/
+  storage cluster's first full review). The codebase's own written rule — "a
+  corrupt or blocked store falls back to empty and never breaks a run" (the
+  ledger's rule, stated in bestiary.js's header and honored by the
+  ledger/hof/bestiary/audio stores) — was violated at the TWO most fatal
+  moments: the boot path (`storeNum`, the tier/classId IIFEs, `tierUnlocked`)
+  and every run-lifecycle write (`newRun`'s class+runs, `onPlayerDeath`/
+  `onVictory`'s best*+kings, `promoteDifficulty`'s tier/kings/bestDepth, the
+  menu pickers). In an environment where storage access throws (sandboxed
+  embedding, an enterprise DOM-storage policy — the same "blocked" case
+  audio.js already degraded for), the GAME literal died at module-eval: a
+  dead page — no menu, no diagnostics, no loop (live HEAD repro on the
+  deployed site: Uncaught SecurityError + GAME ReferenceError + canvas frozen
+  at its 300px default); mid-run, a setItem throw (quota) would break
+  newRun/death/promotion the same way. Fix: the one-shared-rule pattern —
+  `storeGet`/`storeSet` (core.js, the first script, available to every
+  module) — every previously-unguarded site converted, and the five existing
+  bespoke guards (audio's mute read/write, the telemetry/chronicle/bestiary
+  loads + writes) folded into the same rule (semantics identical; one rule in
+  one place is the codebase's recurring lesson — B-074/B-077/B-079/B-104/
+  B-107). soak.js's snapshot loop stays the sole direct user (harness-only,
+  ?soak-gated, key-enumeration access pattern — recorded judgment). Verified:
+  WT boots clean under blocked storage (normal/ember/0-0-0-0, zero errors)
+  AND a full run plays under it (state playing, depth 1, loop advancing —
+  lifecycle writes degrade to session-only); the death path end-to-end
+  (death screen, bestDepth/runs writes, ledger "the dark" attribution, hall
+  of fame folded, Rise Again clean); real-CDP M-key round-trips (engine +
+  persisted + button class flip together — the B-070/B-072 path through
+  storeSet); gate C 30-min: 0 errors, 2 organic promotions (the
+  promoteDifficulty write path exercised twice), storageRestored true. See
+  DEVELOPMENT_LOG cycle 79.
+- [low] **One tampered ledger record bricked the menu** — found + fixed
+  cycle 79 (B-109, the same review; the B-029 tamper-guard precedent extended
+  from the scalar best* keys to the JSON stores). `loadRunLog`'s Array.isArray
+  check let tampered/corrupt ledger ELEMENTS through: a single `null` record
+  made telemetryReport's first property read throw, and `updateBest` runs
+  inside UI.init — so one bad record aborted the boot before showScreen/rAF
+  (live HEAD repro on the deployed site: Uncaught TypeError "Cannot read
+  properties of null (reading 'outcome')", dead page). Fix: non-object
+  elements dropped in loadRunLog — the one funnel every consumer shares
+  (report/chronicle/backfill/logRunEnd); the next write self-heals the store.
+  Verified: the filter is SELECTIVE — a mixed [valid, null, "junk", 42,
+  valid] ledger renders exactly n=2 with the report exact (avg depth 8.5,
+  daily chip, top-killer histogram) and the chronicle table rendering both
+  valid rows with tier/NG+ chips intact; `[null]`-only boots + the chronicle
+  renders honestly ("no deeds yet", "The ledger is empty"); valid records
+  ride untouched. See DEVELOPMENT_LOG cycle 79.
 - [low] **Gambled unique/set pieces never counted toward the Codex bestiary**
   — found + fixed cycle 78 (B-107, the companion practice on the
   peddler/gamble cluster). The "a revealed set/unique teaches the codex" mark

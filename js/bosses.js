@@ -499,7 +499,7 @@ function promoteDifficulty() {
     GAME.tier = TIER_IDS[i + 1];
     unlockTier(GAME.tier);
     // the menu picker follows the earned promotion (selectTier's write)
-    localStorage.setItem("emberfall.tier", GAME.tier);
+    storeSet("emberfall.tier", GAME.tier);
     const t = TIERS[GAME.tier];
     UI.banner("THE DEPTHS REBORN — " + t.n.toUpperCase(), 2400);
     // B-056: the promotion moment carries the TIERS lesson itself — this is
@@ -517,10 +517,10 @@ function promoteDifficulty() {
   // records survive the promotion: the Kings counter + best depth (the run
   // CONTINUES — no logRunEnd, no victory overlay)
   GAME.best.kings++;
-  localStorage.setItem("emberfall.kings", String(GAME.best.kings));
+  storeSet("emberfall.kings", String(GAME.best.kings));
   if (GAME.depth > GAME.best.depth) {
     GAME.best.depth = GAME.depth;
-    localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth));
+    storeSet("emberfall.bestDepth", String(GAME.best.depth));
   }
   updateHallOfFame(feat); // B-059: the swiftest-King + deepest-descent feats ride the promotion
   AudioEngine.sfx.victory(); // the triumph chord still fires — the run just isn't over

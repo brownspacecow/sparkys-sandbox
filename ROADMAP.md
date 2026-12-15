@@ -375,7 +375,17 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       identifyItem while gambleOnce arrives pre-identified; the one-shared-rule
       `bestiaryReveal` now serves both reveal sites (identify unchanged, gamble
       marks), gate C clean with the changed paths exercised organically (5
-      gambles + 12 identifies). Remaining: balance via
+      gambles + 12 identifies). Cycle 79 ran the companion practice on the
+      persistence/storage cluster — the one cross-cutting surface never
+      systematically reviewed — and fixed the two warts that could BRICK the
+      game: B-108 (one shared storage rule, `storeGet`/`storeSet` in core.js,
+      now covers the boot path and every run-lifecycle write — a blocked
+      store degrades to session-only everywhere instead of killing the page
+      at module-eval) and B-109 (the B-029 tamper-guard extended to the
+      ledger — one tampered record can no longer throw inside UI.init and
+      brick the menu); both HEAD-reproduced with exact signatures, both
+      flipped WT, gate C 30-min: 0 errors, 2 organic promotions, every
+      criterion green. Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

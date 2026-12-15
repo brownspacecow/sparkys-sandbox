@@ -828,7 +828,7 @@ function causeLine(rec) {
 function selectClass(id, silent) {
   if (!CLASSES[id]) id = "ember";
   GAME.classId = id;
-  localStorage.setItem("emberfall.class", id);
+  storeSet("emberfall.class", id);
   for (const card of document.querySelectorAll(".class-card")) {
     card.classList.toggle("selected", card.dataset.class === id);
   }
@@ -844,7 +844,7 @@ function selectClass(id, silent) {
 function selectTier(id) {
   if (!TIERS[id] || !tierUnlocked(id)) return;
   GAME.tier = id;
-  localStorage.setItem("emberfall.tier", id);
+  storeSet("emberfall.tier", id);
   UI.renderTierPicker();
   AudioEngine.sfx.uiClick();
 }

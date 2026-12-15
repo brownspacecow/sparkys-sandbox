@@ -18,8 +18,16 @@ const TELEMETRY_MAX = 60; // the ledger is a rolling window, not a database
 
 function loadRunLog() {
   try {
-    const v = JSON.parse(localStorage.getItem(LEDGER_STORE));
-    return Array.isArray(v) ? v : [];
+    const v = JSON.parse(storeGet(LEDGER_STORE)); // B-108: the read rides the shared rule (blocked -> null -> [])
+    // B-109: the array check alone let a tampered/corrupt ledger through —
+    // a null element made telemetryReport's first property read throw, and
+    // updateBest runs inside UI.init, so one bad record bricked the boot
+    // (the menu line, the chronicle screen, the death screen all read this
+    // funnel). Non-object elements are dropped here — the single funnel
+    // every consumer (report, chronicle, backfill, logRunEnd) shares, so
+    // the next write self-heals the store. The B-029 tamper-guard rule,
+    // extended from the scalar best* keys to the ledger.
+    return Array.isArray(v) ? v.filter((r) => r && typeof r === "object" && !Array.isArray(r)) : [];
   } catch (e) { return []; }
 }
 
@@ -79,7 +87,7 @@ function logRunEnd(outcome, cause) {
   const log = loadRunLog();
   log.push(rec);
   while (log.length > TELEMETRY_MAX) log.shift();
-  try { localStorage.setItem(LEDGER_STORE, JSON.stringify(log)); } catch (e) { /* full or blocked — telemetry is best-effort */ }
+  storeSet(LEDGER_STORE, JSON.stringify(log)); // B-108: full or blocked — telemetry is best-effort
   updateHallOfFame(rec); // B-012: the hall of fame persists beyond the rolling window
   // auto-balance digest (console only — the player sees the menu ledger line)
   try {

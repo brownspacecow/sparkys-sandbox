@@ -11,7 +11,7 @@ const AudioEngine = (() => {
   // choice. Read once at load (guarded: storage can throw in private modes);
   // every toggle writes it back (toggleMute). ensure() builds the master gain
   // from this flag, so a persisted mute is silent from the first note.
-  let muted = (() => { try { return localStorage.getItem("emberfall.mute") === "1"; } catch (e) { return false; } })();
+  let muted = storeGet("emberfall.mute") === "1"; // B-108: the read rides the shared rule — blocked storage reads unmuted, session-only
   let drone = null;       // {g, nodes[]}
   let bellTimer = null;
 
@@ -452,9 +452,10 @@ const AudioEngine = (() => {
   function toggleMute() {
     muted = !muted;
     if (master) master.gain.value = muted ? 0 : 0.5;
-    // B-072: persist the choice (guarded — a storage failure degrades to the
-    // old session-only behavior, never breaks the toggle)
-    try { localStorage.setItem("emberfall.mute", muted ? "1" : "0"); } catch (e) { /* session-only */ }
+    // B-072: persist the choice (B-108: the write rides the shared rule — a
+    // storage failure degrades to the old session-only behavior, never breaks
+    // the toggle)
+    storeSet("emberfall.mute", muted ? "1" : "0");
     return muted;
   }
 

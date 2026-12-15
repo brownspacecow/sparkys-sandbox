@@ -4,6 +4,21 @@
    An original Diablo-inspired roguelike by sparky.
    ============================================================ */
 
+// ---------- safe storage (B-108) ----------
+// One rule for every localStorage access: the game's stores are all
+// best-effort (the ledger/bestiary/hall-of-fame rule — "a corrupt or blocked
+// store falls back to empty and never breaks a run"), and this is the one
+// place that rule lives. The boot-path reads (tier/class/best*) and the
+// run-lifecycle writes (runs/kings/bestDepth/tier/unlocks/class picks) used
+// to touch localStorage directly: in an environment where storage access
+// throws (sandboxed embedding, an enterprise DOM-storage policy — the same
+// "blocked" case audio.js already degrades for), the GAME literal died at
+// module-eval (a dead page: no menu, no diagnostics), and a mid-run setItem
+// throw (quota) broke newRun/death/promotion. Session-only degradation is
+// the convention; these helpers make it true everywhere. No RNG is consumed.
+function storeGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* full or blocked — the value degrades to session-only */ } }
+
 // ---------- seeded RNG (mulberry32) ----------
 let RNG = null;
 function seedRng(s) {

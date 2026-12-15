@@ -5,20 +5,53 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-107 | **The Codex never learned a gambled unique or set** — the "a revealed set/unique teaches the codex" rule lived only inside `identifyItem`, but `gambleOnce` reveals pre-identified (`unid=false`) and pushes straight to the pack, so it never saw a scroll and never saw the mark — the peddler's pieces never counted toward the bestiary | Companion practice on the peddler/gamble cluster (B-095, the newest unreviewed surface); the one-shared-rule fix (`bestiaryReveal`) serves both reveal sites; pillar-2/4 collection honesty | done (cycle 78 — gambled unique + set both mark live; identify regression green; gate C 0 errors with 5 gambles + 12 identifies organic) |
-| 2 | B-106 | **The standing gate never measured the inventory/shop management funnels — and the bot's rune supply was measurably DEAD** — count-only wraps of the six manageInventory/manageShop sites (identify/socket/equip/drop/buy/salvage) + a gear-pick counter + per-step fuel samples; the measurement found runes NEVER reached the pouch (maxRunesHeld 0) so the rune-attunement loop had zero coverage — fixed with an errand branch (fetch rune/scroll fuel on cleared floors) + a 10 s cleared-floor loot window + window-gated loot (the stall-warn mechanism) | Active gate-coverage gap found by the cycle-72 dead-branch discipline applied to the loot-management half of the bot; harness-only = zero balance risk; the attunement loop (B-009/B-019/B-055) is pillar-2 and had NO soak coverage | done (cycle 76 — gate C: gearPicks 12 / identifies 10 / sockets 11 / equips 54, gate 3/3 PASS; **criteria CONFIRMED across seeds, cycle 77** — second independent sequence: 6/5/5, 100% socket success in BOTH, the criterion is now hard with confidence) |
-| 3 | B-101 | **The depth transition closes any NPC panel that opened during its window** — the cycle-72 recorded race (openShop/openGamble only guard `state === "playing"`, the fade block runs in any state): a click inside the 0.385 s fade-out rode the shop/gamble panel onto the new floor | Active KNOWN_ISSUES item with a recorded lever; game-side, one site (loadDepth), both race variants reproduced pre-fix and flipped post-fix | done (cycle 74 — the quitToMenu pattern; gate C pv 6 / g 5 / sv 6) |
-| 4 | B-102 | **Per-run storage isolation for the standing gate** — the cycle-73 recorded finding (sequential gates share the browser profile's localStorage; a promote gate leaves the harder tier selected for the next): the harness snapshots every `emberfall.*` key at start and restores it at finish | Active KNOWN_ISSUES item with a recorded harness lever; makes every future gate sequence self-contained — no more operator key-clears | done (cycle 74 — gate B booted tier normal where cycle 73's inherited hell) |
-| 5 | B-100 | **Elemental coverage for the standing gate** — count-only wraps of the three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats resist sample: elemHitsTaken / elemDealt / resDrops / maxRes join the gate report; gate A requires elemHitsTaken > 0, gate C requires the res-path counters > 0 | The named next task (the cycle-71 + cycle-72 logs); B-098 was the newest big system change and the gate had zero coverage of it. Harness-only = zero balance risk | done (cycle 73 — gate 3/3 PASS; the bot wore a 75%-capped resist stack organically) |
-| 6 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
-| 7 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
-| 8 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
-| 9 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
-| 10 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
-| 11 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion. The elements cluster is review-clean since cycle 75 (B-103/B-104/B-105) — the footing is verified; the gate still waits on a balance pass (no real-run telemetry yet) | todo (candidate — balance pass ahead) |
+| 1 | B-108 | **Blocked storage bricked the boot; a mid-run storage failure would break the run lifecycle** — the codebase's own written rule ("a corrupt or blocked store falls back to empty and never breaks a run", bestiary.js's header) was violated at the TWO most fatal moments: the boot path (storeNum, the tier/classId IIFEs, tierUnlocked) and every lifecycle write (newRun, onPlayerDeath/onVictory, promoteDifficulty, the menu pickers) touched localStorage directly — in an environment where storage access throws (sandboxed embedding, enterprise DOM-storage policy), the GAME literal died at module-eval: a dead page, no menu, no diagnostics; HEAD-reproduced live (Uncaught SecurityError + GAME ReferenceError + canvas frozen at 300px) | The persistence cluster's first full review (the one cross-cutting surface never systematically reviewed; the only one whose failure mode is a BRICKED game); fix = the one-shared-rule pattern — storeGet/storeSet (core.js) at every site + the five bespoke guards converted (the B-074/B-077/B-079/B-104/B-107 diverging-duplicates lesson) | done (cycle 79 — WT boots AND plays a full run under blocked storage, session-only; death path end-to-end; M-key round-trip green; gate C 0 errors, 2 organic promotions) |
+| 2 | B-109 | **One tampered ledger record bricked the menu** — `loadRunLog`'s Array.isArray check let non-object ELEMENTS through; a single `null` record made telemetryReport's first property read throw inside UI.init (updateBest runs there), aborting the boot before showScreen/rAF — HEAD-reproduced live (Uncaught TypeError "Cannot read properties of null (reading 'outcome')", dead page) | Same review; the B-029 tamper-guard precedent (tampered values must not poison the read path) extended from the scalar best* keys to the JSON stores; fix = non-object elements dropped in loadRunLog, the one funnel every consumer shares — the next write self-heals the store | done (cycle 79 — mixed [valid, null, "junk", 42, valid] ledger renders exactly n=2, report + chronicle exact, filter selective; valid records ride untouched) |
+| 3 | B-107 | **The Codex never learned a gambled unique or set** — the "a revealed set/unique teaches the codex" rule lived only inside `identifyItem`, but `gambleOnce` reveals pre-identified (`unid=false`) and pushes straight to the pack, so it never saw a scroll and never saw the mark — the peddler's pieces never counted toward the bestiary | Companion practice on the peddler/gamble cluster (B-095, the newest unreviewed surface); the one-shared-rule fix (`bestiaryReveal`) serves both reveal sites; pillar-2/4 collection honesty | done (cycle 78 — gambled unique + set both mark live; identify regression green; gate C 0 errors with 5 gambles + 12 identifies organic) |
+| 4 | B-106 | **The standing gate never measured the inventory/shop management funnels — and the bot's rune supply was measurably DEAD** — count-only wraps of the six manageInventory/manageShop sites (identify/socket/equip/drop/buy/salvage) + a gear-pick counter + per-step fuel samples; the measurement found runes NEVER reached the pouch (maxRunesHeld 0) so the rune-attunement loop had zero coverage — fixed with an errand branch (fetch rune/scroll fuel on cleared floors) + a 10 s cleared-floor loot window + window-gated loot (the stall-warn mechanism) | Active gate-coverage gap found by the cycle-72 dead-branch discipline applied to the loot-management half of the bot; harness-only = zero balance risk; the attunement loop (B-009/B-019/B-055) is pillar-2 and had NO soak coverage | done (cycle 76 — gate C: gearPicks 12 / identifies 10 / sockets 11 / equips 54, gate 3/3 PASS; **criteria CONFIRMED across seeds, cycle 77** — second independent sequence: 6/5/5, 100% socket success in BOTH, the criterion is now hard with confidence) |
+| 5 | B-101 | **The depth transition closes any NPC panel that opened during its window** — the cycle-72 recorded race (openShop/openGamble only guard `state === "playing"`, the fade block runs in any state): a click inside the 0.385 s fade-out rode the shop/gamble panel onto the new floor | Active KNOWN_ISSUES item with a recorded lever; game-side, one site (loadDepth), both race variants reproduced pre-fix and flipped post-fix | done (cycle 74 — the quitToMenu pattern; gate C pv 6 / g 5 / sv 6) |
+| 6 | B-102 | **Per-run storage isolation for the standing gate** — the cycle-73 recorded finding (sequential gates share the browser profile's localStorage; a promote gate leaves the harder tier selected for the next): the harness snapshots every `emberfall.*` key at start and restores it at finish | Active KNOWN_ISSUES item with a recorded harness lever; makes every future gate sequence self-contained — no more operator key-clears | done (cycle 74 — gate B booted tier normal where cycle 73's inherited hell) |
+| 7 | B-100 | **Elemental coverage for the standing gate** — count-only wraps of the three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats resist sample: elemHitsTaken / elemDealt / resDrops / maxRes join the gate report; gate A requires elemHitsTaken > 0, gate C requires the res-path counters > 0 | The named next task (the cycle-71 + cycle-72 logs); B-098 was the newest big system change and the gate had zero coverage of it. Harness-only = zero balance risk | done (cycle 73 — gate 3/3 PASS; the bot wore a 75%-capped resist stack organically) |
+| 8 | B-031 | **Per-champion inspect** (candidate) — clicking/hovering a champion shows what ITS affixes do inline (the codex covers the general need, the label shows the affix names; this is the last sliver of "readable danger" per KNOWN_ISSUES) | The codex (B-028) + bestiary (B-029) closed the general gap; this is the narrow remainder — a canvas hover/target surface, moderate effort for a thin win. Rank only if playtests say players want it | todo (candidate — thin win, needs signal) |
+| 9 | B-023b | Set-piece pity / missing-piece bias (optional) — uniform selection means dupes; D2-faithful, but a "piece you don't own yet" bias would soften hunt frustration | Only if playtests/ledger flag dupe frustration — the dupe-count rule and uniform pick are recorded judgment calls; single pick() in rollItem is the lever | todo (watch) |
+| 10 | B-020 | Floor-cache re-evaluation on GPU-composited hardware | Cycle 17 built + pixel-verified an offscreen floor cache, but it measured SLOWER than direct drawing in the CPU-rasterized test browser (blit fixed cost > variable tile cost). On GPU hardware the blit is a free textured quad and the win is CPU command overhead (~5k canvas calls/frame → ~10) — re-test there (or on user hardware reports) before rebuilding; the lighting pass (~40% of frame time) is the better perf target meanwhile | blocked (needs GPU-verified hardware) |
+| 11 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
+| 12 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
+| 13 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion. The elements cluster is review-clean since cycle 75 (B-103/B-104/B-105) — the footing is verified; the gate still waits on a balance pass (no real-run telemetry yet) | todo (candidate — balance pass ahead) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 79 ran the companion practice on the persistence/storage cluster — the
+one cross-cutting surface no cycle had ever reviewed systematically (B-102
+and B-072 each touched a single point) — and found two real warts, both
+boot-bricking. **B-108:** the codebase's own "corrupt or blocked store never
+breaks a run" rule was violated at the boot path and every run-lifecycle
+write — a throwing localStorage (sandboxed embed, enterprise policy) killed
+the GAME literal at module-eval: dead page, no menu, no diagnostics (HEAD-
+reproduced live on the deployed site: SecurityError + GAME ReferenceError +
+300px canvas), and a quota throw mid-run would break newRun/death/promotion
+the same way. Fix: one shared storage rule — `storeGet`/`storeSet` (core.js,
+the first script) at every previously-unguarded site, the five existing
+bespoke guards (audio mute, telemetry/chronicle/bestiary loads + writes)
+converted to it (semantics identical; leaving five second implementations of
+one rule is the diverging-duplicate trap this codebase keeps paying for).
+**B-109:** `loadRunLog`'s array check let tampered ledger elements through —
+one `null` record threw inside UI.init (updateBest → telemetryReport) and
+bricked the boot (HEAD-reproduced: TypeError "reading 'outcome'"). Fix: the
+B-029 tamper-guard extended to the ledger — non-object elements dropped in
+the shared funnel, next write self-heals. Verified: both warts HEAD-reproduced
+with exact signatures, both flipped WT (clean boot + a full playable run
+under blocked storage; honest chronicle under a tampered ledger; the filter
+SELECTIVE on a mixed [valid, null, "junk", 42, valid] array — n=2, report
+exact), the death-path end-to-end (death screen, ledger + hall-of-fame
+writes, Rise Again clean), real-CDP M-key round-trips, node --check 18/18,
+and gate C (default 30-min, stock baseline): 108k steps, 0 errors, 18
+descents, depth 10, 2 organic NG+ promotions, storageRestored true, every
+criterion green (pv/g/sv 4/4/4, gambles 4, elem 211/395/resDrops 2/maxRes
+69, gearPicks 5 / identifies 4 / sockets 1 / equips 22). The persistence
+cluster is now review-clean on top of B-108/B-109 — every storage access
+rides one rule, and a blocked or tampered store degrades to session-only
+everywhere instead of bricking the boot.
 Cycle 78 ran the companion practice on the peddler/gamble cluster — the Odds
 Peddler (B-095, cycles 69–71), the newest shipped surface that had only ever
 received cycle 75's spot-check — and found one real wart: B-107, a gambled
@@ -473,6 +506,53 @@ by fog recorded as a deliberate judgment (Duskshot's 8-tile bow range
 exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
 
 ## Done (this file's history)
+
+- **B-108 + B-109 (cycle 79): the persistence/storage cluster's first full
+  review — a blocked store and a tampered ledger could each brick the boot.**
+  Every localStorage read/write site in js/ + index.html was enumerated and
+  the failure modes tested live. B-108: the codebase's own written rule
+  ("a corrupt or blocked store falls back to empty and never breaks a run" —
+  bestiary.js's header, honored by the ledger/hof/bestiary/audio stores) was
+  violated at the boot path (`storeNum`, the tier/classId IIFEs,
+  `tierUnlocked`) and every run-lifecycle write (`newRun`'s class+runs,
+  `onPlayerDeath`/`onVictory`'s best*+kings, `promoteDifficulty`'s
+  tier/kings/bestDepth, `selectClass`/`selectTier`): in an environment where
+  storage access throws, the GAME literal died at module-eval — a dead page
+  with no menu and no diagnostics (HEAD-reproduced on the deployed site:
+  Uncaught SecurityError, GAME ReferenceError, canvas frozen at its 300px
+  default), and a mid-run setItem throw (quota) would break newRun/death/
+  promotion the same way. Fix: `storeGet`/`storeSet` (core.js — the first
+  script, available to every module) as the ONE rule; every unguarded site
+  converted, and the five existing bespoke guards (audio's mute read/write,
+  the telemetry/chronicle/bestiary loads + writes) folded into it too —
+  semantically identical, but one rule in one place is the codebase's
+  recurring lesson (B-074/B-077/B-079/B-104/B-107). soak.js's snapshot loop
+  stays the sole direct user (harness-only, ?soak-gated, key-enumeration
+  access pattern — recorded judgment). B-109: `loadRunLog`'s Array.isArray
+  check let tampered/corrupt ledger ELEMENTS through — one `null` record
+  made telemetryReport throw inside UI.init (updateBest runs there),
+  aborting the boot before showScreen/rAF (HEAD-reproduced: Uncaught
+  TypeError "Cannot read properties of null (reading 'outcome')"). Fix: the
+  B-029 tamper-guard rule extended to the ledger — non-object elements
+  dropped in the one funnel every consumer shares (report/chronicle/
+  backfill/logRunEnd); the next write self-heals the store. Verified: both
+  warts HEAD-reproduced with exact signatures before any fix; WT flips —
+  blocked storage boots clean (normal/ember/0-0-0-0) AND a full run plays
+  under it (state playing, depth 1, loop advancing; writes degrade to
+  session-only); `[null]` ledger boots + the chronicle renders honestly;
+  mixed [valid, null, "junk", 42, valid] → n=2 with the report exact (avg
+  depth 8.5, daily chip, top-killer histogram) — the filter is selective,
+  valid records ride untouched; death-path end-to-end (death screen,
+  bestDepth/runs writes, ledger "the dark" attribution, hall of fame folded,
+  Rise Again clean); real-CDP M-key round-trips (engine + persisted + button
+  class flip together — the B-070/B-072 path through storeSet); node --check
+  18/18; gate C (default 30-min, stock baseline): 108k steps, 0 errors, 18
+  descents, depth 10, 2 organic NG+ promotions (torment @895 s, hell
+  @1,793 s), storageRestored true, audio ok, every criterion green (pv/g/sv
+  4/4/4, gambles 4, elemHitsTaken 211 / elemDealt 395 / resDrops 2 / maxRes
+  69, gearPicks 5 / identifies 4 / sockets 1 (100%) / equips 22, buys 9 /
+  salvages 2). No balance change, no gameplay-logic delta, no RNG consumed.
+  See DEVELOPMENT_LOG cycle 79.
 
 - **B-106 (cycle 76): the standing gate measures the inventory/shop
   management funnels — and the bot's rune supply was DEAD.** The cycle-72

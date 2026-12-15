@@ -6,7 +6,9 @@
 // B-029 audit guard: a tampered or corrupt best* value used to read as NaN
 // and stick forever (5 > NaN is false — no record could ever beat it again,
 // and the menu printed "NaN"). Non-finite or negative values fall to 0.
-function storeNum(k) { const v = +localStorage.getItem(k); return Number.isFinite(v) && v >= 0 ? v : 0; }
+// B-108: the read itself rides storeGet — a blocked store degrades to 0
+// instead of killing the boot (the GAME literal below is module-eval code).
+function storeNum(k) { const v = +storeGet(k); return Number.isFinite(v) && v >= 0 ? v : 0; }
 
 const GAME = {
   state: "menu", // menu | playing | inv | paused | shop | dead | victory (B-018 added shop; the comment was stale)
@@ -14,9 +16,9 @@ const GAME = {
   mode: "random", // B-012: run mode — "random" (entropy seed) or "daily" (the day's fixed seed)
   // B-012b: difficulty tier — persisted, validated against the unlock flags
   // on load (a stale flag can never resurrect a locked tier)
-  tier: (() => { const t = localStorage.getItem("emberfall.tier"); return t && tierUnlocked(t) ? t : "normal"; })(),
+  tier: (() => { const t = storeGet("emberfall.tier"); return t && tierUnlocked(t) ? t : "normal"; })(),
   clears: 0, crowns: 0, // B-037: NG+ counters — Kings felled / Crowns reforged this run
-  classId: (() => { const c = localStorage.getItem("emberfall.class"); return c && CLASSES[c] ? c : "ember"; })(), // B-003/B-025: any class in the table
+  classId: (() => { const c = storeGet("emberfall.class"); return c && CLASSES[c] ? c : "ember"; })(), // B-003/B-025: any class in the table
   warded: false, wardToastT: 0, // B-005: boss depths ward the stair until the warden falls
   beltFullToastT: 0, // B-097: global throttle — the belt-full refusal speaks once per 3 s across all potions
   mapOpen: false, mapOpenT: 0, // B-008: Tab automap (corner minimap is always on)
@@ -56,8 +58,8 @@ const GAME = {
     shakeCamera(0.9);
     const depthRec = GAME.depth > GAME.best.depth;
     const goldRec = P.gold > GAME.best.gold;
-    if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
-    if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(P.gold)); }
+    if (depthRec) { GAME.best.depth = GAME.depth; storeSet("emberfall.bestDepth", String(GAME.best.depth)); }
+    if (goldRec) { GAME.best.gold = P.gold; storeSet("emberfall.bestGold", String(P.gold)); }
     // B-011: the ledger learns how the run ended — death is informative
     GAME.lastRunRec = logRunEnd("death", cause || { how: "unknown", src: P.lastHurtBy });
     setTimeout(() => UI.showDeath(depthRec || goldRec, GAME.lastRunRec), 1000);
@@ -70,11 +72,11 @@ const GAME = {
     AudioEngine.sfx.victory();
     AudioEngine.stopAmbient();
     GAME.best.kings++;
-    localStorage.setItem("emberfall.kings", String(GAME.best.kings));
+    storeSet("emberfall.kings", String(GAME.best.kings));
     const depthRec = GAME.depth > GAME.best.depth;
     const goldRec = P.gold > GAME.best.gold;
-    if (depthRec) { GAME.best.depth = GAME.depth; localStorage.setItem("emberfall.bestDepth", String(GAME.best.depth)); }
-    if (goldRec) { GAME.best.gold = P.gold; localStorage.setItem("emberfall.bestGold", String(P.gold)); }
+    if (depthRec) { GAME.best.depth = GAME.depth; storeSet("emberfall.bestDepth", String(GAME.best.depth)); }
+    if (goldRec) { GAME.best.gold = P.gold; storeSet("emberfall.bestGold", String(P.gold)); }
     GAME.lastRunRec = logRunEnd("victory", { how: "victory", src: null }); // B-011
     setTimeout(() => UI.showVictory(depthRec || goldRec, GAME.lastRunRec), 1400);
   },
@@ -83,7 +85,7 @@ const GAME = {
 // ---------- run lifecycle ----------
 function newRun(classId, mode) {
   if (classId) GAME.classId = classId; // B-003: class picked on the menu
-  localStorage.setItem("emberfall.class", GAME.classId);
+  storeSet("emberfall.class", GAME.classId);
   // B-012: a daily run carries the day's fixed seed — the same dungeon for
   // every run started today (pure function of the UTC date); random runs
   // keep the old entropy seed.
@@ -134,7 +136,7 @@ function newRun(classId, mode) {
   GAME.mapOpen = false; GAME.mapOpenT = 0; // B-008
   GAME.combatHeat = 0; // B-010
   GAME.best.runs++;
-  localStorage.setItem("emberfall.runs", String(GAME.best.runs));
+  storeSet("emberfall.runs", String(GAME.best.runs));
   loadDepth(1);
   GAME.state = "playing";
   UI.showScreen("none");

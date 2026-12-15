@@ -68,7 +68,7 @@ function chronKingsChip(rec) {
 // ---------- hall of fame (persistent — outlives the ledger window) ----------
 function loadHof() {
   try {
-    const v = JSON.parse(localStorage.getItem(HOF_STORE));
+    const v = JSON.parse(storeGet(HOF_STORE)); // B-108: the read rides the shared rule (blocked -> null -> {})
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};
   } catch (e) { return {}; }
 }
@@ -92,7 +92,7 @@ function updateHallOfFame(rec) {
     // promotion record; both outcomes feed the card.
     if ((rec.outcome === "victory" || rec.outcome === "promotion") &&
         (!h.swiftKing || rec.time < h.swiftKing.time)) h.swiftKing = rec;
-    localStorage.setItem(HOF_STORE, JSON.stringify(h));
+    storeSet(HOF_STORE, JSON.stringify(h)); // B-108: best-effort, like the ledger
   } catch (e) { /* the hall of fame is best-effort, like the ledger */ }
 }
 

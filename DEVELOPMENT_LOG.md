@@ -8161,3 +8161,120 @@ pass). The gamble cluster is now review-clean on top of B-107 — a future
 peddler change starts from verified footing. Standing next-evidence sources:
 real-device feedback and real-run ledger telemetry.
 
+---
+
+## Cycle 79 — 2026-12-15 — The persistence/storage cluster's first full review: B-108 (one shared storage rule; blocked storage no longer bricks the boot) + B-109 (a tampered ledger can no longer brick the menu)
+
+**Changed:**
+- The companion practice ran the persistence/storage cluster — the one
+  cross-cutting surface no cycle had ever reviewed systematically (B-102 and
+  B-072 each touched a single point): every localStorage read/write site in
+  js/ + index.html enumerated, and the failure modes (blocked access, corrupt
+  JSON, tampered elements) tested live against HEAD.
+- One real defect found and fixed (**B-108**, 9 files): the codebase's own
+  written convention — "a corrupt or blocked store falls back to empty and
+  never breaks a run (the ledger's rule)", stated in bestiary.js's own header
+  and honored by the ledger/hof/bestiary/audio stores — was violated at the
+  TWO most fatal moments: the boot path and the run-lifecycle writes.
+  `storeNum`, the tier/classId boot IIFEs, `tierUnlocked`/`unlockTier`,
+  `newRun` (class + runs writes), `onPlayerDeath`/`onVictory` (best* + kings
+  writes), `promoteDifficulty` (tier/kings/bestDepth writes) and
+  `selectClass`/`selectTier` all touched localStorage directly. In an
+  environment where storage access throws (sandboxed embedding, an enterprise
+  DOM-storage policy — the same "blocked" case audio.js already degraded
+  for), the GAME literal died at module-eval: a DEAD page — no menu, no
+  diagnostics, no loop (HEAD-reproduced live on the deployed site: Uncaught
+  SecurityError, GAME ReferenceError, canvas frozen at its 300px default).
+  Mid-run, a setItem throw (quota) would break newRun/death/promotion the
+  same way. Fix (the one-shared-rule pattern): `storeGet`/`storeSet` in
+  core.js — the first script, available to every module — and EVERY
+  previously-unguarded site now rides them. The five existing bespoke guards
+  (audio's mute read/write, the telemetry/chronicle/bestiary loads + writes)
+  were converted to the shared rule too — semantically identical, but the
+  codebase's recurring lesson (two implementations of one rule diverge:
+  B-074/B-077/B-079/B-104/B-107) made leaving five second implementations a
+  re-flag magnet. soak.js's snapshot loop stays the sole direct user
+  (harness-only, ?soak-gated, key-enumeration access pattern, controlled
+  environment — recorded judgment).
+- One more found and fixed (**B-109**, telemetry.js): `loadRunLog`'s
+  Array.isArray check let tampered/corrupt ledger ELEMENTS through — one
+  `null` record made telemetryReport's first property read throw, and
+  `updateBest` runs inside UI.init: a single bad record bricked the boot
+  (HEAD-reproduced live on the deployed site: Uncaught TypeError "Cannot read
+  properties of null (reading 'outcome')", UI.init aborted mid-way —
+  showScreen + the rAF loop never started). Fix: non-object elements dropped
+  in the one funnel every consumer shares (report/chronicle/backfill/
+  logRunEnd) — the B-029 tamper-guard rule extended from the scalar best*
+  keys to the JSON stores; the next write self-heals the store.
+- No balance change, no gameplay-logic delta, no RNG consumed (storeGet/
+  storeSet are pure I/O; the filter touches no roll): failure-path
+  hardening only. Seeded streams byte-untouched.
+
+**Why:**
+- The backlog is signal/hardware-gated (B-031/B-023b need playtest signal,
+  B-020/B-063 need hardware, B-099 needs real-run telemetry), so the
+  sanctioned move was the companion practice / verify-recorded-levers pattern
+  (cycles 68/74). The persistence cluster was the one surface never given a
+  systematic review — and the only one whose failure mode is a BRICKED game
+  rather than a visual wart.
+- The convention was already written down (the bestiary header's "the
+  ledger's rule"); B-108 makes it true everywhere, B-109 extends the B-029
+  precedent (tampered values must not poison the read path) to the ledger.
+
+**Results:**
+- HEAD repros (deployed site, pre-fix build, throwing-localStorage injection
+  at document-start): blocked storage → Uncaught SecurityError + GAME
+  ReferenceError + canvas 300px — dead page; `[null]` ledger → Uncaught
+  TypeError in UI.init — dead page (canvas resized, showScreen/rAF never
+  ran). Both warts reproduced with exact signatures before any fix.
+- WT flips (localhost, same probes): blocked storage → clean boot (tier
+  normal, class ember, best 0-0-0-0, zero errors) AND a full playable run
+  under blocked storage (state playing, depth 1, 11 monsters, loop advancing;
+  lifecycle writes degrade to session-only — runs counted in memory, nothing
+  persisted, nothing thrown). `[null]` ledger → clean boot + the chronicle
+  screen renders honestly ("no deeds yet" ×3, "the King still stands", "The
+  ledger is empty"). Mixed ledger [valid, null, "junk", 42, valid] → n=2:
+  the filter is SELECTIVE — the report exact (avg depth 8.5 = (7+10)/2,
+  daily chip, top-killer histogram), the chronicle table renders both valid
+  rows with the tier/NG+ chips intact; valid records ride untouched.
+- Death-path end-to-end (the one funnel the gate sweep didn't exercise —
+  the bot survived its 30 minutes, a recorded non-evidence item): a real
+  `onPlayerDeath` through the new helpers → death screen, bestDepth/runs
+  written, ledger record with correct "the dark" attribution, hall of fame
+  folded (deepest/mostKills/mostGold), Rise Again boots the next run clean —
+  zero errors.
+- Normal-path regressions green: clean boot → run → real-CDP M-key
+  round-trips (engine flag + persisted value + button class flip together on
+  every press — the B-070/B-072 path through storeSet), mute left unmuted,
+  0 errors. `node --check` clean 18/18; the only remaining direct
+  localStorage user is soak.js (judgment above).
+- Standing gate C (default 30-min, stock-Normal baseline per the protocol):
+  108k steps, **errorCount 0**, 18 descents, depth 10, **2 organic NG+
+  promotions** (torment @895 s, hell @1,793 s — the only warns the recorded
+  non-stall info lines), budget-exhausted at 200.3 s wall, storageRestored
+  true (B-102's isolation intact under the new helpers), audio ok — and every
+  gate criterion green: pv/g/sv 4/4/4, gambles 4, elemHitsTaken 211 /
+  elemDealt 395 / resDrops 2 / maxRes 69, gearPicks 5 / identifies 4 /
+  sockets 1 (100%) / equips 22, buys 9 / salvages 2, maxRunesHeld 23 /
+  maxScrollsHeld 31. The promotions exercised the promoteDifficulty write
+  path organically twice; the death-path writes share the exact helper
+  (proven separately above). Gates A/B not re-run — judgment recorded: the
+  change is failure-path hardening with zero gameplay-logic delta, every
+  changed call site exercised organically by gate C or the live probes, and
+  cycle 78 set the precedent for a C-only regression of record on this class
+  of change.
+- Judgment calls recorded: soak.js keeps its direct localStorage snapshot
+  loop (harness-internal, key enumeration, not a player path); the planted
+  probe records' cosmetic rendering (a hand-planted promotion record in the
+  LEDGER reads "Lost to the dark" in the chronicle — a state the game never
+  produces; promotion feats ride the hall of fame only, B-059) — no render
+  guard added for a state that cannot occur; audio.js's former bespoke guard
+  converted (semantics identical) rather than left as a second implementation.
+
+**Next priorities:** the backlog remains signal/hardware-gated (B-031
+playtest, B-023b dupe frustration, B-020/B-063 hardware, B-099 balance
+pass). The persistence cluster is now review-clean on top of B-108/B-109 —
+every storage access rides one rule, and a blocked or tampered store degrades
+to session-only everywhere instead of bricking the boot. Standing
+next-evidence sources: real-device feedback and real-run ledger telemetry.
+
