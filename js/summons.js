@@ -273,7 +273,8 @@ function updateMinions(dt, dun) {
 // ---------- bone armor ----------
 function castBoneArmor() {
   if (!P.alive) return;
-  if (P.level < 2) { UI.toast("Bone Armor unlocks at level 2"); return; }
+  const sk = skillOf(GAME.classId, "armor"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.armorCd > 0) return;
   // B-019: rune-attuned plates — Ossuary Plate thickens the absorption,
   // Ember Shroud keeps the same plate but burns whoever touches it.
@@ -333,7 +334,8 @@ function corpseBlastAt(x, y, dmg, loud) {
 
 function castCorpseExplosion() {
   if (!P.alive) return;
-  if (P.level < 4) { UI.toast("Corpse Explosion unlocks at level 4"); return; }
+  const sk = skillOf(GAME.classId, "explosion"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.explCd > 0) return;
   // nearest corpse within ~5.5 tiles
   let bi = -1, bd = 30.25;

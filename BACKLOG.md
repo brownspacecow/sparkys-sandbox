@@ -20,10 +20,29 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 | 13 | B-063 | Light-hole viewport culling re-evaluation on real hardware | Cycle 52 implemented + pixel-verified an exact cull of off-screen light holes in drawLighting (mask diff = 0 at DPR=1 and 2×; 8–9 of 16 holes culled in the worst case), but it measured timing-NEUTRAL in the CPU-rasterized test browser at both DPRs under position-controlled A/B (the variant delta never exceeded ±0.3–0.5 ms of position noise) — reverted per cycle 17's ship-on-data discipline. On hardware where gradient fills are dearer (low-end mobile, B-014's target) the saving could surface; the pixel-identity proof + the instrumentation notes (DEVELOPMENT_LOG cycle 52) are preserved so a re-evaluation starts verified-correct | blocked (needs real-hardware measurements) |
 | 14 | B-096 | **Soak coverage: peddler visit + gamble** — soak.js visits the shrine via shopWalk; extend it to walk to the peddler on depths 2/6, open the table, gamble once when affordable, and close — the autonomous gate then exercises B-095 at scale | New features outside the soak are untested by the gate; small, bounded addition. Held back this cycle: touching the gate harness mid-feature-cycle risks the loop's own pre-ship discipline | done (cycle 72 — the shrine branch was measured DEAD too; both rebuilt — see Done) |
 | 15 | B-099 | **Monster elemental resistances** (candidate) — champions/wardens gain a 25-50% resist to one element on Torment+, pushing players to diversify damage types instead of stacking one element; needs a balance pass first (the B-096 soak coverage landed cycle 72; B-100 gave the gate player-side element coverage) | B-098 shipped player-side only (the request's focus); monster resists are the natural build-diversity expansion. The elements cluster is review-clean since cycle 75 (B-103/B-104/B-105) — the footing is verified; the gate still waits on a balance pass (no real-run telemetry yet) | todo (candidate — balance pass ahead) |
-| 16 | B-112 | **Skill level-gates are hardcoded in the cast functions, duplicating the class table** (cycle 81 audit: bolt 2 / nova 4 / volley 2 / windstep 3 / impale 4 / armor 2 / explosion 4 — ALL match classes.js today) — a future classes.js edit would silently diverge (the B-055 class: the overlay scaled against the wrong cd) | Hygiene only — no live defect (the values match; any divergence would self-reveal in a playtest or the codex); the fix is small (a skillUnlockOf(id) helper reading the table + the toast text); NOT shipped speculatively per cycle 17's ship-on-data discipline | todo (watch) |
+| 16 | B-112 | **Skill level-gates are hardcoded in the cast functions, duplicating the class table** (cycle 81 audit: bolt 2 / nova 4 / volley 2 / windstep 3 / impale 4 / armor 2 / explosion 4 — ALL match classes.js today) — a future classes.js edit would silently diverge (the B-055 class: the overlay scaled against the wrong cd) | Hygiene only — no live defect (the values match; any divergence would self-reveal in a playtest or the codex); the fix is small (a skillUnlockOf(id) helper reading the table + the toast text); NOT shipped speculatively per cycle 17's ship-on-data discipline | done (cycle 82 — `skillOf(classId, skillId)` in classes.js is the one rule; all seven cast gates + their refusal toasts read the table; the table-generated toasts are byte-identical to the legacy strings (7/7 pre-fix A/B: values AND strings match — pure divergence prevention, zero behavior change); live 14/14 probes: every gate refuses below level with the exact toast and no mana/cd/projectile side effect, every cast proceeds at its gate, cross-class routing verified (bone armor on classId bone), skillOf null-safe; node --check 18/18; zero hardcoded level gates remain) |
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 82 closed B-112 — the LAST hardcoded copy of the class table. The
+seven cast-function level-gates (bolt 2 / nova 4 / volley 2 / windstep 3 /
+impale 4 / armor 2 / explosion 4, recorded by cycle 81's XP/leveling
+audit) now read the table through one helper — `skillOf(classId, skillId)`
+in classes.js — and the refusal toasts are generated from the same read,
+byte-identical to the hardcoded strings (7/7 pre-fix A/B: the table matched
+every hardcoded value AND string, so this shipped as pure divergence
+prevention — the B-055 lesson, one fewer place a classes.js edit can
+silently diverge). The skill bar, the level-up toast and the variant gates
+already read the table; the cast sites were the last copies. Verified:
+node --check 18/18, zero hardcoded gates remain (grep), live 14/14 probes
+(every gate refuses below level with the exact toast and no side effect —
+mana/cooldown/projectiles untouched; every cast proceeds at its gate;
+cross-class routing exercised bone-on-bone; skillOf null-safe on unknown
+class/skill), the run stayed playable throughout (0 errors, vision-clean
+screenshot, skill-bar lock badges intact). **The backlog's actionable queue
+is now EMPTY**: B-099 (monster resists) awaits a balance pass on real-run
+ledger telemetry, B-031 (per-champion inspect) and B-023b (set pity) await
+playtest signal, B-020/B-063 await GPU/real-hardware measurements.
 Cycle 80 applied the LAST recorded mechanic lever — B-110, the minion
 separation pass. The KNOWN_ISSUES item (recorded cycle 50: "the lever is an
 updateMinions pass mirroring the B-004 loop", "deliberately left out of a

@@ -8481,3 +8481,93 @@ gate coverage: any cycle touching death/ledger/run-lifecycle paths runs the
 die=1 sweep alongside the sequence (the protocol in BACKLOG carries it).
 Standing next-evidence sources: real-device feedback and real-run ledger
 telemetry.
+
+## Cycle 82 — 2026-12-15 — B-112: the last hardcoded copy of the class table — the seven cast gates now read the table (hygiene refactor; zero behavior change)
+
+**Changed:**
+- `skillOf(classId, skillId)` in js/classes.js — the one rule for skill
+  level-gates. Returns the skill object from CLASSES (or null for an unknown
+  class/skill id). The table's owner now owns its reads.
+- The seven cast-function level-gates (js/world.js: castBolt, castNova,
+  castVolley, castWindstep, castImpale; js/summons.js: castBoneArmor,
+  castCorpseExplosion) converted from hardcoded `P.level < N` + hardcoded
+  toast strings to the table read: `const sk = skillOf(GAME.classId, id);
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at
+  level " + sk.unlock); return; }`. The refusal toasts are now generated
+  from the same read — byte-identical strings (verified 7/7 below).
+- The `!sk` branch (skill missing from the table) refuses silently: the
+  skill bar, the key dispatch and the codex are all table-driven, so a
+  table-dropped skill has no button to press — the branch is defensive
+  only, unreachable in any reachable state.
+- Zero changes to the skill bar (ui.js already read the table), the
+  level-up unlock toast (checkLevelUp already read the table), the variant
+  gates (activeVariant already read the table), or any cast effect.
+
+**Why:**
+- Cycle 81's XP/leveling audit recorded the hazard: the seven cast-site
+  gates were the LAST hardcoded copies of the class table's unlock numbers
+  — the skill bar, the unlock toast and the variant gates already read
+  `CLASSES`. A future classes.js edit (a rebalance, a new skill, a moved
+  unlock) would silently diverge at exactly the seven sites — the B-055
+  class of bug (the cooldown overlay scaled against the wrong cd because
+  the constant was a copy, not a read). Cycle 81 deferred the fix per the
+  ship-on-data discipline (no live defect, speculative refactor of core
+  cast paths); cycle 82's protocol selects it as the highest-ROI remaining
+  item — the only actionable todo left when the backlog is
+  signal/hardware-gated — and the risk profile is minimal: the values are
+  verified identical (below), the toasts byte-identical, the diff
+  mechanical.
+- Judgment call recorded: cycle 81 deferred B-112 as speculative; cycle 82
+  ships it because the cycle protocol mandates implementing the
+  highest-ROI backlog item, and after the deferral window the item IS the
+  backlog's actionable queue. The refactor's behavior-identity is proven
+  pre-ship (7/7 A/B) rather than assumed.
+
+**Results:**
+- Pre-fix A/B probe (node vm, classes.js in isolation): all seven table
+  values match the hardcoded gates exactly (bolt 2 / nova 4 / volley 2 /
+  windstep 3 / impale 4 / armor 2 / explosion 4) AND the table-generated
+  toast strings match the hardcoded strings byte-for-byte — 7/7 match,
+  0 diverge. The fix ships as pure divergence prevention; no live defect
+  existed (as cycle 81 recorded).
+- `node --check` clean 18/18; zero hardcoded `P.level < N` gates remain in
+  world.js/summons.js (grep).
+- Live browser probes (14/14, 0 errors): every gate refuses below level
+  with the EXACT legacy toast string and no side effect (mana, cooldowns,
+  projectile count untouched); every cast proceeds at its gate (mana
+  spent, cooldown set, projectile pushed — bolt@2 mp 30→22, armor@2
+  cd 12, impale@4 mp 50→36 cd 6); cross-class routing verified
+  (classId=bone → castBoneArmor gates at 2 with the bone toast, not the
+  ember/ranger numbers); `skillOf` null-safe on unknown class id and
+  unknown skill id; the run stayed playable throughout (state playing,
+  player alive, 0 window errors), skill bar still renders the Lv2/Lv4
+  lock badges at level 1 (the bar was always table-driven — unchanged),
+  screenshot vision-verified (normal render: HUD, orbs, minimap, skill
+  bar, belt).
+- Standing gate A (soak=1, minutes=8, promote=3): 28.8k steps, **errorCount
+  0**, ZERO warns, storageRestored true, audio ok. The bot really played
+  the new rule under real level-ups: 4 descents, depth 5, level 9, 66
+  kills, Crown tier (maxCrowns 3), 1 ORGANIC death (killed by a Rattler at
+  depth 5 — the death/ledger path ran for real inside this gate too),
+  elemental paths live both ways (elemDealt 17 / elemHitsTaken 80), 5 buys,
+  runes/scrolls reached the pouch (maxRunesHeld 1 / maxScrollsHeld 9),
+  finishReason budget-exhausted (the Crown-multiplier wall, expected at
+  promote=3). Every cast in the sweep went through the new table-read
+  gate.
+- Judgment calls recorded: (1) the `!sk` silent-refusal branch — defensive
+  only, unreachable while the dispatch and the bar are table-driven;
+  (2) the toast generation keeps the exact legacy wording (name + "
+  unlocks at level " + N) rather than rewording — a read-only refactor
+  stays read-only; (3) gate scope: the full 3-gate sequence is overkill
+  for a proven behavior-identical refactor — gate A (all three classes,
+  real level-ups, real cast traffic through the new rule) plus the 14/14
+  live probes is the proportionate gate; the death/ledger lifecycle
+  (untouched by this diff) keeps its die=1 protocol for cycles that touch
+  it.
+
+**Next priorities:** the backlog's actionable queue is now EMPTY — every
+remaining item is signal-gated (B-099 monster resists needs a balance pass
+on real-run ledger telemetry; B-031 per-champion inspect and B-023b set
+pity need playtest signal) or hardware-gated (B-020 floor cache, B-063
+light-hole culling need GPU/real-device measurements). Standing
+next-evidence sources: real-device feedback and real-run ledger telemetry.

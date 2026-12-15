@@ -325,7 +325,8 @@ function tryStrike(dun) {
 
 function castBolt(aimX, aimY) {
   if (!P.alive) return;
-  if (P.level < 2) { UI.toast("Cinder Bolt unlocks at level 2"); return; }
+  const sk = skillOf(GAME.classId, "bolt"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.boltCd > 0) return;
   if (P.mp < 8) { UI.toast("Not enough mana"); return; }
   P.mp -= 8;
@@ -372,7 +373,8 @@ function castBolt(aimX, aimY) {
 
 function castNova() {
   if (!P.alive) return;
-  if (P.level < 4) { UI.toast("Immolate Nova unlocks at level 4"); return; }
+  const sk = skillOf(GAME.classId, "nova"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.novaCd > 0) return;
   const v = activeVariant("nova"); // B-009: rune-attuned forms
   const pyre = v && v.id === "pyre";
@@ -446,7 +448,8 @@ function fireShot(aimX, aimY) {
 
 function castVolley(aimX, aimY) {
   if (!P.alive) return;
-  if (P.level < 2) { UI.toast("Gale Volley unlocks at level 2"); return; }
+  const sk = skillOf(GAME.classId, "volley"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.volleyCd > 0) return;
   if (P.mp < 10) { UI.toast("Not enough mana"); return; }
   P.mp -= 10;
@@ -475,7 +478,8 @@ function castVolley(aimX, aimY) {
 
 function castWindstep() {
   if (!P.alive) return;
-  if (P.level < 3) { UI.toast("Windstep unlocks at level 3"); return; }
+  const sk = skillOf(GAME.classId, "windstep"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.stepCd > 0) return;
   if (P.mp < 6) { UI.toast("Not enough mana"); return; }
   P.mp -= 6;
@@ -510,7 +514,8 @@ function castWindstep() {
 
 function castImpale(aimX, aimY) {
   if (!P.alive) return;
-  if (P.level < 4) { UI.toast("Impaling Arrow unlocks at level 4"); return; }
+  const sk = skillOf(GAME.classId, "impale"); // B-112: gate + toast read the class table
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.impaleCd > 0) return;
   if (P.mp < 14) { UI.toast("Not enough mana"); return; }
   P.mp -= 14;

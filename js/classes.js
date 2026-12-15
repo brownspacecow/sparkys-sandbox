@@ -124,3 +124,15 @@ const CLASSES = {
 function classOf(id) {
   return CLASSES[id] || CLASSES.ember;
 }
+
+// B-112: the one rule for skill level-gates. Cast functions and their refusal
+// toasts read the class table through this helper instead of hardcoding a
+// copy of its numbers — the B-055 class of bug is a duplicated constant
+// silently diverging from the table it copies (the skill bar, the unlock
+// toast and the variant gates already read the table; the seven cast-site
+// gates were the last hardcoded copies).
+function skillOf(classId, skillId) {
+  const cls = CLASSES[classId];
+  if (!cls) return null;
+  return cls.skills.find(s => s.id === skillId) || null;
+}
