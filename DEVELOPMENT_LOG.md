@@ -8571,3 +8571,102 @@ on real-run ledger telemetry; B-031 per-champion inspect and B-023b set
 pity need playtest signal) or hardware-gated (B-020 floor cache, B-063
 light-hole culling need GPU/real-device measurements). Standing
 next-evidence sources: real-device feedback and real-run ledger telemetry.
+
+---
+
+## Cycle 83 — 2026-12-15 — B-113: touch parity for the drop — hold-to-drop on pack gear (the last touch-only gap)
+
+**Changed:**
+- js/ui.js — the long-press gesture on inventory cells (touch/pen only):
+  a 500 ms hold calls `dropFromInv` through one shared `UI.gestureDrop`
+  funnel with a 700 ms drop window (`UI.gestureDropAt`). A moving finger
+  (>12 px) cancels the hold — that is the panel scrolling (B-089's
+  overflow path), not a drop order. The mouse keeps the right-click
+  convention exactly (`pointerType === "mouse"` never arms the hold).
+- js/ui.js — the window is the race arbiter: the synthetic click that
+  follows a touch drop AND Android's late long-press `contextmenu` are
+  both routed through it (the click handler checks the window before
+  acting; a touch-originated contextmenu — `lastTouchDownAt` within
+  1500 ms — goes through `gestureDrop`, a mouse right-click drops
+  directly as before). Whoever fires first owns the drop; the other is
+  suppressed — the mid-gesture re-render shifts indices under the finger,
+  so acting on the shifted cell could equip/identify the WRONG item.
+- js/ui.js — the one-shot discoverability hint on the first pack open of
+  a run for `pointer:coarse` devices ("Hold gear to drop it — a dropped
+  piece waits on the ground, ready to tap back up") — the B-091
+  from-first-frame touch signal, the B-024 one-shot convention;
+  `hintSeen` resets in newRun, so a short run re-teaches.
+- js/world.js — `dropFromInv` plays `uiClick`: audible confirmation on
+  BOTH drop paths (equip/unequip already speak; a touch hold has no
+  cursor and no convention to lean on). `tone()` is `!ctx || muted`
+  guarded — safe pre-init and for the soak declutter's calls.
+
+**Why:**
+- The recorded KNOWN_ISSUES gap: "Touch has no inventory-management
+  gesture (no right-click / long-press drop); inventory-full items simply
+  stay on the ground... a touch drop menu belongs to a later loot cycle."
+  Right-click was the ONLY drop path in the game, so a phone player had no
+  way to dispose of pack gear except walking to the shrine (gold + a walk
+  to depth 1/4). Mobile is an invested segment (B-013 touch controls;
+  cycles 67-68 were a whole phone-CSS cycle) and pack management is part
+  of the loot loop (pillar 2). With the backlog's actionable queue empty
+  (cycle 82), this was the highest-ROI work available: a real defect for
+  a real user segment, bounded, zero balance/RNG risk.
+- Judgment calls: (1) gesture over menu — the recorded lever said "touch
+  drop menu"; a hold is the direct right-click analogue, adds ZERO new UI
+  surface (the codebase's no-new-surface hint convention) and leaves the
+  panel layout untouched; the salvage hint still teaches the gold axis.
+  (2) the 1500 ms `lastTouchDownAt` window is the touch-origin heuristic
+  for contextmenu — it exists so a mouse right-click NEVER rides the
+  window (a desktop right-click-drop followed by a fast left-click must
+  not lose the click); the overlap case it permits (touch drop, then a
+  mouse right-click within 1.5 s) is unreachable in practice and the
+  window check degrades safely. (3) the drop sfx on both paths is a small
+  intentional feel change (pillar 1) — recorded here, not smuggled.
+  (4) the hint fires on pack OPEN, not on an inventory-full refusal —
+  the moment the gesture's surface is on screen; refusal-site teaching
+  would need every refusal funnel touched for one lesson.
+
+**Results:**
+- `node --check` clean 18/18.
+- Live probes (10/10, 0 window errors, real synthetic PointerEvents):
+  long-press drops (inv 3→2, the item lands on the ground, the grid
+  re-renders); the follow-up synthetic click is SWALLOWED (the shifted
+  cell is not acted on — the ring stays in the pack); a moving finger
+  cancels the hold (no drop — scroll survives); a mouse pointerdown does
+  not arm the hold and right-click drops exactly as before; the Android
+  race (contextmenu BEFORE the 500 ms timer) produces exactly ONE drop —
+  the late timer is suppressed by the window; a tap after the window
+  equips normally (the ring rides ringA); the coarse hint fires once with
+  the exact text and dedupes on reopen (CDP touch emulation flips
+  `pointer:coarse` live — no stub needed; the first open under fine
+  pointer stayed silent, proving the gate).
+- The world renders identically with the panel open and closed (canvas
+  pixel probe: 12.15% lit pixels both ways) — the diff touches no render
+  path; the dark scene behind the panel is the intended look (the
+  screenshot's "black field" reading was a vision artifact on a
+  deliberately dark scene).
+- Standing gate A (soak=1, minutes=8): 28.8k steps, errorCount 0, ZERO
+  warns, storageRestored true, audio ok. The bot plays the new build
+  live: 5 descents, depth 6, level 8, 119 kills, 832 gold; the funnels
+  ran (1 socket — 1/1 success, 1 identify, 1 gear pick, maxRunesHeld 4,
+  maxScrollsHeld 13, 3 buys, 1 gamble, 2 shrine visits, elem paths 58/20
+  both ways); budget-exhausted with the bot alive (an organic death lands
+  right AFTER the budget snapshot — the death path is untouched by this
+  diff and keeps its die=1 protocol from cycle 81).
+- Mid-cycle incident, recorded: the default browser session's tab was
+  taken over mid-run — the user was PLAYING THE LIVE SITE in it (state
+  playing, depth 5). The remaining verification (smoke + screenshot +
+  gate) moved to an isolated named session; the user's tab was never
+  touched again. No impact on the user's run.
+- Judgment: the hold duration (500 ms) and the 12 px move tolerance are
+  reasoned, not real-device tested — the probes are synthetic pointer
+  events; a real-phone feel report is the evidence source, and both are
+  single constants in UI.init if it ever reads wrong.
+
+**Next priorities:** unchanged from cycle 82 — the backlog's actionable
+queue stays empty (B-099 awaits a balance pass on real-run ledger
+telemetry; B-031/B-023b await playtest signal; B-020/B-063 await
+GPU/real-hardware measurements). New evidence sources this cycle adds:
+real-device touch feedback on the hold gesture. Standing next-evidence
+sources remain real-device feedback and real-run ledger telemetry.

@@ -717,6 +717,7 @@ function dropFromInv(i) {
     x: lx, y: ly,
     kind: "item", item: it, bob: mrand(0, 6), noPickup: 0.9,
   });
+  AudioEngine.sfx.uiClick(); // B-113: the drop gets audible confirmation too — a touch hold has no cursor to hover and no right-click convention to lean on; the emptied cell + the ground sprite carry the what, this carries the when (equip/unequip already speak)
   UI.updateInv();
 }
 

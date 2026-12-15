@@ -71,7 +71,9 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       half-res lighting mask; the planned floor cache was built, verified
       pixel-perfect, and reverted on measured data — parked as B-020.
       Audio suite v2 landed cycle 11. Touch controls landed cycle 22
-      (B-013). Onboarding landed cycle 26 (B-024) — contextual first-run
+      (B-013); cycle 83 (B-113) closed the last touch-only gap —
+      hold-to-drop for pack gear, the phone parity for right-click.
+      Onboarding landed cycle 26 (B-024) — contextual first-run
       hints for the post-cycle-9 loot systems — and cycle 27 (B-026)
       extended it to the combat/depth half (champion wakes, warden floors,
       difficulty tiers, the automap); cycle 29 (B-028) added the Codex, a

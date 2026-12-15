@@ -130,10 +130,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   covered by the cycle-22 x-ray ghost; fixing the bias itself would need
   a re-verification pass over every depth-sorted visual (door frames,
   corpses, minions).
-- [low] Touch has no inventory-management gesture (no right-click /
-  long-press drop); inventory-full items simply stay on the ground.
-  Shrine salvage (B-021) covers disposal; a touch drop menu belongs to a
-  later loot cycle.
 - [low] Door frames stand on the corridor side of the room's wall line
   (cycle 20) — QA says the join "could be tightened by a pixel or two";
   the frameGeom offsets in js/render.js are the single tuning knob. Also:
@@ -292,6 +288,46 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   risk if a future environment lacks emoji fonts.
 
 ## Resolved
+
+- [low] **Touch had no inventory-management gesture — right-click was the
+  game's only drop path, so phone players could not dispose of pack gear
+  at all** — recorded as an active gap ("a touch drop menu belongs to a
+  later loot cycle"), resolved cycle 83 (B-113). Inventory-full items
+  simply stayed on the ground and the shrine (B-021) — gold + a walk to
+  depth 1/4 — was the only disposal. Fix: a 500 ms hold on an inventory
+  cell (touch/pen only — the mouse keeps the right-click convention
+  exactly) drops the item through one shared `UI.gestureDrop` funnel
+  (js/ui.js) with a 700 ms drop window (`UI.gestureDropAt`) that
+  arbitrates the two follow-up events a touch drop produces: the
+  synthetic click (swallowed — the mid-gesture re-render shifts indices
+  under the finger, so acting on the shifted cell could equip/identify
+  the WRONG item) and Android's late long-press `contextmenu` (routed
+  through the same window when touch-originated — `lastTouchDownAt`
+  within 1500 ms — so the timer and the contextmenu race resolves to
+  exactly ONE drop; a mouse right-click is not touch-originated and
+  drops directly, never riding the window). A moving finger (>12 px)
+  cancels the hold — that is the panel scrolling (B-089's overflow
+  path), not a drop order. Judgment calls: gesture over menu (the
+  recorded lever said "menu"; a hold is the direct right-click
+  analogue, zero new UI surface, panel layout untouched); the hint fires
+  on first pack open for `pointer:coarse` devices (the B-091
+  from-first-frame signal, the B-024 one-shot convention — "Hold gear to
+  drop it — a dropped piece waits on the ground, ready to tap back
+  up"), not at an inventory-full refusal; `dropFromInv` gained the
+  `uiClick` confirmation on BOTH paths (equip/unequip already spoke;
+  `tone()` is !ctx-guarded — safe pre-init and for the soak declutter).
+  Verified: node --check 18/18; live 10/10 probes with real synthetic
+  PointerEvents (long-press drops; the follow-up click is swallowed —
+  the shifted cell is not acted on; move-cancel leaves the scroll
+  intact; mouse right-click parity exact; the Android race produces
+  exactly one drop; tap-after-window equips normally; the coarse hint
+  fires once with exact text and dedupes — CDP touch emulation flips
+  pointer:coarse live, and the first open under fine pointer stayed
+  silent); the world renders identically panel-open/closed (canvas
+  pixel probe); gate A 28.8k steps, 0 errors, 0 warns. The hold duration
+  (500 ms) and move tolerance (12 px) are reasoned constants pending
+  real-device feel — single knobs in UI.init if a phone playtest ever
+  flags them. See DEVELOPMENT_LOG cycle 83.
 
 - [low] **Minions had no separation pass — skeletons overlapped each other
   and the monsters they walked past** — found cycle 50 (B-058 review), fixed

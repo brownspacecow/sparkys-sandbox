@@ -117,6 +117,11 @@ const UI = {
     // scroll over it; B-007b: with a rune in hand, clicking identified gear
     // sockets it instead of equipping; plain clicks still equip
     this.el.invGrid.addEventListener("click", (e) => {
+      // B-113: the synthetic click that follows a long-press DROP is swallowed
+      // — the grid re-rendered mid-gesture and the cell under the finger may
+      // now be a different item (indices shift), so acting on it would hit
+      // the wrong gear.
+      if (Date.now() - this.gestureDropAt < 700) return;
       const cell = e.target.closest("[data-idx]");
       if (!cell) return;
       const idx = +cell.dataset.idx;
@@ -139,8 +144,53 @@ const UI = {
     });
     this.el.invGrid.addEventListener("contextmenu", (e) => {
       const cell = e.target.closest("[data-idx]");
-      if (cell) { e.preventDefault(); dropFromInv(+cell.dataset.idx); }
+      if (!cell) return;
+      e.preventDefault();
+      // B-113: a touch hold routes through the shared drop window — Android's
+      // long-press contextmenu and the hold timer race, and whoever fires
+      // first owns the drop; a mouse right-click is not touch-originated and
+      // drops directly, exactly as before.
+      if (Date.now() - this.lastTouchDownAt < 1500) this.gestureDrop(+cell.dataset.idx);
+      else dropFromInv(+cell.dataset.idx);
     });
+    // B-113: touch parity for the drop — right-click has no touch equivalent,
+    // so phones had no way to dispose of pack gear at all (the recorded
+    // KNOWN_ISSUES gap; the shrine is a walk and gold away). A 500 ms hold on
+    // a cell (touch/pen only — the mouse keeps the right-click convention)
+    // drops it through the shared window above: the follow-up synthetic click
+    // and Android's late contextmenu are both swallowed, so the mid-gesture
+    // re-render (indices shift under the finger) can never act on the wrong
+    // cell. A moving finger cancels the hold — that is the panel scrolling
+    // (B-089's overflow path), not a drop order.
+    this.gestureDropAt = 0;
+    this.lastTouchDownAt = 0;
+    let hold = null; // {id, idx, x, y, timer}
+    const holdCancel = (e) => {
+      if (hold && (!e || e.pointerId === hold.id)) { clearTimeout(hold.timer); hold = null; }
+    };
+    this.gestureDrop = (idx) => {
+      if (Date.now() - this.gestureDropAt < 700) return; // one drop per gesture window
+      this.gestureDropAt = Date.now();
+      dropFromInv(idx);
+    };
+    this.el.invGrid.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return;
+      this.lastTouchDownAt = Date.now();
+      const cell = e.target.closest("[data-idx]");
+      if (!cell || hold) return;
+      hold = { id: e.pointerId, idx: +cell.dataset.idx, x: e.clientX, y: e.clientY };
+      hold.timer = setTimeout(() => {
+        const g = hold;
+        hold = null;
+        if (g) this.gestureDrop(g.idx);
+      }, 500);
+    });
+    this.el.invGrid.addEventListener("pointermove", (e) => {
+      if (!hold || e.pointerId !== hold.id) return;
+      if (Math.abs(e.clientX - hold.x) + Math.abs(e.clientY - hold.y) > 12) holdCancel(e);
+    });
+    this.el.invGrid.addEventListener("pointerup", holdCancel);
+    this.el.invGrid.addEventListener("pointercancel", holdCancel);
     this.el.equipGrid.addEventListener("click", (e) => {
       const slot = e.target.closest("[data-slot]");
       if (slot) unequipSlot(slot.dataset.slot);
@@ -741,6 +791,12 @@ function toggleInventory(open) {
     GAME.state = "inv";
     UI.showScreen("inv");
     AudioEngine.sfx.uiClick();
+    // B-113: teach the hold-to-drop on the first pack open of a run — the
+    // gesture is invisible, and a phone has no right-click. pointer:coarse is
+    // the from-first-frame touch signal (the B-091 convention — the
+    // body.touch-device class only lands on the first canvas touch).
+    if (window.matchMedia && matchMedia("(pointer:coarse)").matches)
+      hint("hold-drop", "Hold gear to drop it — a dropped piece waits on the ground, ready to tap back up", "#d8d2b8");
   } else if (!open && GAME.state === "inv") {
     GAME.state = "playing";
     UI.selRune = null; // B-007b: closing the panel puts any held rune away
