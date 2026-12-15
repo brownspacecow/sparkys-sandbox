@@ -5,7 +5,7 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 | # | ID | Task | Why (ROI rationale) | Status |
 |---|----|------|---------------------|--------|
-| 1 | B-106 | **The standing gate never measured the inventory/shop management funnels — and the bot's rune supply was measurably DEAD** — count-only wraps of the six manageInventory/manageShop sites (identify/socket/equip/drop/buy/salvage) + a gear-pick counter + per-step fuel samples; the measurement found runes NEVER reached the pouch (maxRunesHeld 0) so the rune-attunement loop had zero coverage — fixed with an errand branch (fetch rune/scroll fuel on cleared floors) + a 10 s cleared-floor loot window + window-gated loot (the stall-warn mechanism) | Active gate-coverage gap found by the cycle-72 dead-branch discipline applied to the loot-management half of the bot; harness-only = zero balance risk; the attunement loop (B-009/B-019/B-055) is pillar-2 and had NO soak coverage | done (cycle 76 — gate C: gearPicks 12 / identifies 10 / sockets 11 / equips 54, gate 3/3 PASS) |
+| 1 | B-106 | **The standing gate never measured the inventory/shop management funnels — and the bot's rune supply was measurably DEAD** — count-only wraps of the six manageInventory/manageShop sites (identify/socket/equip/drop/buy/salvage) + a gear-pick counter + per-step fuel samples; the measurement found runes NEVER reached the pouch (maxRunesHeld 0) so the rune-attunement loop had zero coverage — fixed with an errand branch (fetch rune/scroll fuel on cleared floors) + a 10 s cleared-floor loot window + window-gated loot (the stall-warn mechanism) | Active gate-coverage gap found by the cycle-72 dead-branch discipline applied to the loot-management half of the bot; harness-only = zero balance risk; the attunement loop (B-009/B-019/B-055) is pillar-2 and had NO soak coverage | done (cycle 76 — gate C: gearPicks 12 / identifies 10 / sockets 11 / equips 54, gate 3/3 PASS; **criteria CONFIRMED across seeds, cycle 77** — second independent sequence: 6/5/5, 100% socket success in BOTH, the criterion is now hard with confidence) |
 | 2 | B-101 | **The depth transition closes any NPC panel that opened during its window** — the cycle-72 recorded race (openShop/openGamble only guard `state === "playing"`, the fade block runs in any state): a click inside the 0.385 s fade-out rode the shop/gamble panel onto the new floor | Active KNOWN_ISSUES item with a recorded lever; game-side, one site (loadDepth), both race variants reproduced pre-fix and flipped post-fix | done (cycle 74 — the quitToMenu pattern; gate C pv 6 / g 5 / sv 6) |
 | 3 | B-102 | **Per-run storage isolation for the standing gate** — the cycle-73 recorded finding (sequential gates share the browser profile's localStorage; a promote gate leaves the harder tier selected for the next): the harness snapshots every `emberfall.*` key at start and restores it at finish | Active KNOWN_ISSUES item with a recorded harness lever; makes every future gate sequence self-contained — no more operator key-clears | done (cycle 74 — gate B booted tier normal where cycle 73's inherited hell) |
 | 4 | B-100 | **Elemental coverage for the standing gate** — count-only wraps of the three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem) + a per-step P.stats resist sample: elemHitsTaken / elemDealt / resDrops / maxRes join the gate report; gate A requires elemHitsTaken > 0, gate C requires the res-path counters > 0 | The named next task (the cycle-71 + cycle-72 logs); B-098 was the newest big system change and the gate had zero coverage of it. Harness-only = zero balance risk | done (cycle 73 — gate 3/3 PASS; the bot wore a 75%-capped resist stack organically) |
@@ -18,6 +18,30 @@ Status: `todo` / `doing` / `done` / `blocked`. Re-ranked every cycle.
 
 The backlog is thin by design (cycle 42): everything left is either a
 candidate awaiting playtest signal, a watch item, or blocked on hardware.
+Cycle 77 ran the SECOND independent gate sequence and confirmed the B-106
+criteria across seeds — the promotion cycle 76's log named as the
+deliverable. The profile carried a non-stock baseline (tier + both
+unlocks + bestiary/chronicle/ledger residue from prior sessions), so the
+sequence-start key clear fired as written (11 keys removed — the step is
+load-bearing in practice, not belt-and-braces). Gate A (promote=3, 8 min):
+28.8k steps, 0 errors, crowns 3, elemHitsTaken 50, maxRunesHeld 1 — a
+rune reached the pouch even in a death-dominated sweep (the pre-fix
+measurement was 0). Gate B (daily=1, 4 min): 14.4k steps, 0 errors,
+booted tier normal straight through gate A's forced promotions (B-102's
+isolation re-verified), pv/g/sv 1/1/1, gearPicks 1 / identifies 1. Gate C
+(defaults, 30 min): 108k steps, 0 errors, the only warns the recorded
+non-stall NG+ info lines (torment @859 s, hell @1596 s — organic, the bot
+felled the King twice), 21 descents, depth 10, 2 organic promotions,
+pv/g/sv 5/5/5, maxRes 75, storageRestored true — and the B-106 chain fired
+end-to-end again: gearPicks 6 / identifies 5 / sockets 5 (5 tries, 100%)
+/ equips 21. Against cycle 76's 12/10/11/54: the absolute numbers vary
+(exactly as predicted — the chain needs rune + socketable-gear overlap),
+the CRITERION (all three > 0) holds on both sequences, and socket success
+is 100% in both (11/11, 5/5). The sockets criterion is now HARD with
+confidence — a future sequence that misses any of the three is a
+regression, not noise. Normal-page regression green (Soak undefined, run
+starts, I/Tab cycle, 0 errors, screenshot vision-clean). Zero code
+touched — docs + evidence only. See DEVELOPMENT_LOG cycle 77.
 Cycle 76 applied the cycle-72 dead-branch discipline to the OTHER half of
 the bot — the inventory/shop management funnels the standing gate never
 measured — and the measurement paid: runes NEVER reached the pouch across
@@ -1395,10 +1419,18 @@ exceeds the 6.5-tile fog — a gate would vanish mid-fight drops).
   Difficulty() persists the reached tier by design) boots every "defaults"
   gate at hell. Before a gate sequence that must be stock-Normal: clear
   the `emberfall.*` keys once (the cycle-76 sequence did — the defaults
-  gate then booted normal and recorded 2 organic promotions). The
+  gate then booted normal and recorded 2 organic promotions). Cycle 77
+  ran the second independent sequence and CONFIRMED the B-106 criteria
+  across seeds (gate C: gearPicks 6 / identifies 5 / sockets 5 — 100%
+  socket success in BOTH sequences; the absolute numbers vary
+  stochastically, the > 0 criterion holds): the sockets criterion is now
+  HARD with confidence — a future sequence that misses any of the three
+  is a regression, not noise. The sequence-start key clear is likewise
+  confirmed load-bearing in practice (the cycle-77 profile carried tier +
+  both unlocks + bestiary/chronicle/ledger residue). The
   scheduling half (a weekly cron) is an operator
   action — recorded in DEVELOPMENT_LOG cycle 42; the user can green-light
-  it any time. See DEVELOPMENT_LOG cycles 42/72/73/74/76.
+  it any time. See DEVELOPMENT_LOG cycles 42/72/73/74/76/77.
 
 - **B-044 (cycle 41): arena rim torches.** The warden lair (B-036) sits
   outside the far room's rect, so the room-edge torch pass never reached

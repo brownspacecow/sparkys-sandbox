@@ -362,8 +362,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       reached the pouch; the attunement loop had zero soak coverage):
       errand + loot-window harness branches flipped the whole chain
       (gate C: 12 gear picks / 10 identifies / 11 sockets / 54 equips,
-      gate 3/3 PASS; js/soak.js only — game code untouched).
-      Remaining: balance via
+      gate 3/3 PASS; js/soak.js only — game code untouched). Cycle 77 ran
+      the second independent gate sequence and confirmed the B-106
+      criteria across seeds (gate C: 6 gear picks / 5 identifies / 5
+      sockets — 100% socket success in BOTH sequences; the numbers vary
+      stochastically, the > 0 criterion holds): the criterion is now hard
+      with confidence, and the sequence-start key clear proved
+      load-bearing in practice (docs-only cycle). Remaining: balance via
       death telemetry once real runs accumulate, audio sign-off (human
       ears), touch tuning from real-device feedback.)*
 

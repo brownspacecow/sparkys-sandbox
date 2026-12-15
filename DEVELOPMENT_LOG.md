@@ -7999,3 +7999,93 @@ it; a future gate-sequence run should confirm the B-106 criteria (12/10/
 rune + socketed-gear overlap; 11 with margin is a strong signal, two
 clean sequences would make it a hard criterion with confidence).
 
+## Cycle 77 — 2026-12-15 — the second gate sequence confirms the B-106 criteria across seeds (verification-only; zero code, docs-only)
+
+**Scope judgment (recorded):** the backlog table remains entirely
+signal/hardware-gated (B-031/B-023b/B-099 await playtest signal or
+telemetry; B-020/B-063 await hardware) and the cluster review queue is
+closed (cycle 65/67). Cycle 76's recorded next priority is therefore the
+highest-ROI named task: confirm the B-106 gate criteria (gearPicks > 0
+AND identifies > 0 AND sockets > 0) hold ACROSS SEEDS — "two clean
+sequences would make it a hard criterion with confidence." This cycle ran
+that second independent sequence. No code changed (working tree = HEAD
+6e6b205, node --check clean 18/18 before the run).
+
+**Execution (localhost:8741 serving the working tree; browser session
+emberfall-gate):**
+- **Sequence-start key clear (the protocol step, executed):** 11
+  `emberfall.*` keys removed (bestDepth, runs, bestiary, kings, class,
+  unlock.hell, bestGold, tier, chronicle, ledger, unlock.torment) — the
+  profile carried a non-stock baseline from prior sessions (the B-102
+  nuance verbatim: isolation restores each gate's START snapshot but
+  cannot reset a non-stock baseline), so the clear re-stocked the
+  sequence to Normal.
+- **Gate A (promote=3, 8 min):** 28.8k steps, 33.2 s wall, 0 errors, 0
+  warns, crowns 3 / clears 3 (the full Normal→Torment→Hell→Crown ladder),
+  pv 1 / g 0 / sv 2, elemHitsTaken 50, maxRunesHeld 1 — a rune reached
+  the pouch even in a death-dominated sweep (cycle 76's pre-fix
+  measurement: 0 across the whole sweep), storageRestored true. PASS.
+- **Gate B (daily=1, 4 min):** 14.4k steps, 21 s wall, 0 errors, 0 warns,
+  **booted tier normal straight through gate A's forced promotions** (the
+  B-102 isolation re-verified in this sequence), pv 1 / g 1 / sv 1,
+  elemHitsTaken 1, gearPicks 1 / identifies 1 (report-only — the short
+  daily fires the chain once each), maxRunesHeld 1, storageRestored true.
+  PASS.
+- **Gate C (defaults, 30 min):** 108k steps, 166.4 s wall, 0 errors, the
+  only two warns being the recorded non-stall NG+ promotion info lines
+  (torment @859 s, hell @1596 s — ORGANIC: the bot felled the King twice
+  and the run continued), 21 descents, depth 10, 2 organic NG+
+  promotions, pv 5 / g 5 / sv 5, elemHitsTaken 134 / elemDealt 885 /
+  resDrops 3 / maxRes 75, storageRestored true. PASS.
+
+**The confirmation (the cycle's deliverable) — the B-106 chain
+(gear pick → identify → socket → equip) fired end-to-end on BOTH
+independent 30-min defaults sequences:**
+
+| counter | cycle 76 | cycle 77 |
+|---|---|---|
+| gearPicks | 12 | 6 |
+| identifies | 10 | 5 |
+| sockets (tries) | 11 (11) — 100% | 5 (5) — 100% |
+| equips (tries) | 54 (54) | 21 (21) |
+| buys | 14 | 9 (12 tries) |
+| maxRunesHeld / maxScrollsHeld | 15 / 35 | 11 / 47 |
+
+The absolute numbers vary (exactly as predicted — the chain needs rune +
+socketable-gear overlap, and every run seed differs), but the CRITERION
+(all three > 0) holds on both sequences and the socket success rate is
+100% in both (11/11 and 5/5). **The sockets criterion is promoted from
+"measured with margin" to a HARD criterion with confidence** — the
+promotion cycle 76 recorded, now earned. The gate protocol in BACKLOG
+carries the update.
+
+**Normal-page regression (no ?soak):** `Soak` undefined (no leak); menu →
+#btn-descend → playing (depth 1, Ember, HUD up); inventory I open/close
+and automap Tab open/close cycle clean; click-to-move probe; 0 window
+errors; screenshot vision-clean (catacombs render, HUD/skill bar/orbs
+intact, no overlap).
+
+**Recorded findings / judgment calls:**
+- **dropTries 0 in both sequences** — the recorded non-fire stands: the
+  bot's equips keep the pack under the 23-item declutter threshold
+  (healthy play, not a defect; B-084's scatter path has its own 720-drop
+  battery from cycle 64). Not a gate criterion.
+- **Gate C's runs array empty in both sequences** — the bot survived the
+  whole 30-min sweep without dying (the recorded KNOWN_ISSUES note: soak
+  survival is NOT balance evidence; the real-run telemetry remains the
+  balance source).
+- **The key clear found real residue** (tier + both unlocks + bestiary +
+  chronicle + ledger from prior sessions) — the protocol step is not
+  belt-and-braces in practice; it is load-bearing whenever a stock-Normal
+  sequence is required. The rule stands as written in the protocol.
+- **No game code touched, no seed/RNG stream changed** — a
+  verification-only cycle; the evidence is the two gate reports
+  (workspace copies of the reports are in the session cache).
+
+**Next priorities:** real-device pass (the standing next-evidence
+source); B-099 monster elemental resistances (candidate — still gates on
+a balance pass); balance via death telemetry once real runs accumulate;
+the arrow/fire-gear tint watch if playtests flag it; the B-106 criteria
+are now HARD — a future gate sequence that misses any of them is a
+regression, not noise.
+
