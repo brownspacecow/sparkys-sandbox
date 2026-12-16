@@ -300,8 +300,15 @@ function tryStrike(dun) {
   const sear = v && v.id === "sear";
   const cleave = v && v.id === "cleave";
   const crack = v && v.id === "skullCrack"; // B-019: heavy overhead blow
-  const flurry = v && v.id === "flurry";     // B-019: faster swings
-  P.attackCd = isBone ? (flurry ? 0.24 : 0.38) : 0.42;
+  // B-125: the cd reads the class table through skillCd — the same mapping
+  // the literals used (rend's cd for the choir, strike's for everyone else;
+  // the flurry variant carries its own 0.24). GAME.classId lookup per the
+  // codebase convention (every cast site reads the same way): the class
+  // routing (mobileCastSkill's branches, updatePlayer's ranger branch, the
+  // class-driven skill bar) keeps this function on ember/bone, so the
+  // lookup is always the skill being swung.
+  const sk = skillOf(GAME.classId, isBone ? "rend" : "strike");
+  P.attackCd = skillCd(sk, v);
   P.attackCdMax = P.attackCd; // B-055: remember the cd actually used — the skill-bar overlay scales against it
   P.swingT = 0.22;
   P.swingDir *= -1;
@@ -442,13 +449,19 @@ const ARROW_RANGE = 8; // tiles — the bow's comfortable killing distance
 
 function fireShot(aimX, aimY) {
   if (!P.alive || P.attackCd > 0) return false;
-  P.attackCd = 0.5;
-  P.attackCdMax = 0.5; // B-055: the shot's cd rides the same overlay contract
+  const v = activeVariant("shot"); // B-009: rune-attuned form (hoisted above the cd read — B-121 pure-read convention)
+  // B-125: the cd reads the class table through skillCd — the shot skill's
+  // cd. GAME.classId lookup per the convention; both call sites are
+  // ranger-gated (updatePlayer's ranger branch + mobileCastSkill's ranger
+  // branch), so the lookup is always the shot skill — fireShot IS the shot
+  // skill's cast function (B-025).
+  const sk = skillOf(GAME.classId, "shot");
+  P.attackCd = skillCd(sk, v);
+  P.attackCdMax = P.attackCd; // B-055: the shot's cd rides the same overlay contract
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
   P.swingT = 0.22; P.swingDir *= -1; // the bow-draw animation
   AudioEngine.sfx.bowShot();
-  const v = activeVariant("shot");
   const roll = playerDamageRoll();
   const proj = {
     x: P.x + Math.cos(a) * 0.45, y: P.y + Math.sin(a) * 0.45,

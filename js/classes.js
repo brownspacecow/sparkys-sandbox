@@ -55,7 +55,7 @@ const CLASSES = {
       { id: "rend", glyph: "⚔", key: "LMB", name: "Bone Rend", unlock: 1, cd: 0.38, desc: "quick staff strike",
         variants: [
           { id: "skullCrack", rune: "tooth", unlock: 3, name: "Skull Crack", desc: "heavy blow · +60% damage · heavy knockback" },
-          { id: "flurry", rune: "gale", unlock: 6, name: "Rending Flurry", desc: "swings 60% faster" },
+          { id: "flurry", rune: "gale", unlock: 6, name: "Rending Flurry", cd: 0.24, desc: "swings 60% faster" },
         ] },
       { id: "summon", glyph: "☠", key: "Q / RMB", name: "Summon Skeleton", unlock: 1, cd: 1.2, mana: 12, desc: "raise a skeleton servant",
         variants: [
@@ -172,4 +172,22 @@ function skillCostText(sk) {
 function skillDurationText(sk) {
   if (!sk || sk.duration == null) return "";
   return " for " + sk.duration + " s";
+}
+
+// B-125: the one rule for skill cooldowns — the sibling of skillMana. The
+// class table is the single source: a variant may carry its own `cd`
+// (Rending Flurry's 0.24 is the one case today — the faster-swing form),
+// otherwise the skill's cd applies. Used at the TWO melee cast sites
+// (tryStrike, fireShot), where the variant branch is SAFE by the B-055
+// convention: the skill-bar sweep scales against attackCdMax — the cd the
+// swing ACTUALLY used — so a variant's faster cd reads correctly with no
+// sweep change. The eight non-melee cast sites keep reading sk.cd directly
+// (cycle 91's recorded judgment): their sweep denominator reads the same
+// field and no variant carries a cd there — the day one does, the cast
+// site AND the sweep denominator must move together (this helper is then
+// the shared rule). Null-safe like skillMana: no skill, no cd.
+function skillCd(sk, v) {
+  if (!sk) return null;
+  if (v && v.cd != null) return v.cd;
+  return sk.cd != null ? sk.cd : null;
 }

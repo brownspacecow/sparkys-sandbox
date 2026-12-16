@@ -443,7 +443,13 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       field — the balance pass's cooldown retune is a one-place edit for
       the eight skills; all eight pairs matched before the edit (31/31 A/B
       probes, live 44/44 across three classes), gate 3/3 PASS. The melee
-      literals + the variant-cd extension point are recorded follow-ons.
+      literals + the variant-cd extension point are recorded follow-ons —
+      closed cycle 92 (B-125): the two melee cast sites read the table
+      through `skillCd` (the skillMana sibling — a variant may carry its own
+      cd; flurry's 0.24 rides the variant entry), safe for melee by the
+      B-055 attackCdMax convention, so the cooldown retune is now a
+      one-place edit for ALL ELEVEN skills and the single-sourced cd surface
+      is complete.
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

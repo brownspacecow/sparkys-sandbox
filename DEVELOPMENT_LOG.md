@@ -9807,3 +9807,140 @@ recorded follow-ons (KNOWN_ISSUES resolved entry), not chased. B-031
 B-020/B-063 wait on hardware. Standing next-evidence sources: real-device
 feedback, human playtest sessions, and real-run ledger data accumulating
 through B-117's fields.
+
+## Cycle 92 — 2026-12-16 — B-125: the melee cd literals retire — the two melee cast sites read the class table through skillCd (cycle 91's recorded follow-on, closed via its own recorded lever: "a variant-entry cd would be its home"); the single-sourced cd surface is now complete across all eleven skills
+
+**Changed:**
+- **B-125 implemented (js/classes.js + js/world.js — four edits, two files):**
+  - The flurry variant entry carries `cd: 0.24` (classes.js) — the
+    faster-swing form's cd finally has a home in the table (the
+    variant-overrun shape: Pyre's mana 22 was the precedent).
+  - `skillCd(sk, v)` (classes.js) — the one rule for cooldowns, the
+    skillMana sibling: a variant may carry its own cd, otherwise the
+    skill's applies; null-safe like skillMana (no skill, no cd).
+  - tryStrike (world.js): the dead `const flurry` declaration and the
+    `isBone ? (flurry ? 0.24 : 0.38) : 0.42` literal retire — the site
+    reads `skillOf(GAME.classId, isBone ? "rend" : "strike")` +
+    `skillCd(sk, v)`.
+  - fireShot (world.js): the two `0.5` literals retire —
+    `activeVariant("shot")` hoists above the cd read (the B-121 pure-read
+    convention) and the site reads `skillOf(GAME.classId, "shot")` +
+    `skillCd(sk, v)`.
+- Judgment: skillCd's variant branch is safe AT THE MELEE SITES by the
+  B-055 convention — the sweep scales against attackCdMax (the cd the
+  swing ACTUALLY used), so a variant's faster cd reads correctly with no
+  sweep change. This is exactly why cycle 91 kept the eight non-melee
+  sites on direct sk.cd reads: their sweep denominator reads the same
+  field, so a variant cd there would need the cast site AND the sweep to
+  move together — the helper is the shared rule for that day (the
+  recorded extension point, now exercised on the melee half). The
+  GAME.classId lookup at both sites follows the codebase convention
+  (every cast site reads the same way); the class routing (mobileCastSkill's
+  branches, updatePlayer's ranger branch, the class-driven skill bar) keeps
+  each function on its own skill — tryStrike on ember/bone, fireShot on
+  ranger (fireShot IS the shot skill's cast function, B-025). The null-read
+  case (unreachable by that routing) is harmless on every consumer:
+  setCooldown's `cd > 0` guard reads null as "ready" (verified), and null
+  coerces to 0 in the decay arithmetic — no throw on any path.
+- The dead `const flurry` declaration retired with the literal (its only
+  use was the cd ternary — grep-proven; the dead-code hygiene convention
+  of cycles 61/62).
+
+**Why:**
+- The backlog's actionable queue stayed empty (cycles 82–91) and the
+  standing guidance forbids manufacturing scope — so the cycle closed
+  cycle 91's recorded follow-ons: the melee cast-site literals + the
+  variant-cd extension point, the last standing copies of the
+  B-121/B-122/B-123/B-124 divergence class.
+- The v1.0 balance pillar completes its instrument surface here: the
+  cooldown retune is now a one-place edit for ALL ELEVEN skills (the eight
+  non-melee via B-124's sk.cd reads, the two melee via skillCd), joining
+  B-121's mana costs, B-122's XP base and B-123's armor duration.
+- B-055 is the historical proof the class bites (the variant sweep popped
+  in at 63% against the base cd) — and it is also the melee safety proof:
+  the attackCdMax convention makes the variant branch safe exactly where
+  it lives today.
+- Adjacency audit alongside (bounded, recorded): the only cd literals left
+  on the player-skill surface WERE the two melee sites — `P.potionCd = 0.8`
+  (world.js drinkPotion) is a single-site global with no table copy, the
+  minion swing cd (summons.js, B-038) is not table-adjacent, and no
+  player-facing surface renders a cd number (the codex carries no cd text;
+  the badge titles + menu controls card compose name/desc/duration/cost
+  only — the new variant cd field leaks into no text). No new watch items
+  recorded.
+
+**Results:**
+- node --check 18/18 clean.
+- A/B probe (node, git-show true A/B): **37/37 pass** —
+  - Value identity: HEAD's four melee literals (regex-extracted from
+    world.js) === the table's four values — strike 0.42 / rend 0.38 /
+    shot 0.5 exact; flurry 0.24 === the new variant-entry cd. The values
+    matched before the edit — pure divergence prevention, zero behavior
+    change; HEAD's flurry variant carried NO cd field (the literal was its
+    only home, probe-proven).
+  - WT structure: no cd literals left at either site; both read skillCd;
+    fireShot's activeVariant hoist leaves exactly one call in the function;
+    the attackCdMax pair (B-055 contract) intact at both sites; skillCd
+    defined exactly once; no variant outside flurry carries a cd; the eight
+    non-melee sk.cd reads intact (5 in world.js + 3 in summons.js).
+  - skillCd unit semantics (run for real): 10/10 — base reads (0.42/0.38/
+    0.5), the variant override (flurry 0.24), cd-less-variant fallbacks
+    (skullCrack → 0.38, keenshot → 0.5), null-safety (null skill, undefined
+    variant, cd:null field).
+  - Untouched surfaces: ui.js + summons.js + main.js byte-identical to HEAD
+    (the sweep, the summon cast sites, the resets); the CLASSES table
+    deep-equals HEAD modulo flurry's new cd field; world.js's diff confined
+    to the two functions (3 hunks — two replacements + the hoist deletion —
+    line-range verified against the function boundaries).
+  - Sweep contract: skillCdOf's melee branch byte-identical to HEAD — still
+    reads the cast's truth (`attackCdMax || sk.cd`).
+- Live probes (localhost server, window-error hook empty throughout):
+  - **25/25 probes across all THREE classes** — every swing/shot through
+    the real funnel: ember strike cd === 0.42 === table (sweep denominator
+    agrees), bone rend === 0.38, ranger shot === 0.5 + projectile spawned;
+    the flurry override through the REAL wiring (activeVariant wrapped to
+    the table's flurry variant): attackCd === 0.24 === attackCdMax === 0.24
+    === the sweep denominator — the B-055 convention proven live (a faster
+    variant reads correctly with no sweep change); cd-less variants fall
+    back to base (skullCrack 0.38, keenshot 0.5); refusals clean (re-swing
+    during cd returns false, no side effect); swing side effects intact
+    (swingT 0.22); skill-bar DOM renders per class; decay ticks (0.403 →
+    0.036 over ~0.35 s real time); the sweep DOM draws the conic gradient
+    at exactly cd/max (36.38% = 0.1528/0.42); 0 errors; screenshot
+    vision-clean (depth 1 — HUD, orbs, skill bar, minimap, belt intact).
+- Standing gate sequence **3/3 PASS** on the fix build (stock baseline —
+  the emberfall.* keys cleared at the sequence start per the protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 33.5 wall-s, 0
+    errors, warns [], maxCrowns 3 / maxClears 3 (the promotion ladder
+    walked), peddlerVisits 1 / gambles 1 / shrineVisits 3, elemHitsTaken
+    84, buys 6, deaths 1 (organic — the run-terminator path rode the
+    B-117 ledger fields clean), storageRestored true, audio ok.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 15.9 wall-s, 0
+    errors, warns [], daily mode, tier normal booted through gate A's
+    residue (the B-102 isolation intact), pv/g/sv 1/1/1, elemHitsTaken 2,
+    storageRestored true, audio ok.
+  - Gate C (defaults, 30 min): 108,000 steps, 181.2 wall-s, 0 errors, 22
+    descents, depth 10, 2 organic NG+ promotions (torment @834 s, hell
+    @1,539 s — the recorded non-stall info lines, the only warns),
+    peddlerVisits 5 / gambles 5 / shrineVisits 6, buys 12 / salvages 3,
+    elemHitsTaken 151 / elemDealt 931 / resDrops 6 / maxRes 75, gearPicks
+    15 / identifies 14 / sockets 8 of 8 (100%) / equips 48, maxRunesHeld
+    17, storageRestored true, audio ok — every standing criterion green.
+    The table-reading melee paths ran the whole sweep (every swing the bot
+    makes now sets its cd through skillCd).
+- Normal-page regression green: Soak undefined without the knob, the run
+  starts via the real button, a real swing's cd === table, 0 errors.
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. The single-sourced balance-lever surface is now COMPLETE on
+the numbers the B-116 dataset names most: mana costs (B-121), XP base
+(B-122), armor duration (B-123), and all eleven cooldowns (B-124 + B-125,
+this cycle). B-116 (deep-floor potion economy) and B-099 (monster resists)
+wait on the human-signal balance pass; B-031 (per-champion inspect) and
+B-023b (set pity) wait on playtest signal; B-020/B-063 wait on hardware.
+Standing next-evidence sources: real-device feedback, human playtest
+sessions, and real-run ledger data accumulating through B-117's fields.
+The variant-cd extension point is now exercised (flurry) — the recorded
+shape for the day a NON-melee variant carries a cd: its cast site moves to
+skillCd AND the sweep denominator becomes variant-aware together (the
+attackCdMax convention is the precedent).

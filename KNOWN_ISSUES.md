@@ -318,6 +318,37 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The melee cd literals were the last copies of the cd class**
+  (fixed cycle 92, B-125, closing cycle 91's B-124 follow-on via its own
+  recorded lever: "a variant-entry cd would be its home"). The two melee
+  cast sites still held cd literals — tryStrike's `isBone ? (flurry ? 0.24 :
+  0.38) : 0.42` and fireShot's `0.5` (js/world.js) — and flurry's 0.24 had
+  no home in the class table at all. No live desync existed (the melee sweep
+  reads the cast's own truth, attackCdMax, B-055), but a melee cd retune
+  would have needed the table AND the cast site. Fix: the flurry variant
+  entry carries `cd: 0.24`; `skillCd(sk, v)` (js/classes.js, the skillMana
+  sibling) is the one rule — a variant may carry its own cd, otherwise the
+  skill's applies — and both melee sites read it through skillOf per the
+  codebase convention. The variant branch is safe HERE by the B-055
+  convention (the sweep scales against attackCdMax, the cd the swing
+  actually used) — which is exactly why cycle 91 kept the eight non-melee
+  sites on direct sk.cd reads; they keep it (their sweep denominator reads
+  the same field; the day a non-melee variant carries a cd, its cast site
+  AND the sweep denominator must move together — the recorded extension
+  shape). All four values matched before the edit (probe-proven), so the
+  fix is pure divergence prevention: the balance pass's melee cd retune is
+  now a one-place edit, completing the single-sourced cooldown surface
+  across all eleven skills. Verified: node --check 18/18; 37/37 node A/B
+  probes (HEAD's four literals === the table's four values; skillCd unit
+  semantics 10/10; ui.js + summons.js + main.js byte-identical; the eight
+  non-melee sk.cd reads intact; the diff confined to the two functions);
+  live — 25/25 probes across three classes (every swing/shot's cd ===
+  table; flurry's override 0.24 through the real wiring with the sweep
+  denominator following; cd-less variants fall back to base; refusals
+  clean; decay ticks; the sweep DOM at exactly cd/max; 0 errors;
+  vision-clean screenshot); gate sequence 3/3 PASS (C: 108k steps, depth
+  10, 2 organic promotions, sockets 8/8). See DEVELOPMENT_LOG cycle 92.
+
 - [low] **The cooldown pair was the next divergence surface of the same
   class** (found cycle 90 while verifying B-123; fixed cycle 91, B-124, via
   the item's own recorded lever). The class table's `cd` field was the
@@ -339,7 +370,8 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   0.38 / flurry 0.24 / shot 0.5) remain — the melee sweep reads the cast's
   own truth (attackCdMax, B-055), so no desync read exists, but a melee cd
   retune would need the table AND the cast site (flurry's 0.24 is not in
-  the table at all; a variant-entry cd would be its home). Verified: node
+  the table at all; a variant-entry cd would be its home). (Both follow-ons
+  closed cycle 92, B-125 — the entry above.) Verified: node
   --check 18/18; 31/31 node A/B probes (HEAD's eight literals === the
   table's eight cd values; WT's eight sites read sk.cd with the gate
   preceding; classes.js + ui.js byte-identical); live — 44/44 probes across
