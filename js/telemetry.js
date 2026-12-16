@@ -16,6 +16,33 @@
 const LEDGER_STORE = ["emberfall", "ledger"].join(".");
 const TELEMETRY_MAX = 60; // the ledger is a rolling window, not a database
 
+// The ledger's record-SHAPE rule — the B-109 tamper-guard completed at the
+// field level (B-129). B-109 dropped non-object elements; that still let a
+// record that PASSES the object check but lacks the run shape through —
+// `{}`, string depths, null kills — and it poisoned the read path exactly
+// the way B-109's rule forbids: NaN through the whole report ("avg depth
+// NaN", "NaNmNaNs"), an "undefined" class row, a garbage chronicle line —
+// and the poison persisted until the record rolled out of the 60-run
+// window. The check requires every field the report's arithmetic and the
+// chronicle's display consume, with the type logRunEnd writes. No record
+// the game ever wrote is ever dropped: the B-011 first shape carried all
+// of them (verified against git), and killerBase is null ONLY for victory
+// records (describeCause's victory path) — every death record carries a
+// string. Dropped here, in the one funnel every consumer (report,
+// chronicle, backfill, logRunEnd) shares — the next write self-heals.
+function runRecord(r) {
+  return !!r && typeof r === "object" && !Array.isArray(r) &&
+    typeof r.ts === "number" &&
+    typeof r.class === "string" &&
+    typeof r.outcome === "string" &&
+    typeof r.depth === "number" &&
+    typeof r.level === "number" &&
+    typeof r.kills === "number" &&
+    typeof r.gold === "number" &&
+    typeof r.time === "number" &&
+    (r.killerBase === null || typeof r.killerBase === "string");
+}
+
 function loadRunLog() {
   try {
     const v = JSON.parse(storeGet(LEDGER_STORE)); // B-108: the read rides the shared rule (blocked -> null -> [])
@@ -26,8 +53,10 @@ function loadRunLog() {
     // funnel). Non-object elements are dropped here — the single funnel
     // every consumer (report, chronicle, backfill, logRunEnd) shares, so
     // the next write self-heals the store. The B-029 tamper-guard rule,
-    // extended from the scalar best* keys to the ledger.
-    return Array.isArray(v) ? v.filter((r) => r && typeof r === "object" && !Array.isArray(r)) : [];
+    // extended from the scalar best* keys to the ledger. B-129 completed
+    // the same rule at the field level: runRecord() drops shapes that pass
+    // the object check but are not run records (see its header).
+    return Array.isArray(v) ? v.filter(runRecord) : [];
   } catch (e) { return []; }
 }
 

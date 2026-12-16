@@ -10232,3 +10232,162 @@ becomes relevant the moment a balance pass starts retuning variant effects;
 B-020/B-063 wait on hardware. The standing gate's res-path counters are now
 end-to-end honest, so the next human-run ledger + gate data starts from a
 trustworthy instrument.
+
+## Cycle 95 — 2026-12-16 — B-129: the ledger's tamper guard completes at the field level — a corrupt record shape can no longer poison the balance report (the B-109 rule, its last hiding place)
+
+**Changed:**
+- js/telemetry.js ONLY (game code, one funnel): `runRecord(r)` — the
+  record-SHAPE predicate — and `loadRunLog`'s filter now rides it. The
+  check requires every field the report's arithmetic and the chronicle's
+  display consume, with the type `logRunEnd` writes: ts/class/outcome as
+  written, depth/level/kills/gold/time as numbers, and killerBase as null
+  OR string (null is the victory record's — describeCause's victory path —
+  every death record carries a string). The B-109 comment is kept and
+  extended (the rule completed at the field level, pointer to runRecord's
+  header).
+- Docs: BACKLOG (B-129 recorded done at rank 1, table re-ranked, Done
+  entry), KNOWN_ISSUES (the HOF-store shape gap recorded as a low watch
+  item with its lever — see judgments), ROADMAP (one-line v1.0 note),
+  this log entry.
+
+**Why:**
+- Companion practice on the telemetry/ledger cluster — the instrument the
+  gated balance pass (B-116/B-099) will consume. Cycles 93/94's theme was
+  instrument honesty; this cycle verified the ledger's READ side the way
+  cycle 86 verified its WRITE side.
+- The probe battery found a real wart: B-109's guard (cycle 79) drops
+  non-object ELEMENTS, but a record that PASSES the object check and lacks
+  the run shape — `{}`, string depths, null kills — sailed through and
+  poisoned the read path exactly the way B-109's own written rule forbids
+  ("tampered values must not poison the read path"): NaN through the whole
+  report ("avg depth NaN", "NaNmNaNs", "undefined 1r/0w", "depth of death:
+  NaN:undefined"), a garbage chronicle row ("undefined NaN" date, undefined
+  cells), and — worse than either — the poison PERSISTED, because the
+  corrupt record sat in the ledger until it rolled out of the 60-run
+  window. HEAD-reproduced live with the exact signatures before any fix.
+- The field set is safe by construction: every record the game ever wrote
+  carries all of them — verified against the B-011 FIRST record shape via
+  git (`git show` of telemetry.js at its birth: ts/seed/class/outcome/
+  depth/level/kills/gold/time/how/killer/killerBase/variants all present),
+  and the killerBase-null victory case verified in code + probe (P12).
+
+**Results:**
+- node --check 18/18 clean.
+- Probe battery (localhost, synthetic ledgers, 13 probe groups):
+  - P0 empty ledger: n=0, "no runs logged yet", attrition null, avgDepth "—" ✓
+  - P1 one legacy pre-B-012 record (no mode/tier/clears/attrition):
+    attrition line correctly SUPPRESSED (the B-117 era gate), burning ×1,
+    "10m00s" ✓
+  - P2 mixed-era ledger (2 legacy + 3 post-B-117): n=5, wins 1, deaths 4;
+    byClass ember 3r avg 4.3 best 6 / bone 1r 8.0 / ranger 1r1w 10.0;
+    topKillers Husk ×3 + burning ×1; depthHist {2,5,6,8}; attrition rides
+    the 3 recorded runs only — drunkHp 7 → avg 2.3, drunkMp 4 → 1.3,
+    foundHp 8 / foundMp 5, boughtHp 3 / boughtMp 1, avgDmgTaken 233 =
+    (250+350+100)/3, avgMpFloorPct 72 = (40+100+75)/3 — every number exact
+    against hand computation; avgDepth 6.2; "10m44s" ✓
+  - P3 victory-only ledger: wins 1, no killer-histogram entries, empty
+    depthHist ✓
+  - P4 B-061 time formatting: avg 119.5 → round 120 → "2m00s", no m60s ✓
+  - P5 POISON (HEAD): [valid, {}] → n=2, "avg depth NaN", "NaNmNaNs",
+    "undefined 1r/0w", "depth of death: NaN:undefined", chronicle row with
+    "undefined NaN" date + undefined cells — the wart, exact signatures ✓
+  - P6 POISON (HEAD): field-type tamper (string depth, null kills,
+    "abc" time, numeric outcome, null class) → depthSum "0x" (string
+    concatenation), "9 kills" counted, NaN gold/time — same poison family ✓
+  - P7 HOF folding: deepest tie-break (same depth + kills → first ts, 500),
+    mostKills strict (first achiever kept, 2000), mostGold (1000),
+    swiftKing fed by the B-059 promotion feat record (outcome "promotion",
+    ts 3000) ✓
+  - P8 rolling window: 60 records + one logRunEnd → 60, oldest shifted out
+    (w0 → w1 first), newest is the real record ✓
+  - P9 chronicle: 15 records → 12 rows (CHRON_RECENT), newest first
+    (r14 → r3) ✓
+  - P10 backfill: empty HOF + ledger → renderChronicle seeds the HOF
+    (deepest 9 / mostKills 77 / mostGold 666) ✓
+  - P11 menu ledger line via UI.updateBest: "ledger — 2 runs · 1 win ·
+    avg depth 6.5 · slain most by Husk" ✓
+- WT FLIP (post-fix, same battery):
+  - P5 flip: {} DROPPED → n=1, avgDepth "3.0", clean report, chronicle one
+    clean row, no "undefined" anywhere ✓
+  - P6 flip: the field-type poison record DROPPED → n=0, "no runs logged
+    yet" ✓
+  - P6b mixed [valid, {depth:"x"}, null, "junk", 42, [], [1,2,3]] → n=1 —
+    the B-109 shapes AND the B-129 shapes all dropped, the valid record
+    rides ✓
+  - P6c SELF-HEAL: 7 raw store entries → one logRunEnd → 2 entries, every
+    one shaped — the next write cleans the store (the B-109 convention,
+    proven) ✓
+  - P12 the subtle case: a victory record with killerBase null SURVIVES
+    (n=1, wins 1) — the null-permitted check does not eat victory records ✓
+  - A/B regression: P0–P4 + P7–P11 re-run on the fixed build — every
+    output BYTE-IDENTICAL to the pre-fix baseline (report texts, counters,
+    chronicle rows, menu line). The diff is confined to the filter; only
+    junk shapes change behavior.
+- Normal-page regression green: Soak undefined without the knob; the real
+  Descend button starts a run (playing, depth 1, 11 monsters, runTime
+  advancing); a forced death through the real hurtPlayer funnel → the death
+  screen (cause "Lost to the dark", depth 1, 24-field record, well-shaped);
+  0 errors; screenshot vision-clean.
+- Standing gate sequence (stock baseline — emberfall.* keys cleared at the
+  sequence start: bestDepth, runs, chronicle, class, ledger):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 34.2 wall-s, 0
+    errors, warns [], maxCrowns 3 / maxClears 3 (the forced ladder), 1
+    organic death, peddlerVisits 2 / gambles 1 / shrineVisits 2,
+    elemHitsTaken 62, storageRestored true, audio ok. PASS.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 16.8 wall-s, 0
+    errors, warns [], daily mode, tier normal booted through gate A's
+    residue (B-102 isolation intact), pv/g/sv 1/1/1, gambles 1, sockets 1,
+    storageRestored true. PASS.
+  - Gate C (defaults, 30 min): 108,000 steps, 160.4 wall-s, 0 errors, warns
+    [the one recorded non-stall NG+ info line — torment @833 s], depth 10,
+    20 descents, 1 organic promotion, 1 organic death (the run-terminator
+    path ran organically), pv/g/sv 5/5/5, gambles 4, resDrops 2 / maxRes
+    14 (the B-128-complete res-path criterion), gearPicks 7 / identifies 5
+    / sockets 4 / equips 24, buys 9 / salvages 2, maxRunesHeld 10,
+    storageRestored true, audio ok. PASS.
+  - Death sweep (?soak=1&die=1&promote=1&minutes=8 — the B-111 rule: a
+    cycle touching ledger paths runs it alongside the sequence): 28,800
+    steps, 27.5 wall-s, 0 errors, warns [], 14 runs finished, 14 forced
+    deaths through the real hurtPlayer funnel, maxCrowns 1 / maxClears 1
+    (the promotion ladder walked ACROSS deaths), storageRestored true.
+    PASS — every one of the 14 logRunEnd writes rode the new filter and
+    came back well-shaped.
+  - The sequence is 4/4.
+
+**Judgments recorded:**
+- Drop, not coerce — the B-109 convention (the next write self-heals the
+  store, proven by P6c's 7→2). Coercion would invent data: a `{}` coerced
+  to depth 0 pollutes averages differently than a drop, and "honest about
+  its sample" is the rule the whole era-gating scheme (B-117) is built on.
+- The required field set is the MINIMUM that guarantees no poison: the six
+  numeric/string fields the arithmetic consumes + ts (the chronicle's date)
+  + killerBase (the histogram key; null permitted for the victory shape).
+  Display-only optional fields (seed, how, variants, the eight attrition
+  fields) are NOT required — they are era-gated or guarded at their reads,
+  and requiring them would drop legitimate pre-B-117 records.
+- The HOF store gets no shape guard this cycle — recorded as a KNOWN_ISSUES
+  low, not chased: adversarial-only (every HOF write is game-controlled —
+  whole ledger records or promotion feats), chronicle-screen-only, no
+  crash (every card read is a property access on the guarded value), and
+  the write path does not self-heal a garbage card (updateHallOfFame only
+  replaces when a record beats the stored one). The lever is recorded (a
+  card-shape check in loadHof mirroring runRecord) for the day it matters.
+- Methodology note: the FIRST flip probe ran against a CACHED pre-fix
+  telemetry.js (http.server serves 200 with Last-Modified but the browser
+  kept the old copy; the flip "failed" until a Network.setCacheDisabled
+  reload + a typeof-runRecord check). Live-verification cycles that edit a
+  served JS file must confirm the new symbol is loaded before reading
+  behavior — the cache is silent.
+- The fix touches the READ funnel only: no writer changed, no record shape
+  changed, no RNG consumed, no balance number moved — pure divergence-
+  prevention on the instrument, the B-121/B-126 pattern applied to storage.
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116 (deep-floor potion economy) and B-099 (monster resists)
+wait on the human-signal balance pass; B-031 (per-champion inspect) and
+B-023b (set pity) wait on playtest signal; B-127 (variant effect numbers)
+becomes relevant the moment a balance pass starts retuning variant
+effects; B-020/B-063 wait on hardware. The ledger instrument is now
+tamper-complete at BOTH levels (elements — B-109 — and fields — B-129), so
+the next human-run ledger + gate data starts from a read path that cannot
+be poisoned by a corrupt record.

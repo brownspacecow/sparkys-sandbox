@@ -462,6 +462,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       wraps the peddler's gamble funnel too (the cycle-93 handoff), so the
       resist criterion is end-to-end honest for every gear-into-pack door
       (probe battery 7/7, gate sequence 3/3 PASS).
+      Cycle 95 (B-129) completed the ledger's tamper guard at the field
+      level — a corrupt record shape is dropped at the read funnel
+      (runRecord, the B-109 rule completed), so the balance instrument's
+      read path cannot be poisoned by a corrupt record; gate sequence 4/4
+      including the B-111 death sweep (14 forced deaths, every logRunEnd
+      write rode the new filter).
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

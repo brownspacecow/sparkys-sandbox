@@ -5,6 +5,17 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The hall-of-fame store has no record-shape guard (cycle 95, B-129
+  audit) — `loadHof` (js/chronicle.js) accepts any non-array object, so a
+  tampered HOF (`{deepest: {}}` etc.) renders garbage cards on the
+  chronicle screen and never self-heals (updateHallOfFame only replaces a
+  card when a new record beats the stored one). Recorded judgment, not
+  chased: adversarial-only (every HOF write is game-controlled — whole
+  ledger records or promotion feats), chronicle-screen-only surface, no
+  crash (every card read is a property access on the guarded value). B-129
+  closed the LEDGER side at both levels (elements — B-109, fields —
+  B-129); if the HOF surface ever matters, the lever is a card-shape check
+  in loadHof mirroring runRecord (js/telemetry.js).
 - [low] Deep-floor attrition is MEASURED, not judged (cycle 85, B-115/B-116)
   — the project's first balance-telemetry dataset: depths 5-10 have NO
   potion vendor (the shrine wanders depths 1&4 only, the peddler 2&6
