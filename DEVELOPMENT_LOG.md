@@ -9944,3 +9944,192 @@ The variant-cd extension point is now exercised (flurry) — the recorded
 shape for the day a NON-melee variant carries a cd: its cast site moves to
 skillCd AND the sweep denominator becomes variant-aware together (the
 attackCdMax convention is the precedent).
+
+## Cycle 93 — 2026-12-16 — B-126: the attuned-variant tooltip learns the price — the display rule now resolves EXACTLY like the charge rule (the last charge/display asymmetry on the single-sourced balance surface); the variant effect-number audit verifies all 22 desc claims against the cast sites (4 approximations recorded; the latent class logged as B-127, watch)
+
+**Changed:**
+- **B-126 implemented (js/classes.js + js/ui.js — three edits, two files):**
+  - `skillCostText(sk, v)` now resolves through `skillMana` — a variant may
+    carry its own mana, otherwise the skill's applies, otherwise no cost
+    concept. The display rule IS the charge rule's twin: displayed cost ===
+    charged cost for every skill+variant pair, by construction.
+  - `skillDurationText(sk, v)` mirrors skillCd's shape (a variant may carry
+    its own duration — none does today — otherwise the skill's applies).
+  - ui.js's badge-variant site passes `(sk, v)`; the two base sites keep
+    their single-arg calls (v undefined falls through to the skill's field —
+    byte-identical to the legacy read).
+- **The defect (live on the deployed build, HEAD-reproduced):** the variant
+  badge title read the variant entry ALONE — `skillCostText(v)` has no skill
+  fallback, while the cast gates charge through `skillMana(sk, v)`, which
+  does. Every variant WITHOUT its own mana field rendered no cost text while
+  its cast still charged the skill's base cost: all twelve Bone Choir +
+  Duskshot variants (the B-019/B-025 descs never carried mana copy — B-121's
+  single-sourcing preserved the ember half's byte-identity via explicit
+  variant mana fields and left the omission standing). Attested Grave Bulwark
+  charged 12 mana behind a tooltip that said nothing; Ossuary Plate dropped
+  BOTH the enforced "for 8 s" and the " · 20 mana". The asymmetry was the
+  B-121 class in its last hiding place: charge rule and display rule resolving
+  differently for the same input.
+- **The variant effect-number audit (the companion practice's second half):**
+  every number quoted in every variant desc verified against its cast site —
+  all 22 variant claims + the base "fan of five arrows" claim MATCH (table
+  below). No live lie. Four approximations recorded (not drift): Skull Crack
+  "+60% damage" multiplies the PHYSICAL part only (the fire portion rides
+  unmultiplied — the dominant term is phys; the B-019 "siege hammer" comment
+  owns the framing); Rending Flurry "swings 60% faster" is 58.3% (cd
+  0.38→0.24, rounding); Grave Bulwark "double life" is ×2.1; the crit
+  re-rolls (Threadneedle +10%, Keenshot +15%) are the codebase's documented
+  convention — effective chance = base + (1−base)×N% (the B-064 comment),
+  the desc shorthand is accepted. Scattershot's per-bolt 75% damage is an
+  OMISSION (the desc is silent, never wrong) — recorded. The latent
+  divergence class (desc numbers are hand-written copies of cast constants —
+  a balance pass retuning one silently lies about it) is logged as B-127,
+  watch, with its lever written down.
+
+**Why:**
+- The backlog's actionable queue stayed empty (cycles 82–92) and the standing
+  guidance forbids manufacturing scope — so the cycle ran the companion
+  practice on the newest cluster: the single-sourced balance levers
+  (B-121..B-125) + the attrition instrument (B-117), the surfaces cycles
+  86–92 built. The B-091/B-119 lesson governs: a "closed" divergence-class
+  claim needs a SYSTEMATIC consumer enumeration, not a spot-check — cycle 92
+  enumerated the cd surface but the cost/duration pair's variant branch was
+  one call site deeper than the audits reached.
+- The asymmetry is exactly what the v1.0 balance pass would trip: the first
+  retune of a variant's effect or the skill's cost would change the charged
+  number behind unchanged (or silent) display copy.
+- Judgment: the duration fix rode the cost fix in the SAME edit — same
+  divergence surface (the attuned-variant tooltip), one fallback each; a
+  half-fix would leave the attuned Bone Armor forms still dropping the
+  enforced "for 8 s".
+
+**Variant effect-number audit (all 22 + 1 base claim, verified against the cast sites):**
+- Sear "wider arc · +50% fire · burns ×2" — arcCos cos(1.55) vs cos(1.15);
+  fire ×1.5; burnDps ×2 (world.js tryStrike) ✓
+- Cleave "full-circle sweep · heavy knockback" — arc check skipped; kb 5.6
+  vs 3.2 ✓
+- Scattershot "three bolts in a spread" — three offsets [-0.26, 0, 0.26] ✓
+  (per-bolt 75% dmg recorded as an omission, never wrong)
+- Threadneedle "pierces 3 foes · +10% crit" — pierce 3; chance(0.10) re-roll
+  ✓ (convention)
+- Emberwrap "wider ring · hurls foes back" — R 4.2 vs 2.9; kb 4.6 ✓
+- Pyre "+50% damage · burns ×2" — ×1.5; burnDps ×2 ✓
+- Skull Crack "heavy blow · +60% damage · heavy knockback" — phys ×1.6;
+  kb 4.8 ✓ (phys-only approximation recorded)
+- Rending Flurry "swings 60% faster" — cd 0.38→0.24 = 58.3% ✓ (rounding)
+- Grave Bulwark "skeletons rise with double life · slower" — maxHp ×2.1;
+  speed 3.0 vs 3.5 ✓ (×2.1 approximation recorded)
+- Keen Dead "skeletons strike critical (20% · ×1.8)" — critChance 0.2;
+  ×1.8 exact (summons.js updateMinions) ✓
+- Ossuary Plate "+60% absorption" — absorb ×1.6 exact ✓
+- Ember Shroud "attackers catch fire while plated" — shroudLive retaliation
+  in hurtPlayer, lands even on a fully-absorbed hit (B-065) ✓
+- Shatter Blast "+50% damage" — ×1.5 exact ✓
+- Grave Chain "the blast leaps through nearby corpses" — 8 hops, 75%/hop ✓
+- Keenshot "+15% crit on the shot" — chance(0.15) re-roll ✓ (convention)
+- Rending Shot "pierces 2 foes · +20% damage" — pierce 2; ×1.2 exact ✓
+- Galestorm "seven arrows, wider fan" — n 7; spread 0.66 vs 0.44 ✓
+- Siege Volley "three heavy arrows · knockback" — n 3; pct 0.85; kb 3.4 ✓
+- Longstep "the dash reaches 50% further" — reach 3.6 vs 2.4 = exactly +50% ✓
+- Breaking Step "the dash shoves nearby foes back" — kb 4.2 at 2.2 tiles ✓
+- Skewer "+22% damage · heavier knockback" — mult 2.2 vs 1.8 = +22.2%;
+  kb 6.5 vs 5.2 ✓
+- Soulbrand "heals 30% of the damage dealt" — drain 0.3, consumed at the
+  projectile hit (world.js:806) ✓ exact
+- Base volley "fan of five arrows" — n 5 ✓
+
+**Results:**
+- node --check 18/18 clean.
+- A/B probe (node, git-show true A/B): **144/144 pass** —
+  - CLASSES table + skillMana + skillCd + skillOf byte-identical (the charge
+    surface untouched); classes.js diff confined to the two helpers
+    (strip-helpers equality), ui.js diff exactly ONE line (the badge-variant
+    title).
+  - Base-site renders byte-identical: all 11 base titles across the three
+    classes (badge format + menu-card format) + single-arg call equivalence.
+  - Variant-site: 8 unchanged (sear, cleave, scatter, pierce, emberwrap,
+    pyre, skullCrack, flurry — byte-identical to HEAD), 14 flipped to the
+    exact expected suffixes (12 cost-only, 2 cost+duration).
+  - Display === charge invariant over EVERY (skill, variant) pair: the shown
+    text re-derived independently from the charge resolution — 33/33 pairs.
+  - Unit semantics 11/11 (null-safety, variant-wins, fallback, bare objects).
+- Live probes (localhost server, window-error hook empty throughout):
+  - **HEAD repro on the DEPLOYED site** (cycle 92, what users see): the
+    asymmetry caught red-handed — Scattershot/Threadneedle/Emberwrap/Pyre
+    carry their cost text, while Grave Bulwark/Keen Dead/Ossuary Plate/
+    Ember Shroud/Shatter Blast/Grave Chain/Keenshot/Rending Shot/Galestorm/
+    Siege Volley/Longstep/Breaking Step/Skewer/Soulbrand are SILENT about
+    the mana their casts charge (and Ossuary/Ember Shroud drop "for 8 s").
+  - **WT flip, all 33 titles across three classes**: the 14 flips exact
+    ("Grave Bulwark — … · 12 mana", "Ossuary Plate — +60% absorption for 8 s
+    · 20 mana", "Keenshot — … · no mana", …), the 8 unchanged byte-identical,
+    every base title intact.
+  - **Real-cast cross-check (display === charge through the real funnels):**
+    Pyre attuned → badge "22 mana", castNova charged exactly 22; Grave
+    Bulwark attuned → "12 mana", castSummon charged exactly 12 (the fallback
+    path); Galestorm attuned → "10 mana", castVolley charged exactly 10.
+  - **Menu card**: all 11 base skill strings present per class, re-derived
+    independently from the table (the byte-identical site confirmed live).
+  - Screenshot vision-clean (HUD, orbs, skill bar, minimap, belt intact);
+    0 errors on every page touched.
+- Standing gate sequence (stock baseline — emberfall.* keys cleared at the
+  sequence start per the protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 33.3 wall-s, 0
+    errors, warns [], maxCrowns 3 / maxClears 3, peddlerVisits 2 / gambles 1
+    / shrineVisits 2, elemHitsTaken 54, buys 2, deaths 1 (organic — the
+    run-terminator path rode the B-117 ledger fields clean), storageRestored
+    true, audio ok. PASS.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 18.7 wall-s, 0 errors,
+    warns [], daily mode, tier normal booted through gate A's residue (the
+    B-102 isolation intact), pv/g/sv 1/1/1, storageRestored true. PASS.
+  - Gate C first run (defaults, 30 min): 108,000 steps, 0 errors, depth 10,
+    1 organic promotion (torment @915 s), gearPicks 6 / identifies 3 /
+    sockets 4/4, elemHitsTaken 168 — but **resDrops 0** against the standing
+    criterion (> 0). Investigated, not waved through: (1) my diff is
+    display-only — zero causal path to drops; (2) the resDrops counter wraps
+    pickupGroundItem ONLY (its documented "drop -> pickup end-to-end" scope)
+    while gambleOnce pushes straight into P.inv (ui.js) — a resist gear won
+    at the peddler never counts, and this run had 4 gambles + maxRes 16 (the
+    worn resist was gamble-sourced). The criterion miss is a supply variance
+    (no natural resist drop entered the pack in this seed) + a counter-
+    coverage nuance, NOT a regression. Recorded in the gate protocol below.
+  - Gate C rerun (fresh draw): 108,000 steps, 142.5 wall-s, 0 errors, warns
+    [the one recorded non-stall NG+ info line], depth 10, 21 descents, 1
+    organic promotion (@1447 s) + 1 organic death (the B-117 path clean),
+    resDrops 1 / maxRes 28 / elemHitsTaken 78, gearPicks 5 / identifies 4 /
+    sockets 4/4 (100%), pv/g/sv 6/6/6, gambles 6, storageRestored true,
+    audio ok. **PASS — the sequence is 3/3.**
+- Normal-page regression green: Soak undefined without the knob, the run
+  starts via the real button, the base badge title correct, 0 errors.
+
+**Judgments recorded:**
+- Skull Crack / Flurry / Grave Bulwark approximations + the crit re-roll
+  convention + the Scattershot omission: recorded above, not chased — the
+  descs are flavor copy whose numbers are within rounding of the enforced
+  values; the single-source discipline (B-121..B-126) covers the ENFORCED
+  number surfaces (mana/cd/duration/XP/unlock) the balance pass edits.
+- Set-bonus descs, rune descs and item affix copy stay hand-written by
+  design: affix VALUES are generated from the roll data (the tooltip reads
+  the rolled item), set-bonus/rune descs are flavor without enforced-number
+  pairs. The adjacency was checked, not assumed.
+- The resDrops/gamble counter nuance is recorded in the gate protocol (BACKLOG)
+  and NOT chased: the counter works as documented; extending it to the gamble
+  funnel is a harness edit that would need its own verification, and maxRes
+  already distinguishes "wearing a resist" from "a resist dropped". A future
+  cycle that touches soak.js can fold it in for free.
+- B-127 (variant effect-number single-sourcing) is recorded as WATCH, not
+  shipped: no live defect (all 22 claims verified today), ~22 fields + ~22
+  cast-site reads is a bigger authoring change, and its moment is the balance
+  pass — which is itself gated on human signal (B-116/B-099). The B-112
+  precedent (recorded as watch, shipped when it became the queue's head).
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. The single-sourced balance surface is now both COMPLETE (mana
+B-121, XP B-122, duration B-123, cds B-124/B-125) and HONEST on every
+rendering surface (cost/duration B-126, this cycle). B-116 (deep-floor
+potion economy) and B-099 (monster resists) wait on the human-signal balance
+pass; B-031 (per-champion inspect) and B-023b (set pity) wait on playtest
+signal; B-127 (variant effect numbers) becomes relevant the moment a balance
+pass starts retuning variant effects; B-020/B-063 wait on hardware. Standing
+next-evidence sources: real-device feedback, human playtest sessions, and
+real-run ledger data accumulating through B-117's fields.

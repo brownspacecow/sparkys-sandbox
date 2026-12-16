@@ -450,6 +450,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       B-055 attackCdMax convention, so the cooldown retune is now a
       one-place edit for ALL ELEVEN skills and the single-sourced cd surface
       is complete.
+      Cycle 93 (B-126) closed the last charge/display asymmetry on the
+      balance surface — the attuned-variant tooltip now renders the cost the
+      cast actually charges (twelve Bone Choir + Duskshot variants went
+      silent about it; the display rule now resolves through skillMana like
+      the charge, and the attuned Bone Armor forms regained their enforced
+      "for 8 s") — and the variant effect-number audit verified all 22 desc
+      claims against the cast sites (4 approximations recorded; the latent
+      class logged as B-127, watch).
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

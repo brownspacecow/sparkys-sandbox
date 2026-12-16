@@ -363,7 +363,7 @@ const UI = {
       }
       badge.textContent = RUNES[v.rune].glyph;
       badge.style.color = RUNES[v.rune].color;
-      btn.title = v.name + " — " + v.desc + skillDurationText(v) + skillCostText(v) + // B-121/B-123: the cost + duration text read the table
+      btn.title = v.name + " — " + v.desc + skillDurationText(sk, v) + skillCostText(sk, v) + // B-121/B-123/B-126: the cost + duration text read the table — variant-aware, the SAME resolution the cast charges
         "\nAttuned by the " + RUNES[v.rune].n + " socketed in your weapon";
     } else {
       if (badge) badge.remove();

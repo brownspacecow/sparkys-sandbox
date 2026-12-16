@@ -155,9 +155,23 @@ function skillMana(sk, v) {
   return sk.mana != null ? sk.mana : null;
 }
 
-function skillCostText(sk) {
-  if (!sk || sk.mana == null) return "";
-  return sk.mana === 0 ? " · no mana" : " · " + sk.mana + " mana";
+function skillCostText(sk, v) {
+  // B-126: the display rule resolves EXACTLY like the charge rule — it goes
+  // through skillMana (a variant may carry its own mana, otherwise the
+  // skill's applies). Before, the variant badge title read the variant entry
+  // ALONE (skillCostText(v)), so every variant WITHOUT its own mana field
+  // rendered no cost text while the cast gate still charged the skill's base
+  // cost: all twelve Bone Choir + Duskshot variants (the B-019/B-025 descs
+  // never carried mana copy — B-121's single-sourcing preserved the ember
+  // half's byte-identity via explicit variant mana fields and left the
+  // omission standing; the attuned tooltip went silent about the very cost
+  // the cast was charging). One rule, one resolution: displayed cost ===
+  // charged cost for every skill+variant pair, by construction. The base
+  // sites call it with (sk) alone — v undefined falls through to sk.mana,
+  // byte-identical to the legacy read.
+  const m = skillMana(sk, v);
+  if (m == null) return "";
+  return m === 0 ? " · no mana" : " · " + m + " mana";
 }
 
 // B-123: the one rule for skill duration copy — the sibling of skillCostText.
@@ -169,9 +183,16 @@ function skillCostText(sk) {
 // + " for 8 s" === the legacy "absorbing plate for 8 s" (the desc field drops
 // the number; the display re-appends it from the table). A skill without a
 // duration field renders nothing, so every other skill's text is untouched.
-function skillDurationText(sk) {
-  if (!sk || sk.duration == null) return "";
-  return " for " + sk.duration + " s";
+function skillDurationText(sk, v) {
+  // B-126: the sibling's same fix — the variant badge read the variant entry
+  // alone, so the attuned Bone Armor forms (Ossuary Plate / Ember Shroud)
+  // dropped the enforced "for 8 s" while castBoneArmor still ran the plate
+  // for the skill's duration. The fallback mirrors skillCd's shape (a variant
+  // may carry its own duration — none does today — otherwise the skill's
+  // applies); the base sites call it with (sk) alone, byte-identical.
+  const d = (v && v.duration != null) ? v.duration : (sk && sk.duration != null ? sk.duration : null);
+  if (d == null) return "";
+  return " for " + d + " s";
 }
 
 // B-125: the one rule for skill cooldowns — the sibling of skillMana. The

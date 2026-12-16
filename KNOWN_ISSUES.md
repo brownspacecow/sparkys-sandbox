@@ -318,6 +318,29 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The attuned-variant tooltip went silent about the price it charged**
+  (fixed cycle 93, B-126 — found by the companion practice on the
+  single-sourced balance surface; the B-091/B-119 lesson: a "closed"
+  divergence-class claim needs a systematic consumer enumeration). The
+  badge-variant title read the variant entry alone (`skillCostText(v)`, no
+  skill fallback) while every cast gate charges through `skillMana(sk, v)`
+  (variant-wins, skill-fallback) — so all twelve Bone Choir + Duskshot
+  variants (the B-019/B-025 descs never carried mana copy; B-121's explicit
+  variant mana fields preserved the ember half's byte-identity and left the
+  omission standing) rendered NO cost text while charging the skill's base
+  mana, and the attuned Bone Armor forms dropped the enforced "for 8 s"
+  too. Live on the deployed build: attested Grave Bulwark charged 12 mana
+  behind a silent tooltip (HEAD-reproduced). Fix: the display rule IS the
+  charge rule's twin — `skillCostText(sk, v)` resolves through skillMana,
+  `skillDurationText(sk, v)` mirrors skillCd's shape, the badge-variant site
+  passes (sk, v); displayed cost === charged cost for every skill+variant
+  pair by construction, base sites byte-identical. Verified: 144/144 node
+  A/B probes; live HEAD repro + WT flip across 33 titles + real-cast
+  cross-checks (Pyre 22=*** Grave Bulwark 12=*** Galestorm 10=10) +
+  menu card re-derived; gate 3/3 PASS. The companion practice's second half
+  verified all 22 variant effect-number claims against the cast sites (no
+  live lie; 4 approximations recorded; the latent class logged as B-127,
+  watch in BACKLOG). See DEVELOPMENT_LOG cycle 93.
 - [low] **The melee cd literals were the last copies of the cd class**
   (fixed cycle 92, B-125, closing cycle 91's B-124 follow-on via its own
   recorded lever: "a variant-entry cd would be its home"). The two melee
