@@ -416,7 +416,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       pass directly. Cycle 87 (B-119) retired the last phantom instruction —
       the rune + unid hints' "(I)" follows the pointer ("(BAG)" on touch) —
       and the attrition funnel audited exhaustive (two damage sites, three
-      potion paths, nothing uncounted). Remaining: the balance pass itself
+      potion paths, nothing uncounted). Cycle 88 (B-120) closed the
+      B-091 phantom-instruction class on its last un-swept surface — the
+      five static title= tooltips (the four sysbox key parentheticals + the
+      rune slot's "(I)"), now pointer-aware through one shared rule
+      (POINTER_TITLES, js/ui.js) with a live matchMedia listener; the
+      cycle's determinism sweep (mrand/mpick confined to cosmetic +
+      validated position jitter) and DOM-contract sweep (84/84 static refs
+      resolve, no duplicate ids) came back clean.
+      Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*
 

@@ -318,6 +318,31 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The five static title= tooltips taught keys keyless devices do not
+  have — the B-091 class's last un-swept surface** (found + fixed cycle 88,
+  B-120, by the cycle's determinism + DOM-contract audits). Cycle 87's B-091
+  sweep covered every game-rendered instruction string and claimed the class
+  shut; it missed the native tooltip surface — the static `title=` attributes
+  (iOS long-press and hybrid hover surface a title on keyless devices):
+  "Pause (Esc)", "Mute (M)", "Automap (Tab)", "Inventory (I)" on the four
+  sysbox buttons and "open the inventory (I)" in the rune slot's title. The
+  fix follows the recorded B-091/B-118/B-119 convention: one shared rule
+  (`POINTER_TITLES` + `applyPointerTitles()`, js/ui.js) — the authored HTML
+  titles stay the fine-pointer text byte-identical (5/5 verified),
+  pointer:coarse rewrites to the control the device has (the button's own
+  name for the sysbox four; "(BAG)" for the rune slot per B-119), and a
+  matchMedia change listener keeps them live on mid-session pointer flips.
+  Recorded judgments: the menu controls-card + pause legend KEEP their kbd
+  lines (the cycle-87 reference-screen judgment extends to the menu card —
+  same shape, touch line present); "click" verbs stay (tap executes them
+  through the synthetic-click path — unlike a named key). Verified: live —
+  fine byte-identical / coarse rewritten via the change listener / restore
+  byte-exact (CDP touch emulation, the cycle-87 harness note's lever used
+  directly); a coarse-mode live run played 0 errors with a vision-clean
+  screenshot; node --check 18/18; gate A 28.8k steps 0 errors 0 warns
+  crowns 3/3 pv/g/sv 2/1/2 elemHitsTaken 41 storageRestored true. See
+  DEVELOPMENT_LOG cycle 88.
+
 - [low] **The rune + unid hints taught "open your pack (I)" on phones — a
   keyboard-only parenthetical in the game's two most common persistent hints**
   (found + fixed cycle 87, B-119, by the cycle's B-091 sweep of every

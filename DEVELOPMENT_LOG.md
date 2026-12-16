@@ -9294,3 +9294,127 @@ cycle); B-031 (per-champion inspect) and B-023b (set pity) wait on playtest
 signal; B-020/B-063 wait on hardware. Standing next-evidence sources:
 real-device feedback, human playtest sessions, and real-run ledger data
 accumulating through B-117's fields.
+
+---
+
+## Cycle 88 — 2026-12-16 — B-120: the tooltips follow the pointer — the B-091 class closed on its last un-swept surface; the determinism + DOM-contract audits come back clean
+
+**Changed:**
+- **B-120 implemented (js/ui.js):** `POINTER_TITLES` + `applyPointerTitles()`
+  — the five static title= attributes that taught keys keyless devices do not
+  have are now pointer-aware through one shared rule, the packOpenHint()
+  shape: the authored HTML titles stay the fine-pointer text byte-identical
+  (5/5 verified by a table-vs-HTML check), pointer:coarse rewrites to the
+  control the device has — "Pause"/"Mute"/"Automap"/"Inventory" for the four
+  sysbox buttons (the title IS the button; the parenthetical was only ever a
+  key hint) and "(BAG)" for the rune slot per B-119's recorded convention.
+  UI.init applies them and a matchMedia("(pointer:coarse)") change listener
+  keeps them live on mid-session pointer flips (a keyboard dock, a
+  desktop-mode toggle) — the same live-read contract packOpenHint() has by
+  reading matchMedia at every hint site.
+- No other game code touched. index.html untouched (the authored fine text
+  stays the default — divergence prevention).
+
+**Why:**
+- The backlog's actionable queue stayed empty (recorded cycles 82-87) and the
+  standing guidance forbids manufacturing scope — so the cycle ran two
+  systematic audits of surfaces the companion practice had never covered
+  (determinism/RNG hygiene; the DOM contract), which is where B-120 surfaced.
+- The cycle-87 B-091 sweep covered every game-rendered instruction string and
+  claimed the class shut ("every persistent instruction the game gives names
+  a control the receiving device actually has"). The determinism + DOM audits
+  walked the instruction surfaces site by site and found the claim was one
+  surface optimistic: the static title= attributes are a separate surface
+  (native tooltips — iOS long-press and hybrid hover surface them on keyless
+  devices), and five of them taught keys those devices do not have:
+  "Pause (Esc)", "Mute (M)", "Automap (Tab)", "Inventory (I)" on the four
+  sysbox buttons, and "Runes — open the inventory (I) to socket them into
+  gear" on the rune slot. The project's phone-investment record (B-013,
+  B-088..093, B-113, B-118, B-119) makes the iOS long-press tooltip a real
+  surface, so B-120 closes the class for real: after it, every instruction
+  surface — rendered strings AND native tooltips — names a control the
+  receiving device has.
+- Judgment: the menu controls-card (renderClassControls) and the pause
+  screen's key legend KEEP their kbd lines — the cycle-87 reference-screen
+  judgment extends to the menu card: same shape (kbd lines + the touch line
+  "tap to move / attack / pick up · drag to steer · buttons cast & drink"),
+  a reference, not an instruction a device must execute.
+- Judgment: "click" verbs stay — the scroll slot's "click unidentified gear",
+  the shop's "Click to buy", the salvage bench's "Click to arm, click again
+  to salvage". Tap executes every one of them through the game's own
+  synthetic-click path (the B-050/B-113 input model); unlike a named key, the
+  gesture the instruction names exists on every device. B-118 changed
+  "Right-click" because right-click has NO touch path at all; "click" does.
+- Judgment: the four flavor/description titles (daily seed, tier picker, the
+  two Codex entries) carry no control instruction — untouched.
+
+**Results:**
+- Determinism/RNG-hygiene audit — CLEAN (recorded so it is not re-reviewed):
+  - The seeded-RNG convention holds everywhere it matters: every gameplay-critical
+    roll (dungeon generation, loot rarity/affixes, damage, AI decisions, spawn
+    placement) reads rnd/rand/randInt/pick/chance (the mulberry32 stream from
+    seedRng). core.js:39 records the convention explicitly: mrand/mpick are
+    "cosmetic randomness (particles, flicker) — intentionally unseeded".
+  - Every mrand/mpick/Math.random site was walked: particles/embers (bosses.js,
+    monsters.js, world.js sparkBurst/blood, render.js ambient dust + menu
+    embers, summons.js bone shards), audio voice jitter (audio.js — unseeded by
+    design), minion repositioning on depth change (main.js:241 — position only,
+    isSolid fallback to the player's feet), summon spawn placement
+    (summons.js:40 — isSolid-checked, 10 re-rolls, player position fallback),
+    the B-084 drop scatter (world.js:726 — the angle is unseeded but the
+    landing is validated walkable+reachable with the real findPath, so the
+    item CONTENT stays seeded and the position stays legal), and the minion
+    wobble/repath jitter (summons.js:58/128 — cosmetic timing). No gameplay
+    outcome depends on an unseeded draw; the daily-seed promise ("the same
+    dungeon for every run started today") is intact by construction.
+  - Date.now() sites: record timestamps (bosses.js:480, telemetry.js:70), the
+    random-run entropy seed (main.js:95 — seed SELECTION, not consumption),
+    and the B-113 gesture-window arbitration (ui.js — input timing, not
+    simulation). performance.now(): input timestamps (core.js touch) and the
+    frame clock (main.js:639) + soak instrumentation. None feeds a gameplay roll.
+- DOM-contract audit — CLEAN (recorded so it is not re-reviewed):
+  - 93 ids in index.html; 84 static references from js/ ($(), getElementById,
+    querySelector('#...')) — ALL resolve; zero duplicate ids; zero refs to
+    undefined ids. The 14 ids never statically referenced are CSS hooks
+    (topbar, mid-box, xp-bar, sysbox, right-box, boss-hp-track, bottombar,
+    life-orb, center-bottom, belt, slot-scroll, slot-rune, mana-orb, inv-body —
+    each styled via its id or parent class in index.html's stylesheet; the four
+    orb/slot ids ride .orb/.slot classes).
+  - The one dynamic id construction ("sk-" + skill id, ui.js:253/302) is
+    consistent — generated buttons and their lookup read the same id.
+  - aria-labels: none in the codebase (the titles are the only accessible
+    names) — noted, not changed (no defect; an a11y pass would be new scope).
+- B-120 live probes (localhost server, window-error hook empty throughout):
+  - Fine pointer: all five titles byte-identical to the authored HTML
+    (a table-vs-HTML check pre-verified the same, 5/5).
+  - Coarse pointer (CDP Emulation.setTouchEmulationEnabled — the cycle-87
+    harness note's lever, used directly this cycle; it flips pointer:coarse
+    AND hover:none): all five titles rewrite through the change listener —
+    "Pause"/"Mute"/"Automap"/"Inventory" and "(BAG)" on the rune slot;
+    packOpenHint() reads "(BAG)" (the B-119 path intact).
+  - A full run played IN coarse mode: Descend → playing (depth 1, the wander
+    text + HUD live), a move order executed, 0 errors, screenshot vision-clean
+    (full HUD: orbs 55/30, depth banner, minimap, skill bar, sysbox).
+  - Restore (emulation off): coarse=false, all five titles byte-exact again,
+    packOpenHint() "(I)", run still playing, 0 errors.
+- node --check 18/18 clean. Standing gate A (?soak=1&promote=3&minutes=8,
+  stock storage — the emberfall.* keys cleared at the sequence start per the
+  B-102 protocol note): 28,800 steps, 49.1 wall-seconds, errorCount 0, warns
+  [] (no stall warns), maxCrowns 3 / maxClears 3 (the promote ladder walked),
+  peddlerVisits 2 / gambles 1 / shrineVisits 2 (the cycle-72 criteria),
+  elemHitsTaken 41 / elemDealt 33 (the cycle-73 gate-A criterion), buys 5,
+  1 organic death (Rattler — the B-111 run-terminator path), storageRestored
+  true, audio ok. The title-only change moved no counter (it touches no
+  mechanic — the report's every criterion matches the cycle-87 shape).
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue stays
+empty. B-116 (deep-floor potion economy) and B-099 (monster resists) wait on
+the human-signal balance pass (the measured evidence base: cycle 85; the
+accumulating instrument: B-117); B-031 (per-champion inspect) and B-023b (set
+pity) wait on playtest signal; B-020/B-063 wait on hardware. The B-091
+phantom-instruction class is now closed on EVERY surface (rendered strings:
+cycles 67/83/86/87; native tooltips: cycle 88) — a future instruction surface
+(type-in, a11y labels) would re-open it by construction, so any new
+user-facing text should be checked against the pointer:coarse rule at authoring
+time. Standing next-evidence sources: real-device feedback, human playtest
+sessions, and real-run ledger data accumulating through B-117's fields.

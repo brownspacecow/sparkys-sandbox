@@ -7,6 +7,37 @@ function zoneName(d) {
   return d <= 3 ? "The Catacombs" : d <= 6 ? "Ashen Halls" : d <= 9 ? "Ember Keep" : "The King's Court";
 }
 
+// B-120: the B-091 phantom-instruction class, closed on its last surface —
+// the static title= attributes. Cycle 87's sweep covered every game-rendered
+// instruction string and claimed the class shut; it missed the native tooltip
+// surface (iOS long-press and hybrid hover surface a title on keyless
+// devices), and five titles taught keys those devices do not have: the four
+// sysbox parentheticals and the rune slot's "(I)". One shared rule, the
+// packOpenHint() shape: the authored HTML text stays the fine-pointer text
+// byte-identical (divergence prevention), pointer:coarse rewrites to the
+// control the device has — the button's own name for the sysbox four (the
+// title IS the button, so the parenthetical was only ever a key hint), and
+// "(BAG)" for the rune slot per B-119's recorded convention. The menu
+// controls-card and the pause legend keep their kbd lines (reference screens
+// carrying the touch line — the cycle-87 judgment); "click" verbs stay (tap
+// executes them through the synthetic-click path — unlike a named key).
+const POINTER_TITLES = {
+  "btn-sys-pause": ["Pause (Esc)", "Pause"],
+  "btn-sys-mute": ["Mute (M)", "Mute"],
+  "btn-sys-map": ["Automap (Tab)", "Automap"],
+  "btn-sys-bag": ["Inventory (I)", "Inventory"],
+  "slot-rune": ["Runes — open the inventory (I) to socket them into gear",
+    "Runes — open the inventory (BAG) to socket them into gear"],
+};
+function applyPointerTitles() {
+  if (!window.matchMedia) return; // no matchMedia: the authored fine text stands
+  const coarse = matchMedia("(pointer:coarse)").matches;
+  for (const id in POINTER_TITLES) {
+    const el = document.getElementById(id);
+    if (el) el.title = coarse ? POINTER_TITLES[id][1] : POINTER_TITLES[id][0];
+  }
+}
+
 const UI = {
   el: {},
   invOpen: false,
@@ -207,6 +238,13 @@ const UI = {
     });
     this.updateBest();
     this.syncMute(); // B-072: the persisted flag paints the button on load (the engine reads storage at module load; the indicator must follow)
+    applyPointerTitles(); // B-120: the tooltip titles follow the pointer (the authored fine text is the default; coarse rewrites)
+    // the pointer can flip mid-session (a keyboard dock, a desktop-mode toggle) —
+    // the change listener keeps the titles live, the same contract packOpenHint()
+    // has by reading matchMedia at every hint site
+    if (window.matchMedia && matchMedia("(pointer:coarse)").addEventListener) {
+      matchMedia("(pointer:coarse)").addEventListener("change", applyPointerTitles);
+    }
   },
 
   updateBest() {
