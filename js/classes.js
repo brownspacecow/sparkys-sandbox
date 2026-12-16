@@ -62,7 +62,7 @@ const CLASSES = {
           { id: "graveBulwark", rune: "bone", unlock: 3, name: "Grave Bulwark", desc: "skeletons rise with double life · slower" },
           { id: "keenDead", rune: "eye", unlock: 6, name: "Keen Dead", desc: "skeletons strike critical (20% · ×1.8)" },
         ] },
-      { id: "armor", glyph: "🛡", key: "W", name: "Bone Armor", unlock: 2, cd: 12, mana: 20, desc: "absorbing plate for 8 s",
+      { id: "armor", glyph: "🛡", key: "W", name: "Bone Armor", unlock: 2, cd: 12, mana: 20, duration: 8, desc: "absorbing plate",
         variants: [
           { id: "ossuary", rune: "ward", unlock: 3, name: "Ossuary Plate", desc: "+60% absorption" },
           { id: "emberShroud", rune: "ember", unlock: 6, name: "Ember Shroud", desc: "attackers catch fire while plated" },
@@ -158,4 +158,18 @@ function skillMana(sk, v) {
 function skillCostText(sk) {
   if (!sk || sk.mana == null) return "";
   return sk.mana === 0 ? " · no mana" : " · " + sk.mana + " mana";
+}
+
+// B-123: the one rule for skill duration copy — the sibling of skillCostText.
+// Bone Armor's "for 8 s" was the last hand-written copy of a table-adjacent
+// number (the cycle-89 named-constant sweep's recorded watch item; the same
+// B-121/B-122 divergence class). The class table now carries `duration`, the
+// cast site reads it (summons.js castBoneArmor), and this renders it. The
+// phrase is byte-identical to the desc text it replaces — "absorbing plate"
+// + " for 8 s" === the legacy "absorbing plate for 8 s" (the desc field drops
+// the number; the display re-appends it from the table). A skill without a
+// duration field renders nothing, so every other skill's text is untouched.
+function skillDurationText(sk) {
+  if (!sk || sk.duration == null) return "";
+  return " for " + sk.duration + " s";
 }

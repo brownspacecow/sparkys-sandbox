@@ -429,6 +429,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       levers are now one-place edits (the B-112 divergence class closed on the
       cast/display pair the B-116 lever names: "the bolt cost — js/classes.js
       + its cast gate").
+      Cycle 90 (B-123) closed the watch item:
+      the armor desc's "for 8 s" — the last hand-written copy of a
+      table-adjacent number — is now generated from the class table's
+      `duration` field through skillDurationText (the skillCostText sibling);
+      ARMOR_DURATION is deleted and the cast reads the table, so the balance
+      pass's armor-duration lever is a one-place edit too. The cd-surface
+      adjacency found while verifying it is recorded as B-124 (watch, not
+      chased — all eight pairs match today).
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

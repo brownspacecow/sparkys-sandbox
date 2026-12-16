@@ -9,9 +9,10 @@ let minions = [];
 
 // B-121: the mana costs lived here as module constants — they now read the
 // class table through skillMana() (the one rule; the B-112/B-055 divergence
-// class). ARMOR_DURATION stays: it is a duration, not a cost, and the desc's
-// "for 8 s" copy is recorded as a watch item (KNOWN_ISSUES).
-const ARMOR_DURATION = 8;
+// class). B-123: ARMOR_DURATION joined them — the bone armor's duration reads
+// the class table's `duration` field (castBoneArmor below). The desc's "for
+// 8 s" copy was the last hand-written table-adjacent number (the cycle-89
+// audit's recorded watch item); it is generated from the table now too.
 
 function maxMinions() {
   // Uncapped by design (+1 per 4 levels: 1 @ Lv1-3, 2 @ Lv4-7, 3 @ Lv8-11,
@@ -290,7 +291,7 @@ function castBoneArmor() {
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
   P.armorCd = 12;
-  P.armorT = ARMOR_DURATION;
+  P.armorT = sk.duration; // B-123: the duration reads the class table (the one rule)
   P.armorAbsorb = Math.round((25 + P.level * 4) * (ossuary ? 1.6 : 1));
   P.armorVariant = shroud ? "emberShroud" : null; // B-019: read by hurtPlayer
   AudioEngine.sfx.boneArmor();

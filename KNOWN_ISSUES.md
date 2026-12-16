@@ -5,15 +5,20 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] The armor desc's "for 8 s" is the last hand-written copy of a
-  table-adjacent number (cycle 89, B-121 audit) — ARMOR_DURATION (js/summons.js)
-  is the constant; Bone Armor's class-table desc repeats "8 s" by hand. B-121
-  single-sourced the mana costs (skillMana/skillCostText — the eight cast gates
-  and the three display sites read one rule); the duration copy was recorded,
-  not chased (bounded scope — one string, one constant). Same divergence class
-  as B-121: a future armor-duration retune desyncs the displayed text from the
-  cast. The lever is a `duration` field on the skill table + a sibling of
-  skillCostText — a one-place change when the next balance pass touches armor.
+- [low] The cooldown pair is the next divergence surface of the same class
+  (cycle 90, found while verifying B-123; recorded not chased) — the class
+  table's `cd` field is the cooldown sweep's denominator for the eight
+  non-melee skills (`skillCdOf`, js/ui.js — bolt/summon/nova/armor/
+  explosion/volley/windstep/impale return `[P.xCd, sk.cd]`), while the cast
+  sites set cd literals (world.js/summons.js — `P.boltCd = 0.55` etc.). All
+  eight pairs match today (regex-extracted and compared, cycle 90), so there
+  is no live defect — but a cooldown retune editing only one side silently
+  desyncs the sweep from the cast, and B-055 is the historical proof the
+  class produces real bugs (the variant sweep popped in at 63%). The melee
+  path already reads the table through B-055's attackCdMax convention. The
+  lever: the cast sites read the table (`P.boltCd = sk.cd` etc. — eight
+  one-line edits) or a skillCd helper mirroring skillMana; gated on the next
+  balance pass that touches cooldowns (the B-116 dataset may ask for one).
 - [low] Deep-floor attrition is MEASURED, not judged (cycle 85, B-115/B-116)
   — the project's first balance-telemetry dataset: depths 5-10 have NO
   potion vendor (the shrine wanders depths 1&4 only, the peddler 2&6
@@ -326,6 +331,26 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   risk if a future environment lacks emoji fonts.
 
 ## Resolved
+
+- [low] **The armor desc's "for 8 s" was the last hand-written copy of a
+  table-adjacent number** (found cycle 89, B-121 audit; fixed cycle 90, B-123,
+  via the item's own recorded lever). ARMOR_DURATION (js/summons.js) was the
+  enforcement constant; Bone Armor's class-table desc repeated "8 s" by hand —
+  a future armor-duration retune desynced the displayed text from the cast
+  (the B-121/B-122 divergence class). Fix: the class table carries
+  `duration: 8`; `skillDurationText(sk)` (js/classes.js, the skillCostText
+  sibling) renders it at all three desc sites (syncSkillBadge's two titles +
+  renderClassControls); ARMOR_DURATION is deleted and castBoneArmor reads
+  `sk.duration`. The generated phrase is byte-identical to the legacy inline
+  text (44/44 title renders A/B-proven; normalized-table deep-equality; the
+  cast equivalence proven by running castBoneArmor for real on both sides —
+  armorT 8 / absorb 45 + 72 with the ossuary variant / mp −20). Verified:
+  node --check 18/18; 20/20 node A/B probes (structural, display
+  byte-identity, enforcement equivalence, contract, hygiene); live — menu
+  card + badge title byte-exact, real-button cast exact deltas (armorT 8.0 /
+  mp 80→60), countdown rides the dt tick, refusal paths clean, 0 errors; gate
+  sequence 3/3 PASS (C: 108k steps, depth 10, 2 organic promotions). The
+  balance pass's armor-duration lever is now a one-place edit.
 
 - [low] **The five static title= tooltips taught keys keyless devices do not
   have — the B-091 class's last un-swept surface** (found + fixed cycle 88,

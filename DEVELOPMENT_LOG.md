@@ -9569,3 +9569,133 @@ table-adjacent number (ARMOR_DURATION) — the same class, recorded not chased
 (bounded scope). Standing next-evidence sources: real-device feedback, human
 playtest sessions, and real-run ledger data accumulating through B-117's
 fields.
+
+## Cycle 90 — 2026-12-16 — B-123: the bone armor's duration becomes single-source — the last hand-written copy of a table-adjacent number retires (cycle 89's watch item, closed via its own recorded lever); the cd-surface observation recorded as B-124 (not chased)
+
+**Changed:**
+- **B-123 implemented (js/classes.js, js/summons.js, js/ui.js):** the Bone
+  Armor class-table entry carries `duration: 8`, and the new
+  `skillDurationText(sk)` — the sibling of B-121's `skillCostText` — renders
+  it. The hand-written "for 8 s" inside the desc is retired (the desc is now
+  "absorbing plate"); the three desc render sites (syncSkillBadge's two
+  titles, renderClassControls) compose `desc + skillDurationText +
+  skillCostText`, so the generated phrase is byte-identical to the legacy
+  inline text. `ARMOR_DURATION` (summons.js) is deleted — `castBoneArmor`
+  reads `sk.duration` (the same table-trust the B-112 gate gives `sk.unlock`
+  and the B-121 cost gate gives `sk.mana`). The variant title site reads the
+  helper too — a no-op today (no variant carries a duration), future-proof
+  for uniformity with B-121's three-site composition.
+- **B-124 recorded (KNOWN_ISSUES Active, not chased):** while verifying the
+  armor fix, the cd surface came into view — the class table's `cd` field is
+  the cooldown sweep's denominator for the eight non-melee skills (skillCdOf,
+  js/ui.js) while the cast sites set cd literals (world.js/summons.js —
+  P.boltCd = 0.55 etc.). All eight pairs match today (regex-extracted and
+  compared this cycle), so there is no live defect — but a cooldown retune
+  editing only one side silently desyncs the sweep from the cast, and B-055
+  is the historical proof the class produces real bugs. Recorded as a watch
+  item with the lever written down; NOT chased (bounded scope — eight skills,
+  the B-055 attackCdMax convention, deserves its own verified cycle).
+- No other game code touched. index.html untouched.
+
+**Why:**
+- The backlog's actionable queue stayed empty (recorded cycles 82-89) and the
+  standing guidance forbids manufacturing scope — so the cycle closed the one
+  recorded watch item cycle 89's named-constant literal-drift sweep queued:
+  the armor desc's "for 8 s" was the last hand-written copy of a
+  table-adjacent number (the B-121/B-122 divergence class). The item's own
+  recorded lever named the fix — "a `duration` field on the skill table + a
+  sibling of skillCostText" — shipped exactly as recorded.
+- The v1.0 balance pillar makes it matter: the next balance pass that retunes
+  bone armor's duration is now a one-place edit (the table's `duration`
+  field) instead of silently desyncing the displayed text from the cast —
+  joining B-121's mana costs and B-122's XP base as the third single-sourced
+  balance lever.
+- Judgment: the enforcement read is `sk.duration` directly (no helper) — the
+  gate guarantees `sk` non-null, duration has no variant-override case today
+  (a future variant duration would add a skillDuration(sk, v) sibling of
+  skillMana then), and the cast site already trusts table fields the same way
+  (`sk.unlock` for the B-112 gate).
+- Judgment: B-124 recorded not chased — the cd pair spans eight skills and
+  interacts with B-055's attackCdMax convention; expanding this cycle's scope
+  to it would violate the bounded-scope rule and skip its own A/B
+  verification.
+
+**Results:**
+- node --check 18/18 clean.
+- A/B probe (node vm, git-show true A/B): **20/20 pass** —
+  - Structural: the normalized WT table === HEAD table, deep (the armor desc
+    + the generated phrase reconstruct HEAD's desc byte for byte; the
+    `duration` field is the only addition; every other field of all 11 skills
+    + 22 variants unchanged).
+  - Display byte-identity: all **44 title renders** (11 skills + 22 variants,
+    badge-title AND menu-card expressions, all three classes) — HEAD's
+    `desc + skillCostText` === WT's `desc + skillDurationText +
+    skillCostText`, byte for byte; the armor render is exactly "Bone Armor —
+    absorbing plate for 8 s · 20 mana".
+  - Enforcement equivalence: HEAD's `ARMOR_DURATION` regex-extracted (8) ===
+    WT's table `duration` (8); `castBoneArmor` runs for real in both contexts
+    (stubbed play environment): no-variant cast → armorT 8 / absorb 45 /
+    mp −20 / cd 12 identical HEAD vs WT; ossuary variant → absorb 72 (×1.6),
+    duration still 8, identical.
+  - skillDurationText contract: armor → " for 8 s" / bolt (no duration) → ""
+    / null → "" / synthetic 12 → " for 12 s" / duration 0 → " for 0 s" (the
+    == null test does not drop a legitimate 0).
+  - Invariant: exactly one duration field in the whole table (the armor
+    skill); no variant carries one.
+  - Hygiene: zero ARMOR_DURATION code references remain; the declaration is
+    gone (the one comment mention is the B-number history convention).
+- Live probes (localhost server, window-error hook empty throughout):
+  - Menu controls card (bone): "Bone Armor — absorbing plate for 8 s · 20
+    mana" byte-exact — now generated from the table.
+  - Skill badge title (sk-armor, no variant active): byte-exact, the
+    rune-attuned line intact.
+  - Real-button cast through the mobileCastSkill funnel (synchronous read):
+    armorT exactly 8.0, mp charge exactly 20.0 (80 → 60), absorb 45 at level
+    5 (round(25 + 5×4)), armorCd 12; the countdown rides the dt tick (7.68
+    after 0.3 s, 6.16 after 1.5 s — the world.js decay, unchanged).
+  - Refusal paths: level 1 (below the unlock-2 gate) refuses with the toast,
+    no charge, no cast; mp 5 < 20 refuses, no charge, no cast.
+  - Probe-artifact note (methodology, not a defect): a direct `P.level` set
+    without recalcStats leaves P.stats.maxMp stale, and the per-frame mana
+    regen clamp (world.js — `P.mp = Math.min(P.stats.maxMp, ...)`) pulls an
+    inflated mp down; the clean probe routes through recalcStats() first (the
+    normal level-up funnel) and every delta is exact. The first probe run's
+    two "False" readings were this artifact + a mid-countdown read, not the
+    change.
+  - cd-surface verification (the B-124 observation): all eight non-melee
+    cast-site cd literals === their table cd values today (bolt 0.55 /
+    summon 1.2 / nova 5 / armor 12 / explosion 3 / volley 2.2 / windstep 4 /
+    impale 6); the melee path already reads the table through B-055's
+    attackCdMax convention.
+  - Normal-page regression: Soak undefined, bone run starts, Tab/inventory
+    key cycle clean, 0 errors, screenshot vision-clean (Bone Choir at depth
+    1 — HUD, orbs, skill bar, minimap intact; the level-1 probe state's
+    locked W/E slots render as expected).
+- Standing gate sequence **3/3 PASS** on the fix build (stock baseline — the
+  emberfall.* keys cleared at the sequence start per the protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 0 errors, warns [],
+    maxCrowns 3 / maxClears 3 (the promotion ladder walked), 1 organic death,
+    peddlerVisits 1 / shrineVisits 2, elemHitsTaken 57, buys 2,
+    storageRestored true, audio ok.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 0 errors, warns [],
+    daily mode booted clean, peddlerVisits 1 / gambles 1 / shrineVisits 1,
+    storageRestored true, audio ok.
+  - Gate C (defaults, 30 min): 108,000 steps, 167.4 wall-s, 0 errors, 21
+    descents, depth 10, 2 organic NG+ promotions (torment @800 s, hell
+    @1,555 s — the recorded non-stall info lines, the only warns),
+    peddlerVisits 5 / gambles 5 / shrineVisits 6, buys 13 / salvages 1,
+    elemHitsTaken 151 / elemDealt 949 / resDrops 1 / maxRes 51, gearPicks 8 /
+    identifies 7 / sockets 6 of 6 (100%) / equips 46, maxRunesHeld 14 /
+    maxScrollsHeld 36, storageRestored true, audio ok — every standing
+    criterion green. The bone runs' armor casts rode the table-read duration
+    the whole sweep.
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue stays
+empty. B-116 (deep-floor potion economy) and B-099 (monster resists) wait on
+the human-signal balance pass — and that pass's levers are now single-sourced
+where it matters most (B-121's mana costs, B-122's XP base, B-123's armor
+duration); B-124 (the cd-surface pair) is the next recorded divergence item
+if a cooldown retune ever comes; B-031 (per-champion inspect) and B-023b (set
+pity) wait on playtest signal; B-020/B-063 wait on hardware. Standing
+next-evidence sources: real-device feedback, human playtest sessions, and
+real-run ledger data accumulating through B-117's fields.
