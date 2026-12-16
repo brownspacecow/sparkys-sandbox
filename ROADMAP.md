@@ -413,9 +413,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       attrition economy (potions drunk / found / bought, life lost across
       both damage paths, the mana floor), so "balance via death telemetry"
       has its in-game instrument and real runs feed the future balance
-      pass directly. Remaining: the balance pass itself once real-run
-      attrition data accumulates (the B-116/B-099 gates), audio sign-off
-      (human ears), touch tuning from real-device feedback.)*
+      pass directly. Cycle 87 (B-119) retired the last phantom instruction —
+      the rune + unid hints' "(I)" follows the pointer ("(BAG)" on touch) —
+      and the attrition funnel audited exhaustive (two damage sites, three
+      potion paths, nothing uncounted). Remaining: the balance pass itself
+      once real-run attrition data accumulates (the B-116/B-099 gates), audio
+      sign-off (human ears), touch tuning from real-device feedback.)*
 
 ## Cycle protocol (infinite improvement loop)
 

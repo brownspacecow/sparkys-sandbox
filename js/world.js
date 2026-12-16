@@ -252,6 +252,17 @@ function hint(id, text, color) {
   UI.toast(text, color);
 }
 
+// B-119: the pack-open instruction follows the device that CAN open the pack —
+// "(I)" on fine pointers, "(BAG)" on pointer:coarse (the sysbox button's own
+// label). The B-091/B-118 convention: a persistent hint must never teach a
+// control the device does not have. One rule, both sites that teach it (the
+// rune hint + the unid hint — the B-074/B-077 diverging-duplicates lesson);
+// the B-113 one-shot hold hint and B-118's drop segment keep their own
+// pointer-gated reads (different shapes: gesture text vs a parenthetical).
+function packOpenHint() {
+  return (window.matchMedia && matchMedia("(pointer:coarse)").matches) ? "(BAG)" : "(I)";
+}
+
 // ---------- combat ----------
 function playerDamageRoll() {
   let dmg = randInt(P.stats.dmgMin, P.stats.dmgMax);
@@ -976,7 +987,8 @@ function updateGround(dt) {
         UI.toast(RUNES[g.rune].n + " — " + RUNES[g.rune].desc, RUNES[g.rune].color);
         // B-024: the first rune is when the socket system becomes real —
         // teach the pouch -> seat path and the weapon-attunement payoff
-        hint("rune", "Runes seat into identified gear — open your pack (I); a socket in your WEAPON attunes skill variants", RUNES[g.rune].color);
+        // (B-119: the pack key follows the pointer — "(I)" / "(BAG)")
+        hint("rune", "Runes seat into identified gear — open your pack " + packOpenHint() + "; a socket in your WEAPON attunes skill variants", RUNES[g.rune].color);
         UI.updateBelt();
         groundItems.splice(i, 1);
       }
@@ -1075,7 +1087,7 @@ function pickupGroundItem(g) {
   // consistent with the inventory sub-line, which already shows ◊N on unids)
   UI.toast("Picked up: " + dispName(g.item) + (g.item.sockets ? " ◊" + g.item.sockets : ""), RARITY_COLOR[g.item.rarity]);
   // B-024: first-time hints at the moment loot becomes a decision
-  if (g.item.unid) hint("unid", "Unidentified gear — open your pack (I) and click it to read an Identify Scroll over it", "#d8d2b8");
+  if (g.item.unid) hint("unid", "Unidentified gear — open your pack " + packOpenHint() + " and click it to read an Identify Scroll over it", "#d8d2b8");
   if (g.item.rarity === "set") hint("set", "A jade set piece — identify it to learn its set; wearing pieces unlocks set bonuses", RARITY_COLOR.set);
   // B-024: a pack filling up with junk is when salvage becomes relevant —
   // while the shrine still visits (depths 1 & 4), so the hint stays actionable

@@ -9189,3 +9189,108 @@ in-game accumulation instrument (B-117): real runs on any tier now feed the
 attrition data the pass starts from. Standing next-evidence sources:
 real-device feedback, human playtest sessions, and real-run ledger data
 accumulating through B-117's fields.
+
+---
+
+## Cycle 87 — 2026-12-16 — B-119: the pack-open hint follows the pointer — the last "(I)" phantom instructions retire; the attrition telemetry's funnel audited exhaustive (every damage site, every potion path, nothing uncounted)
+
+**Changed:**
+- js/world.js — B-119: the new shared rule `packOpenHint()` — "(I)" on fine
+  pointers, "(BAG)" on pointer:coarse (the sysbox button's own label). It now
+  serves BOTH sites that teach the pack-open: the rune hint (updateGround's
+  walk-over) and the unid hint (pickupGroundItem). The fine-pointer text is
+  byte-identical to the legacy strings (the B-055/B-112 divergence-prevention
+  pattern: one rule, every consumer, zero behavior change on desktop).
+- Docs: this section; BACKLOG (B-119 done + re-ranked, the cycle-86
+  "last phantom-instruction wart" claim corrected); KNOWN_ISSUES (B-119 in
+  Resolved); ROADMAP (the v1.0 cycle note).
+
+**Why:**
+- The backlog's actionable queue stayed empty (recorded cycles 82–86) and the
+  standing guidance forbids manufacturing scope — so the companion practice
+  ran on the two newest surfaces: a systematic B-091 phantom-instruction sweep
+  of EVERY user-facing instruction string (the class cycles 67/83/86 fixed
+  piece by piece), and the site-by-site audit of B-117's attrition
+  instrumentation (cycle 86's probes were funnel-local; this traced every
+  P.hp mutation and every potion path in the codebase).
+- The sweep found the last two warts: the rune + unid hints taught
+  "open your pack (I)" — a keyboard-only parenthetical on every device. The
+  unid hint fires on the FIRST unid pickup (the game's most common hint —
+  every rare drop), the rune hint on the first rune pickup. Cycle 86's
+  backlog called B-118 "the last phantom-instruction wart of the B-091
+  class"; this audit shows that claim was one step optimistic — B-119 closes
+  the class for real: after it, every persistent instruction the game gives
+  names a control the receiving device actually has.
+- Judgment: the pause screen's key legend keeps its kbd lines — it is a
+  REFERENCE screen that also carries the touch line ("tap to move / attack /
+  pick up · drag to steer · buttons cast & drink"), not an instruction; hiding
+  the keyboard scheme there would remove information desktop players need.
+  The B-091/B-118/B-119 rule is about instructions a device cannot execute.
+  Judgment: "(BAG)" over "(BAG button)" — the sysbox button's own label is the
+  shortest honest name, and the button sits one row above the hint's reading.
+
+**Results:**
+- B-117 attrition telemetry — funnel EXHAUSTIVE, cluster clean (recorded so
+  it is not re-reviewed):
+  - P.hp has exactly TWO decrement sites — hurtPlayer's thru branch and
+    updatePlayer's burn tick — and BOTH carry the dmgTaken counter. Every
+    other P.hp write in js/ is a clamp (recalcStats), a heal (potion/shrine/
+    level-up), or a reset (newRun/promotion/level-up). No uncounted damage
+    path exists.
+  - Potions have exactly THREE paths — walk-over found (updateGround),
+    drink (drinkPotion), buy (buyShopItem) — all counted. The click-pickup
+    rule (groundItemUnderCursor) filters `kind !== "item"`, so potions are
+    physically unclickable: a fourth path cannot exist.
+  - The mana floor samples in updatePlayer, alive-only (the death early
+    return), from a state-gated call site (playing).
+  - newRun resets all eight fields (the clean-slate contract);
+    promoteDifficulty CONTINUES the run (no logRunEnd/newRun), so the counters
+    accumulate across NG+ promotions within one run and record once at the
+    run's end — correct run-scoped semantics.
+  - Report math: the field-presence gate keeps pre-B-117 records from reading
+    as "0 damage taken"; averages ride the recorded runs only; the
+    round-after-aggregate convention holds.
+  - Observation for the future balance pass (NOT a change): the run-scoped
+    counters mix tiers/promotions/depths into one run total — a pass that
+    wants depth- or tier-stratified attrition (B-116's deep-floor question
+    specifically) will need per-segment samples. A design decision for the
+    human-signal-gated pass; recorded here so it is not mistaken for an
+    oversight in B-117.
+- B-119 live probes (localhost server, window-error hook empty throughout):
+  - Fine pointer: packOpenHint() = "(I)"; the rune hint through the REAL
+    walk-over funnel and the unid hint through the REAL pickupGroundItem
+    funnel both read the byte-identical legacy text.
+  - Coarse pointer (CDP touch emulation — the lever that actually flips
+    pointer:coarse; see the harness note below): packOpenHint() = "(BAG)";
+    both hints read "(BAG)" through their real funnels; the B-118 drop
+    segment regressed green ("Hold: drop").
+  - Restore: emulation off → both hints read the fine text BYTE-EXACT again.
+  - Harness note recorded: `Emulation.setEmulatedMedia` with a pointer feature
+    is a no-op for matchMedia in this browser build — the working lever for
+    pointer:coarse probes is `Emulation.setTouchEmulationEnabled` (it flips
+    pointer:coarse AND hover:none together, like a real touch device). Future
+    cycles should use it directly.
+- node --check 18/18 clean. Standing gate A (?soak=1&promote=3&minutes=8,
+  stock storage — the emberfall.* keys cleared at the sequence start per the
+  B-102 protocol note): 28,800 steps, 35.2 wall-seconds, errorCount 0, warns
+  [] (no stall warns), maxCrowns 3 / maxClears 3 (the promote ladder walked),
+  peddlerVisits 1 / shrineVisits 3 (the cycle-72 criteria), elemHitsTaken 95
+  (the cycle-73 gate-A criterion), buys 6, storageRestored true, audio ok.
+  The 3 organic deaths rode logRunEnd's new-field path three times clean —
+  the B-111 run-terminator lifecycle × the B-117 instrumentation intersecting
+  without a hitch. gambles 0 this run: stochastic (the bot visited the peddler
+  once but had no affordable gamble moment across three short runs; cycle 86's
+  gate A saw 1; a hint-text change cannot touch the gold economy, and the
+  pv/sv criteria hold).
+- Normal-page regression green after the gate: Soak undefined, menu → Descend
+  → playing (55/30), the rune hint correct on fine pointer, errors [],
+  screenshot vision-clean (full HUD, orbs, depth banner, minimap, skill bar).
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue stays
+empty. B-116 (deep-floor potion economy) and B-099 (monster resists) wait on
+the human-signal balance pass, which now has BOTH the measured evidence base
+(cycle 85) AND the accumulating instrument (B-117, audited exhaustive this
+cycle); B-031 (per-champion inspect) and B-023b (set pity) wait on playtest
+signal; B-020/B-063 wait on hardware. Standing next-evidence sources:
+real-device feedback, human playtest sessions, and real-run ledger data
+accumulating through B-117's fields.

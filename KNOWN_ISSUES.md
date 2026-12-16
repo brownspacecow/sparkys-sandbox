@@ -318,6 +318,23 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Resolved
 
+- [low] **The rune + unid hints taught "open your pack (I)" on phones — a
+  keyboard-only parenthetical in the game's two most common persistent hints**
+  (found + fixed cycle 87, B-119, by the cycle's B-091 sweep of every
+  user-facing instruction string). The unid hint fires on the FIRST unid
+  pickup — the most common hint in the game — and the rune hint on the first
+  rune pickup; both parentheticals taught a key a phone does not have. The
+  fix follows the recorded B-091/B-118 convention: one shared rule,
+  `packOpenHint()` (js/world.js) — "(I)" on fine pointers, "(BAG)" on
+  pointer:coarse (the sysbox button's own label) — serving both sites, the
+  fine-pointer text byte-identical to the legacy strings. The pause screen's
+  key legend KEEPS its kbd lines as a recorded judgment: it is a reference
+  screen that also carries the touch line, not an instruction. Verified: live
+  — both real funnels (rune walk-over, unid pickup) read "(I)" fine / "(BAG)"
+  coarse (CDP touch emulation) and byte-exact on restore; the B-118 drop
+  segment regressed green; node --check 18/18; gate A 28.8k steps 0 errors 0
+  warns. See DEVELOPMENT_LOG cycle 87.
+
 - [low] **The pack's persistent hint taught "Right-click: drop" on phones —
   a phantom instruction the touch player could not execute** (found + fixed
   cycle 86, B-118, by the cycle's audit). The B-091 class (phantom
