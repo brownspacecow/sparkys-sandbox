@@ -436,7 +436,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       ARMOR_DURATION is deleted and the cast reads the table, so the balance
       pass's armor-duration lever is a one-place edit too. The cd-surface
       adjacency found while verifying it is recorded as B-124 (watch, not
-      chased — all eight pairs match today).
+      chased — all eight pairs match today). Cycle 91 (B-124) closed that
+      watch item: the eight non-melee cast sites now read the table's `cd`
+      field (`P.boltCd = sk.cd` etc., the B-112 gate guaranteeing `sk`
+      non-null), so the sweep's denominator and the cast read the same
+      field — the balance pass's cooldown retune is a one-place edit for
+      the eight skills; all eight pairs matched before the edit (31/31 A/B
+      probes, live 44/44 across three classes), gate 3/3 PASS. The melee
+      literals + the variant-cd extension point are recorded follow-ons.
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

@@ -38,7 +38,7 @@ function castSummon(aimX, aimY) {
   const cost = skillMana(sk, v); // B-121: the table is the one rule
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.summonCd = 1.2;
+  P.summonCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   // spawn on a free tile near the player
   let sx = P.x, sy = P.y;
   if (GAME.dun) {
@@ -290,7 +290,7 @@ function castBoneArmor() {
   const cost = skillMana(sk, v); // B-121: the table is the one rule
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.armorCd = 12;
+  P.armorCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   P.armorT = sk.duration; // B-123: the duration reads the class table (the one rule)
   P.armorAbsorb = Math.round((25 + P.level * 4) * (ossuary ? 1.6 : 1));
   P.armorVariant = shroud ? "emberShroud" : null; // B-019: read by hurtPlayer
@@ -359,7 +359,7 @@ function castCorpseExplosion() {
   const c = corpses[bi];
   corpses.splice(bi, 1);
   P.mp -= cost;
-  P.explCd = 3;
+  P.explCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   const dmg = Math.round((10 + P.level * 2.5 + GAME.depth * 1.5) * (shatter ? 1.5 : 1));
   corpseBlastAt(c.x, c.y, dmg, true);
   if (v && v.id === "graveChain") {

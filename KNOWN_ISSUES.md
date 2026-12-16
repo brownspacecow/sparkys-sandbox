@@ -5,20 +5,6 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
-- [low] The cooldown pair is the next divergence surface of the same class
-  (cycle 90, found while verifying B-123; recorded not chased) — the class
-  table's `cd` field is the cooldown sweep's denominator for the eight
-  non-melee skills (`skillCdOf`, js/ui.js — bolt/summon/nova/armor/
-  explosion/volley/windstep/impale return `[P.xCd, sk.cd]`), while the cast
-  sites set cd literals (world.js/summons.js — `P.boltCd = 0.55` etc.). All
-  eight pairs match today (regex-extracted and compared, cycle 90), so there
-  is no live defect — but a cooldown retune editing only one side silently
-  desyncs the sweep from the cast, and B-055 is the historical proof the
-  class produces real bugs (the variant sweep popped in at 63%). The melee
-  path already reads the table through B-055's attackCdMax convention. The
-  lever: the cast sites read the table (`P.boltCd = sk.cd` etc. — eight
-  one-line edits) or a skillCd helper mirroring skillMana; gated on the next
-  balance pass that touches cooldowns (the B-116 dataset may ask for one).
 - [low] Deep-floor attrition is MEASURED, not judged (cycle 85, B-115/B-116)
   — the project's first balance-telemetry dataset: depths 5-10 have NO
   potion vendor (the shrine wanders depths 1&4 only, the peddler 2&6
@@ -331,6 +317,38 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   risk if a future environment lacks emoji fonts.
 
 ## Resolved
+
+- [low] **The cooldown pair was the next divergence surface of the same
+  class** (found cycle 90 while verifying B-123; fixed cycle 91, B-124, via
+  the item's own recorded lever). The class table's `cd` field was the
+  cooldown sweep's denominator (`skillCdOf`, js/ui.js) while the eight
+  non-melee cast sites set cd literals (world.js/summons.js — `P.boltCd =
+  0.55` etc.) — a cooldown retune editing only one side silently desynced
+  the sweep from the cast (the B-055 class; B-055 is the historical proof:
+  the variant sweep popped in at 63%). All eight pairs matched today
+  (regex-extracted and compared, cycles 90 + 91), so the fix is pure
+  divergence prevention: the eight cast sites now read `sk.cd` (the B-112
+  gate at every site guarantees `sk` non-null), and the sweep keeps reading
+  the same field — one value, one source. Judgment: direct `sk.cd` reads,
+  NOT a skillCd(sk, v) helper — no variant carries a cd today (cycle 90's
+  B-123 logic), and a helper the sweep does not also read would itself be a
+  new divergence path (cast variant-aware, sweep base-only); the helper is
+  the recorded extension point for the day a variant carries a cd — the
+  cast site AND the sweep denominator must then move together. Follow-ons
+  recorded, not chased: the melee cast-site literals (strike 0.42 / rend
+  0.38 / flurry 0.24 / shot 0.5) remain — the melee sweep reads the cast's
+  own truth (attackCdMax, B-055), so no desync read exists, but a melee cd
+  retune would need the table AND the cast site (flurry's 0.24 is not in
+  the table at all; a variant-entry cd would be its home). Verified: node
+  --check 18/18; 31/31 node A/B probes (HEAD's eight literals === the
+  table's eight cd values; WT's eight sites read sk.cd with the gate
+  preceding; classes.js + ui.js byte-identical); live — 44/44 probes across
+  three classes exact (every cast's cd === table, sweep denominator agrees,
+  mana charges exact, refusals clean, decay ticks, 0 errors, vision-clean
+  screenshot); gate sequence 3/3 PASS (C: 108k steps, depth 10, 2 organic
+  promotions, sockets 6/6). The balance pass's cooldown lever is now a
+  one-place edit for the eight non-melee skills. See DEVELOPMENT_LOG cycle
+  91.
 
 - [low] **The armor desc's "for 8 s" was the last hand-written copy of a
   table-adjacent number** (found cycle 89, B-121 audit; fixed cycle 90, B-123,

@@ -9699,3 +9699,111 @@ if a cooldown retune ever comes; B-031 (per-champion inspect) and B-023b (set
 pity) wait on playtest signal; B-020/B-063 wait on hardware. Standing
 next-evidence sources: real-device feedback, human playtest sessions, and
 real-run ledger data accumulating through B-117's fields.
+
+## Cycle 91 — 2026-12-16 — B-124: the cooldown surface becomes single-source — the eight non-melee cast sites read the class table (cycle 90's recorded watch item, closed via its own recorded lever); the melee literals + the variant-cd extension point recorded as follow-ons
+
+**Changed:**
+- **B-124 implemented (js/world.js, js/summons.js — eight one-line edits):**
+  the eight non-melee cast sites now read the class table — `P.boltCd =
+  sk.cd` (castBolt), `P.novaCd = sk.cd` (castNova), `P.volleyCd = sk.cd`
+  (castVolley), `P.stepCd = sk.cd` (castWindstep), `P.impaleCd = sk.cd`
+  (castImpale) in world.js; `P.summonCd = sk.cd` (castSummon), `P.armorCd =
+  sk.cd` (castBoneArmor), `P.explCd = sk.cd` (castCorpseExplosion) in
+  summons.js. The sweep's denominator (`skillCdOf`, js/ui.js) already read
+  `sk.cd` — cast and sweep now read the SAME field: one value, one source.
+  The B-112 gate at every site (`skillOf` + the unlock check, probe-verified
+  to precede each cd read) guarantees `sk` non-null. No other file touched —
+  classes.js and ui.js byte-identical (the table and the sweep needed no
+  change; the eight literals were the only copies). The diff is exactly
+  eight lines (8 insertions, 8 deletions, two files).
+- Judgment: direct `sk.cd` reads, NOT the lever's alternative `skillCd(sk,
+  v)` helper — cycle 90's B-123 logic decides it: no variant carries a cd
+  today (the helper's variant branch would be dead code — skillMana's
+  exists because Pyre's mana 22 is real), and a helper the sweep does NOT
+  also read would itself be a new divergence path (cast variant-aware,
+  sweep base-only — the B-055 shape). The helper stays the recorded
+  extension point for the day a variant carries a cd: the cast site AND the
+  sweep denominator must then move together (the attackCdMax convention is
+  the melee precedent).
+- Follow-ons recorded (KNOWN_ISSUES resolved entry), not chased: the melee
+  cast-site literals (strike 0.42 / rend 0.38 / flurry 0.24 / shot 0.5,
+  world.js tryStrike + fireShot) remain — the melee sweep reads the cast's
+  OWN truth (attackCdMax, B-055), so no desync read exists there, but a
+  melee cd retune would need the table AND the cast site; flurry's 0.24 is
+  not in the table at all (a variant-entry cd would be its home).
+
+**Why:**
+- The backlog's actionable queue stayed empty (cycles 82–90) and the
+  standing guidance forbids manufacturing scope — so the cycle closed the
+  one recorded watch item cycle 90 queued: the cd pair, the next divergence
+  surface of the B-121/B-122/B-123 class, with the lever written down ("the
+  cast sites read the table — eight one-line edits"). This is the cycle
+  cycle 90's bounded-scope note said the work deserved ("eight skills, the
+  B-055 attackCdMax convention, deserves its own verified cycle").
+- The v1.0 balance pillar makes it matter: the cooldown retune (the B-116
+  dataset's levers sit beside "the bolt cost") is now a one-place edit for
+  the eight non-melee skills — joining B-121's mana costs, B-122's XP base
+  and B-123's armor duration as the fourth single-sourced balance lever.
+- B-055 is the historical proof the class bites (the variant sweep popped
+  in at 63% against the base cd) — the pair was the last standing copy of
+  the class on the cd surface.
+
+**Results:**
+- node --check 18/18 clean.
+- A/B probe (node, git-show true A/B): **31/31 pass** —
+  - Value identity: HEAD's eight cd literals (regex-extracted from
+    world.js/summons.js) === HEAD's eight table cd values (classes.js) —
+    bolt 0.55 / summon 1.2 / nova 5 / armor 12 / explosion 3 / volley 2.2 /
+    windstep 4 / impale 6, all exact (the values matched before the edit —
+    pure divergence prevention, zero behavior change).
+  - WT structure: zero cd-literal assignments remain; exactly eight sites
+    read `sk.cd`; every one of the eight cast functions carries the B-112
+    gate (skillOf + unlock check) BEFORE the cd read (gate offsets
+    probe-verified per function).
+  - Untouched surfaces: classes.js + ui.js byte-identical to HEAD; the
+    sweep's eight non-melee branches still read `[P.xCd, sk.cd]`.
+- Live probes (localhost server, window-error hook empty throughout):
+  - **44/44 probes across all THREE classes** — every cast through the real
+    funnel: cd set === the table value exactly (bolt 0.55 / nova 5 /
+    summon 1.2 / armor 12 / explosion 3 / volley 2.2 / windstep 4 /
+    impale 6); `UI.skillCdOf` denominator === the same table value at every
+    site (the pair agrees by construction now); mana charges exact (8/16/
+    12/20/14/10/6/14); side effects intact (bolt/nova/volley/impale
+    projectiles — volley fanned 5 arrows; windstep dashed 2.4 tiles + 0.25 s
+    invuln; armor armorT 8 = the B-123 duration field; explosion consumed
+    the injected real-shaped corpse); refusal paths clean (re-cast during
+    cd charges nothing); the dt decay tick runs (cds fell to 0 in real
+    time); skill-bar DOM present per class; 0 errors; screenshot
+    vision-clean (Duskshot at depth 1 — HUD, orbs, skill bar, minimap
+    intact).
+- Standing gate sequence **3/3 PASS** on the fix build (stock baseline —
+  the emberfall.* keys cleared at the sequence start per the protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 31.8 wall-s, 0
+    errors, warns [], maxCrowns 3 / maxClears 3 (the promotion ladder
+    walked), peddlerVisits 2 / gambles 2 / shrineVisits 2, elemHitsTaken
+    97, buys 4, storageRestored true, audio ok.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 17.6 wall-s, 0
+    errors, warns [], daily mode, tier normal booted through gate A's
+    residue (the B-102 isolation intact), pv/g/sv 1/1/1, elemHitsTaken 1,
+    storageRestored true, audio ok.
+  - Gate C (defaults, 30 min): 108,000 steps, 181.5 wall-s, 0 errors, 22
+    descents, depth 10, 2 organic NG+ promotions (torment @802 s, hell
+    @1,556 s — the recorded non-stall info lines, the only warns),
+    peddlerVisits 5 / gambles 5 / shrineVisits 6, buys 16 / salvages 2,
+    elemHitsTaken 213 / elemDealt 1144 / resDrops 2 / maxRes 47, gearPicks
+    5 / identifies 3 / sockets 6 of 6 (100%) / equips 39, maxRunesHeld 13 /
+    maxScrollsHeld 35, storageRestored true, audio ok — every standing
+    criterion green. The table-reading cast paths ran the whole sweep
+    (every cast the bot makes now sets its cd through sk.cd).
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116 (deep-floor potion economy) and B-099 (monster resists)
+wait on the human-signal balance pass — and that pass's levers are now
+single-sourced on the surfaces it names most (B-121's mana costs, B-122's XP
+base, B-123's armor duration) plus the eight non-melee cooldowns (B-124,
+this cycle); the melee cd literals + the variant-cd extension point are
+recorded follow-ons (KNOWN_ISSUES resolved entry), not chased. B-031
+(per-champion inspect) and B-023b (set pity) wait on playtest signal;
+B-020/B-063 wait on hardware. Standing next-evidence sources: real-device
+feedback, human playtest sessions, and real-run ledger data accumulating
+through B-117's fields.

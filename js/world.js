@@ -358,7 +358,7 @@ function castBolt(aimX, aimY) {
   const cost = skillMana(sk, v); // B-121: the table is the one rule
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.boltCd = 0.55;
+  P.boltCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
   AudioEngine.sfx.bolt();
@@ -409,7 +409,7 @@ function castNova() {
   const cost = skillMana(sk, v); // B-121: the table is the one rule (Pyre carries its own 22)
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.novaCd = 5;
+  P.novaCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   AudioEngine.sfx.nova();
   shakeCamera(0.6);
   emberRing(P.x, P.y, wrap ? 42 : 30);
@@ -482,7 +482,7 @@ function castVolley(aimX, aimY) {
   const cost = skillMana(sk, v); // B-121: the table is the one rule
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.volleyCd = 2.2;
+  P.volleyCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
   AudioEngine.sfx.volley();
@@ -513,7 +513,7 @@ function castWindstep() {
   const cost = skillMana(sk, v); // B-121: the table is the one rule
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.stepCd = 4;
+  P.stepCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   const reach = v && v.id === "longstep" ? 3.6 : 2.4; // B-025 Longstep: +50%
   // dash where you are already going, else where you are looking
   let dx = P.vx, dy = P.vy;
@@ -550,7 +550,7 @@ function castImpale(aimX, aimY) {
   const cost = skillMana(sk, v); // B-121: the table is the one rule
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
-  P.impaleCd = 6;
+  P.impaleCd = sk.cd; // B-124: the cd reads the class table — the one rule (skillCdOf reads the same field)
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
   P.swingT = 0.22; P.swingDir *= -1;
