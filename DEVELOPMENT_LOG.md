@@ -10540,3 +10540,69 @@ wait on playtest signal, B-127 waits on a balance pass that retunes variant
 effects, B-020/B-063 wait on hardware. The reference screens now agree with
 every table they describe, and the ledger's player-facing counts are alive
 again — the next human-run ledger + gate data reads honestly end to end.
+
+---
+
+## Cycle 97 — 2026-12-16 — Verification + companion audit: the loot-generation / gamble / tier cluster reviewed clean; the live build re-verified green (no game-code change — the actionable queue stays empty)
+
+**Changed:**
+- **No game code.** A verification + companion-audit cycle. The backlog's
+  actionable queue is empty (every remaining item is signal- or
+  hardware-gated), and the audit found no defect worth a change, so the
+  standing rule holds: verify and record rather than manufacture scope.
+- The companion audit targeted the **loot-generation / gamble / tier cluster**
+  (`items.js` rollItem / rollRarity / lootDepth + the `ui.js` peddler gamble
+  funnel + `recalcStats` consumption) — the generation side had not had a
+  dedicated review since B-098's element uniques (cycle 71) and B-023's set
+  pieces (cycle 24); cycle 54's loot-drop review centered on `world.js`
+  drop/pickup, and cycle 96's codex sweep touched only rollItem's affix
+  counts.
+
+**Why:**
+- Loot is pillar 2 ("loot is the loop") — a generation bug (an unreachable
+  unique, an impossible affix, a produced-but-unread stat) quietly undermines
+  the whole loop, so the cluster deserved a dedicated sweep.
+- With the actionable queue empty, the thin-cycle discipline is the companion
+  practice: a focused review that either finds a real wart or records a
+  cluster review-clean so it is not re-reviewed.
+
+**Results:**
+- node --check 18/18; working tree clean at cycle 96's commit — the build is
+  byte-identical to the one that passed the cycle-96 gate sequence 4/4, so no
+  gate re-run was needed (a no-code cycle carries no regression risk); a fresh
+  browser playtest re-confirmed it green.
+- Live browser verification (local server, real #btn-descend run): boot clean
+  (menu -> playing, ember, 55/55 hp), 0 JS errors throughout, screenshot
+  vision-clean (iso dungeon, lighting, orbs, HUD all render).
+- Loot generation, 400 rollItem rolls across depths 1-10: zero malformed
+  items; every produced stat key is one recalcStats reads (no dead stats);
+  unid === (rarity !== common) on every roll; uniques socket-less by contract;
+  rarity spread sensible.
+- Reachability: all 9 UNIQUES slot-reachable, all 10 SETS pieces well-formed,
+  all 11 RUNES droppable (uniform pick(RUNE_IDS)).
+- Gamble pity funnel exact: pity >= 9 forces the next coin rare, a natural
+  rare/unique/set resets it, dry coins increment it (max observed pity 9). The
+  "/10" display denominator is CORRECT — the guaranteed coin needs pity 9 +
+  one more roll = a 10-coin cycle; the counter reaching 8 then switching to
+  "guaranteed rare" is intentional clarity, not an off-by-one. NOT a bug.
+- lootDepth tier scaling matches its contract: normal +0, torment +3, hell +6,
+  +2 per Clock.
+- Broad scans clean: no TODO/FIXME/HACK markers, no dead functions (every
+  helper has a call site), all loose-equality hits are the `!= null` idiom.
+
+**Judgments recorded:**
+- The pity numbers (threshold 9 at two sites, the "/10" text) are a latent
+  single-sourcing divergence (the B-112/B-121 class), recorded per B-127's
+  "record, don't chase speculatively" discipline — the values match today and
+  the pity rides the balance pass, so it is NOT chased now.
+- The HOF store shape guard (cycle 95's KNOWN_ISSUES low) stays recorded and
+  unchased — adversarial-only, every HOF write is game-controlled.
+- The loot-generation / gamble / tier cluster is review-clean on top of this
+  audit (recorded so it is not re-reviewed).
+
+**Next priorities:** unchanged in shape — the actionable queue stays empty.
+B-116/B-099 wait on the human-signal balance pass, B-031/B-023b on playtest
+signal, B-127 on a balance pass that retunes variant effects, B-020/B-063 on
+hardware. The build is verified green and the loot loop's generation side is
+now recorded review-clean; the next real-run ledger + gate data reads honestly
+end to end.
