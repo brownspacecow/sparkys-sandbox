@@ -10133,3 +10133,102 @@ signal; B-127 (variant effect numbers) becomes relevant the moment a balance
 pass starts retuning variant effects; B-020/B-063 wait on hardware. Standing
 next-evidence sources: real-device feedback, human playtest sessions, and
 real-run ledger data accumulating through B-117's fields.
+
+---
+
+## Cycle 94 — 2026-12-16 — B-128: the resDrops gate counter learns the peddler — the cycle-93 handoff closed; the counter now covers EVERY door gear can enter the pack through
+
+**Changed:**
+- js/soak.js ONLY (harness; zero game code): a count-only wrap of
+  `gambleOnce` joins the B-100 elemental wraps. After a successful gamble
+  (gold charged AND the pack grew), the piece that landed — `P.inv`'s last
+  entry — is checked for a resist affix and counts toward `resDrops`. The
+  original is saved in `orig` at install and restored at finish, exactly
+  like the sibling wraps. Comments updated at the S field, the report line
+  and the file header.
+- Docs: BACKLOG gate-protocol note updated (the nuance is CLOSED, not just
+  annotated), B-128 recorded done; this log entry.
+
+**Why:**
+- The cycle-93 log named this exact handoff: "Extending the counter to the
+  gamble funnel is a harness edit for a future cycle that touches soak.js
+  anyway" — this cycle is that cycle. The gap had a recorded cost: the
+  cycle-93 sequence's FIRST gate C failed its resDrops > 0 criterion with
+  resDrops 0 / maxRes 16 / 4 gambles — the resist stack was gamble-sourced
+  and the counter's pickupGroundItem-only scope could not see it, costing an
+  investigation cycle. With the funnel closed, that class of false miss is
+  gone: resDrops is now end-to-end honest for every gear-into-pack door.
+- The funnel set is complete by construction: the shrine sells consumables
+  only (SHOP_STOCK — potions/scrolls), NG+ hoards and boss/monster loot ride
+  the ground -> pickupGroundItem path, gambleOnce is the one funnel that
+  pushes straight into P.inv. Ground pickup + gamble = the complete set.
+- Honesty rule identical to the pickup wrap: a broke or pack-full refusal
+  charges no gold and pushes nothing, so neither path leaves a trace — the
+  count means "a resist piece ACTUALLY entered the pack".
+
+**Results:**
+- node --check 18/18 clean.
+- Deterministic live probe battery (localhost, soak active, synchronous
+  before/after deltas — JS single-threaded, so the bot cannot interleave):
+  - wrap installed at start: true.
+  - A resist gamble: resDrops +1, gold charged exact (gambleCost), item
+    entered the pack, the counted piece IS the pushed prize.
+  - B a plain (no-resist) gamble: resDrops +0, gold charged, item entered —
+    the filter is selective, not a blanket count.
+  - C broke refusal: resDrops +0, gold unchanged, nothing entered.
+  - D pack-full refusal: resDrops +0, nothing entered, inv at INV_MAX.
+  - E the other two elements count too: resFrost +1, resShock +1.
+  - Restore path: Soak.stop() -> window.gambleOnce (and the sibling wraps)
+    back to the originals, finishReason recorded, storageRestored true.
+  - 0 errors on every page touched.
+- Methodology note recorded: the FIRST probe battery ran against a
+  minutes=2 soak that had already FINISHED (sim runs ~12x wall — 2 sim-min
+  is ~10 wall-seconds), so finish() had restored the overrides and the probe
+  measured the original gambleOnce (wrapInstalled false, resDelta 0 on a
+  resist piece — the pre-B-128 behavior, reproduced by accident). The rerun
+  on a live 30-min soak flipped every result. A finished-soak page looks
+  healthy to Soak.report() (the last report is still there) — probes must
+  check `active` first.
+- Standing gate sequence (stock baseline — emberfall.* keys cleared at the
+  sequence start per the protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 32.7 wall-s, 0
+    errors, warns [], maxCrowns 3 / maxClears 3 (the forced ladder), 3
+    organic deaths (the run-terminator path), peddlerVisits 1 / gambles 0 /
+    shrineVisits 3, elemHitsTaken 75, buys 1, storageRestored true, audio
+    ok. PASS.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 18.7 wall-s, 0
+    errors, warns [], daily mode, tier normal booted through gate A's
+    residue (B-102 isolation intact), pv/g/sv 1/1/1, sockets 1/1, gambles 1
+    (the won piece carried no resist — resDrops 0 is the CORRECT read for
+    it; the funnel counts res pieces only), storageRestored true. PASS.
+  - Gate C (defaults, 30 min): 108,000 steps, 168.3 wall-s, 0 errors, warns
+    [the two recorded non-stall NG+ info lines — torment @839 s, hell
+    @1561 s], depth 10, 22 descents, 2 organic promotions, pv/g/sv 5/5/6,
+    gambles 5, resDrops 4 / maxRes 58 / elemHitsTaken 148 / elemDealt 628,
+    gearPicks 5 / identifies 5 / sockets 7/7 (100%) / equips 25, buys 13 /
+    salvages 2, storageRestored true, audio ok. PASS — the sequence is 3/3.
+- Normal-page regression green: Soak undefined without the knob, the run
+  starts via the real Descend button (playing, depth 1, 55 hp), 0 errors,
+  screenshot vision-clean (HUD, orbs, skill bar, minimap, belt intact).
+
+**Judgments recorded:**
+- The wrap counts the piece `gambleOnce` pushes (P.inv's last entry after a
+  successful call) rather than re-rolling or inspecting GAME.gambleFinds —
+  the push site IS the truth of "entered the pack", and the gold-charged +
+  inv-grew gate makes the check fire only on a real gamble.
+- No gate CRITERION changed: resDrops > 0 remains gate C's requirement —
+  the fix makes the criterion stricter in honesty (a gamble-sourced stack
+  can no longer hide behind a 0), not looser. The protocol's "read the pair
+  together" nuance is retired with the funnel closed.
+- The counter stays count-only; no new report fields — maxRes already
+  distinguishes "wearing a resist" from "a resist entered", and the two
+  res-path counters together now mean what they always claimed to mean.
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116 (deep-floor potion economy) and B-099 (monster resists)
+wait on the human-signal balance pass; B-031 (per-champion inspect) and
+B-023b (set pity) wait on playtest signal; B-127 (variant effect numbers)
+becomes relevant the moment a balance pass starts retuning variant effects;
+B-020/B-063 wait on hardware. The standing gate's res-path counters are now
+end-to-end honest, so the next human-run ledger + gate data starts from a
+trustworthy instrument.

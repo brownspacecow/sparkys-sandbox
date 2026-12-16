@@ -457,7 +457,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       the charge, and the attuned Bone Armor forms regained their enforced
       "for 8 s") — and the variant effect-number audit verified all 22 desc
       claims against the cast sites (4 approximations recorded; the latent
-      class logged as B-127, watch).
+      class logged as B-127, watch). Cycle 94 (B-128) closed the
+      standing gate's last res-path blind spot — the resDrops counter now
+      wraps the peddler's gamble funnel too (the cycle-93 handoff), so the
+      resist criterion is end-to-end honest for every gear-into-pack door
+      (probe battery 7/7, gate sequence 3/3 PASS).
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

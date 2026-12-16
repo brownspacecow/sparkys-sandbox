@@ -32,9 +32,11 @@
 //  - B-100: the elemental counters ride along — count-only wraps of the
 //    three B-098 funnels (hurtPlayer / damageMonster / pickupGroundItem)
 //    plus a per-step P.stats resist sample: elemental monster blows taken,
-//    player elemental hits dealt, resist gear that dropped AND entered the
-//    pack, and the highest resist actually worn — the stacking mechanic's
-//    end-to-end proof. The wraps never change what they call through to.
+//    player elemental hits dealt, resist gear that entered the pack (B-128:
+//    ground pickup AND the peddler's gamble funnel — the complete set of
+//    gear-into-pack doors, the shop sells consumables only), and the
+//    highest resist actually worn — the stacking mechanic's end-to-end
+//    proof. The wraps never change what they call through to.
 //  - B-106: the inventory/shop management funnels get the same treatment —
 //    count-only wraps of the six manageInventory/manageShop sites
 //    (identifyItem / socketRuneOnItem / equipFromInv / dropFromInv /
@@ -111,7 +113,7 @@ window.Soak = (function () {
     shrineVisits: 0,      // B-096: shrine shops opened (shop-state entries)
     elemHitsTaken: 0,     // B-100: elemental monster blows that reached the player (elem && elemFrac > 0)
     elemDealt: 0,         // B-100: player elemental damage events (fire/frost/shock flags on damageMonster)
-    resDrops: 0,          // B-100: resist-affix gear that entered the pack (drop -> pickup end-to-end)
+    resDrops: 0,          // B-100: resist-affix gear that entered the pack (ground pickup end-to-end; B-128: + the peddler's gamble funnel)
     maxRes: 0,            // B-100: highest single-element resist observed on P.stats
     invIdentTries: 0,     // B-106: identifyItem calls (the bot's manageInventory site)
     identifies: 0,        // B-106: identifies that actually spent a scroll
@@ -719,6 +721,7 @@ window.Soak = (function () {
       hurtPlayer: window.hurtPlayer,
       damageMonster: window.damageMonster,
       pickupGroundItem: window.pickupGroundItem,
+      gambleOnce: window.gambleOnce,               // B-128
       identifyItem: window.identifyItem,       // B-106
       socketRuneOnItem: window.socketRuneOnItem, // B-106
       equipFromInv: window.equipFromInv,       // B-106
@@ -771,6 +774,28 @@ window.Soak = (function () {
         S.gearPicks++; // B-106: ANY gear that left the ground into the pack (demand-side supply)
         if (g.item && g.item.stats &&
           (g.item.stats.resFire || g.item.stats.resFrost || g.item.stats.resShock)) S.resDrops++;
+      }
+      return r;
+    };
+    // B-128 (cycle 94): the resDrops funnel had one more door — gambleOnce
+    // pushes its prize straight into P.inv (ui.js), never touching the
+    // ground, so resist gear WON at the peddler never counted (cycle 93's
+    // gate-protocol nuance: a gamble-sourced resist stack reads resDrops 0
+    // while maxRes > 0 — the criterion miss that cost cycle 93's first gate
+    // C an investigation). Count-only, the same honesty rule as the pickup
+    // wrap above: the piece counts only when it actually LEFT the peddler's
+    // table into the pack — a broke or pack-full refusal charges no gold and
+    // pushes nothing, so neither path leaves a trace. The shop sells
+    // consumables only (SHOP_STOCK), so ground pickup + gamble are the
+    // COMPLETE set of gear-into-pack funnels; the two wraps together make
+    // resDrops end-to-end honest for every door gear can enter.
+    window.gambleOnce = function () {
+      const g0 = P.gold, n0 = P.inv.length;
+      const r = orig.gambleOnce.apply(null, arguments);
+      if (P.gold < g0 && P.inv.length > n0) {
+        const it = P.inv[P.inv.length - 1]; // the prize gambleOnce just pushed
+        if (it && it.stats &&
+          (it.stats.resFire || it.stats.resFrost || it.stats.resShock)) S.resDrops++;
       }
       return r;
     };
@@ -843,6 +868,7 @@ window.Soak = (function () {
     window.hurtPlayer = orig.hurtPlayer;
     window.damageMonster = orig.damageMonster;
     window.pickupGroundItem = orig.pickupGroundItem;
+    window.gambleOnce = orig.gambleOnce;                   // B-128
     window.identifyItem = orig.identifyItem;               // B-106
     window.socketRuneOnItem = orig.socketRuneOnItem;       // B-106
     window.equipFromInv = orig.equipFromInv;               // B-106
@@ -951,7 +977,7 @@ window.Soak = (function () {
       shrineVisits: S.shrineVisits,   // B-096: >0 = the shrine branch completes end-to-end
       elemHitsTaken: S.elemHitsTaken, // B-100: >0 = elemental monster blows reached the player (the B-098 rider path ran)
       elemDealt: S.elemDealt,         // B-100: >0 = player elemental damage events (gear-dependent by design)
-      resDrops: S.resDrops,           // B-100: >0 = resist-affix gear dropped AND entered the pack
+      resDrops: S.resDrops,           // B-100: >0 = resist-affix gear entered the pack (ground pickup OR a peddler gamble — B-128 closed the funnel gap)
       maxRes: S.maxRes,               // B-100: the highest single-element resist the player wore
       // B-106: the inventory/shop management funnels — tries prove the bot's
       // sites run, successes prove the game accepted them; the max*Held
