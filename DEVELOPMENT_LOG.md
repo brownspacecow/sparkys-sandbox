@@ -8781,6 +8781,41 @@ harness artifact, not a game bug; per-tier floor counts are 10/10/10.
 
 ---
 
+## Playtest — 2026-12-15 — LEGIT full-game speedrun: ALL DIFFICULTIES CLEARED in 22.2 min (bot-driven, zero cheats)
+
+User follow-up: "I want it to run the same way a speed runner would play it."
+A legitimate Bone Choir run — level 1 start, zero console assistance: it levels
+from kills (1→18), grinds the boss floors for power, fights all six bosses
+through the game's own mechanics, manages its potion belt, auto-equips/socketes
+gear, kites boss windups, and dodges ember rain.
+
+**Result: ALL DIFFICULTIES CLEARED in 1330.5s (22.2 min), crowns 1, lvl 18,
+8,256 gold, 536 kills, 0 deaths, 0 JS errors** across 30 floors, 6 bosses and
+3 promotions (seed 2482784063). Promotions: normal→torment 426.6s,
+torment→hell 871.7s, hell King → crown 1330.5s.
+
+**The road there (7 attempts before the breakthrough):** Emberblade ×4 (melee
+attrition — potion exhaustion at floors 8-9 and the King), Duskshot ×2 (ranged —
+mid-floor attrition plus a retreat soft-lock), Bone Choir ×1 (King attrition at
+lvl 8). The fix that worked: the **skeleton wall**. retuneMinion scales summons
+with level/depth/tier (lvl 17 / depth 10 / Hell ≈ 393 hp each × 5 ≈ 1965 hp of
+tank), so the Choir tanks through attrition instead of trading in it; boss-floor
+grinding (safe behind the wall) arrives at each King stronger, and the Hell King
+(4185 hp) fell in seconds to the lvl-17 wall + corpse explosions.
+
+**Bot-harness bugs found + fixed (game code untouched — 0 errors throughout):**
+a retreat soft-lock (infinite retreat loop at low hp/0 potions — now retreats
+only with a potion in hand, else hunts one or fights through), a restart-state
+leak (a stale bossT logged a phantom "King down" at t=0 of the next run), and
+the potion economy (conserve + desperate-hunt). The game itself ran the full
+legitimate progression flawlessly — another strong B-032 soak signal, this time
+through real play rather than a trained sweep.
+
+Legit 22.2 min vs the trained 5.5 min: the ~4× gap is honest progression (XP
+curve, grinding, real boss fights) — a speedrunner's route, played by a bot.
+
+---
+
 ## Cycle 84 — 2026-12-15 — B-114: the monster takes the click — the NPC radius no longer steals attack orders (the playtest's one UX finding, answered in its named review cycle)
 
 **Changed:**
