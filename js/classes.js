@@ -25,15 +25,15 @@ const CLASSES = {
           { id: "sear", rune: "ember", unlock: 3, name: "Sear", desc: "wider arc · +50% fire · burns ×2" },
           { id: "cleave", rune: "tooth", unlock: 6, name: "Cleave", desc: "full-circle sweep · heavy knockback" },
         ] },
-      { id: "bolt", glyph: "☄", key: "Q / RMB", name: "Cinder Bolt", unlock: 2, cd: 0.55, desc: "burning projectile · 8 mana",
+      { id: "bolt", glyph: "☄", key: "Q / RMB", name: "Cinder Bolt", unlock: 2, cd: 0.55, mana: 8, desc: "burning projectile",
         variants: [
-          { id: "scatter", rune: "gale", unlock: 3, name: "Scattershot", desc: "three bolts in a spread · 8 mana" },
-          { id: "pierce", rune: "eye", unlock: 6, name: "Threadneedle", desc: "pierces 3 foes · +10% crit · 8 mana" },
+          { id: "scatter", rune: "gale", unlock: 3, name: "Scattershot", mana: 8, desc: "three bolts in a spread" },
+          { id: "pierce", rune: "eye", unlock: 6, name: "Threadneedle", mana: 8, desc: "pierces 3 foes · +10% crit" },
         ] },
-      { id: "nova", glyph: "✹", key: "W", name: "Immolate Nova", unlock: 4, cd: 5, desc: "ring of ruin around you · 16 mana",
+      { id: "nova", glyph: "✹", key: "W", name: "Immolate Nova", unlock: 4, cd: 5, mana: 16, desc: "ring of ruin around you",
         variants: [
-          { id: "emberwrap", rune: "ward", unlock: 5, name: "Emberwrap", desc: "wider ring · hurls foes back · 16 mana" },
-          { id: "pyre", rune: "bone", unlock: 7, name: "Pyre", desc: "+50% damage · burns ×2 · 22 mana" },
+          { id: "emberwrap", rune: "ward", unlock: 5, name: "Emberwrap", mana: 16, desc: "wider ring · hurls foes back" },
+          { id: "pyre", rune: "bone", unlock: 7, name: "Pyre", mana: 22, desc: "+50% damage · burns ×2" },
         ] },
     ],
   },
@@ -57,17 +57,17 @@ const CLASSES = {
           { id: "skullCrack", rune: "tooth", unlock: 3, name: "Skull Crack", desc: "heavy blow · +60% damage · heavy knockback" },
           { id: "flurry", rune: "gale", unlock: 6, name: "Rending Flurry", desc: "swings 60% faster" },
         ] },
-      { id: "summon", glyph: "☠", key: "Q / RMB", name: "Summon Skeleton", unlock: 1, cd: 1.2, desc: "raise a skeleton servant · 12 mana",
+      { id: "summon", glyph: "☠", key: "Q / RMB", name: "Summon Skeleton", unlock: 1, cd: 1.2, mana: 12, desc: "raise a skeleton servant",
         variants: [
           { id: "graveBulwark", rune: "bone", unlock: 3, name: "Grave Bulwark", desc: "skeletons rise with double life · slower" },
           { id: "keenDead", rune: "eye", unlock: 6, name: "Keen Dead", desc: "skeletons strike critical (20% · ×1.8)" },
         ] },
-      { id: "armor", glyph: "🛡", key: "W", name: "Bone Armor", unlock: 2, cd: 12, desc: "absorbing plate for 8 s · 20 mana",
+      { id: "armor", glyph: "🛡", key: "W", name: "Bone Armor", unlock: 2, cd: 12, mana: 20, desc: "absorbing plate for 8 s",
         variants: [
           { id: "ossuary", rune: "ward", unlock: 3, name: "Ossuary Plate", desc: "+60% absorption" },
           { id: "emberShroud", rune: "ember", unlock: 6, name: "Ember Shroud", desc: "attackers catch fire while plated" },
         ] },
-      { id: "explosion", glyph: "💥", key: "E", name: "Corpse Explosion", unlock: 4, cd: 3, desc: "blast the nearest corpse · 14 mana",
+      { id: "explosion", glyph: "💥", key: "E", name: "Corpse Explosion", unlock: 4, cd: 3, mana: 14, desc: "blast the nearest corpse",
         variants: [
           { id: "shatterBlast", rune: "tooth", unlock: 5, name: "Shatter Blast", desc: "+50% damage" },
           { id: "graveChain", rune: "gale", unlock: 7, name: "Grave Chain", desc: "the blast leaps through nearby corpses" },
@@ -97,22 +97,22 @@ const CLASSES = {
     // and the wind. Growth is between the Emberblade and the Choir.
     base: { hp: 56, mp: 36, dmg: [2, 5], crit: 9, spd: 4.5, hpLvl: 8, mpLvl: 6, dmgMinLvl: 1, dmgMaxLvl: 2 },
     skills: [
-      { id: "shot", glyph: "➹", key: "LMB", name: "Duskshot", unlock: 1, cd: 0.5, desc: "ranged arrow · no mana",
+      { id: "shot", glyph: "➹", key: "LMB", name: "Duskshot", unlock: 1, cd: 0.5, mana: 0, desc: "ranged arrow",
         variants: [
           { id: "keenshot", rune: "eye", unlock: 3, name: "Keenshot", desc: "+15% crit on the shot" },
           { id: "rendshot", rune: "tooth", unlock: 6, name: "Rending Shot", desc: "pierces 2 foes · +20% damage" },
         ] },
-      { id: "volley", glyph: "⁂", key: "Q / RMB", name: "Gale Volley", unlock: 2, cd: 2.2, desc: "fan of five arrows · 10 mana",
+      { id: "volley", glyph: "⁂", key: "Q / RMB", name: "Gale Volley", unlock: 2, cd: 2.2, mana: 10, desc: "fan of five arrows",
         variants: [
           { id: "galestorm", rune: "gale", unlock: 5, name: "Galestorm", desc: "seven arrows, wider fan" },
           { id: "siege", rune: "tooth", unlock: 7, name: "Siege Volley", desc: "three heavy arrows · knockback" },
         ] },
-      { id: "windstep", glyph: "≋", key: "W", name: "Windstep", unlock: 3, cd: 4, desc: "dash on the wind · brief invulnerability · 6 mana",
+      { id: "windstep", glyph: "≋", key: "W", name: "Windstep", unlock: 3, cd: 4, mana: 6, desc: "dash on the wind · brief invulnerability",
         variants: [
           { id: "longstep", rune: "gale", unlock: 4, name: "Longstep", desc: "the dash reaches 50% further" },
           { id: "breaking", rune: "ward", unlock: 6, name: "Breaking Step", desc: "the dash shoves nearby foes back" },
         ] },
-      { id: "impale", glyph: "↟", key: "E", name: "Impaling Arrow", unlock: 4, cd: 6, desc: "heavy shot · heavy damage · 14 mana",
+      { id: "impale", glyph: "↟", key: "E", name: "Impaling Arrow", unlock: 4, cd: 6, mana: 14, desc: "heavy shot · heavy damage",
         variants: [
           { id: "skewer", rune: "tooth", unlock: 5, name: "Skewer", desc: "+22% damage · heavier knockback" },
           { id: "soulbrand", rune: "bone", unlock: 7, name: "Soulbrand", desc: "heals 30% of the damage dealt" },
@@ -135,4 +135,27 @@ function skillOf(classId, skillId) {
   const cls = CLASSES[classId];
   if (!cls) return null;
   return cls.skills.find(s => s.id === skillId) || null;
+}
+
+// B-121: the one rule for skill mana costs — the class table is the single
+// source. The cast gates CHARGE it (skillMana: a variant may carry its own
+// mana — nova's Pyre is the one case today; otherwise the skill's cost
+// applies) and the skill bar + menu controls card DISPLAY it (skillCostText).
+// Before, every cost lived twice: as a literal or constant inside the cast
+// function and as hand-written "· N mana" text inside the desc — the B-055/
+// B-112 divergence class, and the KNOWN_ISSUES B-116 lever ("the bolt cost —
+// js/classes.js + its cast gate") names the pair the next balance pass would
+// edit. Melee skills (strike, rend) carry no mana field: no cost concept, no
+// suffix. The Duskshot's arrow is mana: 0 — "no mana" is identity, and zero
+// renders as its own text. The suffixes are byte-identical to the desc text
+// they replace (33/33 A/B-proven — every skill + variant, the B-112 pattern).
+function skillMana(sk, v) {
+  if (!sk) return null;
+  if (v && v.mana != null) return v.mana;
+  return sk.mana != null ? sk.mana : null;
+}
+
+function skillCostText(sk) {
+  if (!sk || sk.mana == null) return "";
+  return sk.mana === 0 ? " · no mana" : " · " + sk.mana + " mana";
 }

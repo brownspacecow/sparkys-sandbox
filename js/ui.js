@@ -363,11 +363,11 @@ const UI = {
       }
       badge.textContent = RUNES[v.rune].glyph;
       badge.style.color = RUNES[v.rune].color;
-      btn.title = v.name + " — " + v.desc +
+      btn.title = v.name + " — " + v.desc + skillCostText(v) + // B-121: the cost text reads the table
         "\nAttuned by the " + RUNES[v.rune].n + " socketed in your weapon";
     } else {
       if (badge) badge.remove();
-      btn.title = sk.name + " — " + sk.desc +
+      btn.title = sk.name + " — " + sk.desc + skillCostText(sk) + // B-121: the cost text reads the table
         (sk.variants ? "\nRune-attuned variants: socket the rune in your weapon" : "");
     }
   },
@@ -957,7 +957,7 @@ function renderClassControls() {
   let html = "";
   for (const sk of cls.skills) {
     const keys = sk.key.split(" / ").map((k) => "<kbd>" + k.trim() + "</kbd>").join(" ");
-    html += "<span>" + keys + "</span><b>" + sk.name + " — " + sk.desc + "</b>";
+    html += "<span>" + keys + "</span><b>" + sk.name + " — " + sk.desc + skillCostText(sk) + "</b>"; // B-121: the cost text reads the table
   }
   html += "<span><kbd>1</kbd> <kbd>2</kbd></span><b>health / mana potion</b>";
   html += "<span><kbd>◆</kbd></span><b>socket runes in your weapon to attune skill variants</b>";

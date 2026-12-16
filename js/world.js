@@ -3,9 +3,15 @@
    EMBERFALL — player, combat, projectiles, particles, loot, XP
    ============================================================ */
 
+// B-122: the one rule for the XP curve's base threshold — the curve (gainXp),
+// the P initial value and newRun all read it (the B-112/B-121 divergence
+// class: the balance pass that reshapes progression edits this number in one
+// place instead of desyncing newRun's level-1 threshold from the curve).
+const XP_BASE = 40;
+
 const P = {
   x: 2.5, y: 2.5, vx: 0, vy: 0, r: 0.34,
-  hp: 1, mp: 1, level: 1, xp: 0, xpNeed: 40,
+  hp: 1, mp: 1, level: 1, xp: 0, xpNeed: XP_BASE,
   gold: 0, kills: 0,
   potions: { hp: 3, mp: 2 }, potionCd: 0,
   // B-117: per-run attrition telemetry — the v1.0 pillar's "balance via death
@@ -147,7 +153,7 @@ function gainXp(n, x, y) {
     P.xp -= P.xpNeed;
     P.level++;
     leveled++;
-    P.xpNeed = Math.floor(40 * Math.pow(P.level, 1.35));
+    P.xpNeed = Math.floor(XP_BASE * Math.pow(P.level, 1.35)); // B-122: one rule for the curve's base
     recalcStats();
     P.hp = P.stats.maxHp;
     P.mp = P.stats.maxMp;
@@ -348,12 +354,13 @@ function castBolt(aimX, aimY) {
   const sk = skillOf(GAME.classId, "bolt"); // B-112: gate + toast read the class table
   if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.boltCd > 0) return;
-  if (P.mp < 8) { UI.toast("Not enough mana"); return; }
-  P.mp -= 8;
+  const v = activeVariant("bolt"); // B-009: rune-attuned forms (B-121: hoisted above the cost gate — a pure read)
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.boltCd = 0.55;
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
-  const v = activeVariant("bolt"); // B-009: rune-attuned forms
   AudioEngine.sfx.bolt();
   if (v && v.id === "scatter") {
     // B-009 Scattershot: a fan of three bolts, each carrying 75% of its roll
@@ -399,7 +406,7 @@ function castNova() {
   const v = activeVariant("nova"); // B-009: rune-attuned forms
   const pyre = v && v.id === "pyre";
   const wrap = v && v.id === "emberwrap";
-  const cost = pyre ? 22 : 16;
+  const cost = skillMana(sk, v); // B-121: the table is the one rule (Pyre carries its own 22)
   if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   P.mp -= cost;
   P.novaCd = 5;
@@ -471,12 +478,13 @@ function castVolley(aimX, aimY) {
   const sk = skillOf(GAME.classId, "volley"); // B-112: gate + toast read the class table
   if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.volleyCd > 0) return;
-  if (P.mp < 10) { UI.toast("Not enough mana"); return; }
-  P.mp -= 10;
+  const v = activeVariant("volley"); // B-121: hoisted above the cost gate — a pure read
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.volleyCd = 2.2;
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
-  const v = activeVariant("volley");
   AudioEngine.sfx.volley();
   let n = 5, spread = 0.44, pct = 0.55, kb = 0;
   if (v && v.id === "galestorm") { n = 7; spread = 0.66; } // B-025 Galestorm
@@ -501,10 +509,11 @@ function castWindstep() {
   const sk = skillOf(GAME.classId, "windstep"); // B-112: gate + toast read the class table
   if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.stepCd > 0) return;
-  if (P.mp < 6) { UI.toast("Not enough mana"); return; }
-  P.mp -= 6;
+  const v = activeVariant("windstep"); // B-121: hoisted above the cost gate — a pure read
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.stepCd = 4;
-  const v = activeVariant("windstep");
   const reach = v && v.id === "longstep" ? 3.6 : 2.4; // B-025 Longstep: +50%
   // dash where you are already going, else where you are looking
   let dx = P.vx, dy = P.vy;
@@ -537,14 +546,15 @@ function castImpale(aimX, aimY) {
   const sk = skillOf(GAME.classId, "impale"); // B-112: gate + toast read the class table
   if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.impaleCd > 0) return;
-  if (P.mp < 14) { UI.toast("Not enough mana"); return; }
-  P.mp -= 14;
+  const v = activeVariant("impale"); // B-121: hoisted above the cost gate — a pure read
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.impaleCd = 6;
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
   P.swingT = 0.22; P.swingDir *= -1;
   AudioEngine.sfx.impale();
-  const v = activeVariant("impale");
   const roll = playerDamageRoll();
   let mult = 1.8, kb = 5.2, drain = 0;
   if (v && v.id === "skewer") { mult = 2.2; kb = 6.5; } // B-025 Skewer

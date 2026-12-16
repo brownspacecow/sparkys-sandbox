@@ -96,7 +96,7 @@ function newRun(classId, mode) {
   GAME.depth = 1;
   GAME.runTime = 0;
   GAME.clears = 0; GAME.crowns = 0; // B-037: NG+ counters start fresh with every run
-  P.level = 1; P.xp = 0; P.xpNeed = 40;
+  P.level = 1; P.xp = 0; P.xpNeed = XP_BASE; // B-122: the curve's base is the one rule
   P.gold = 0; P.kills = 0;
   P.potsDrunkHp = P.potsDrunkMp = P.potsFoundHp = P.potsFoundMp = 0; // B-117: the attrition counters start clean
   P.potsBoughtHp = P.potsBoughtMp = P.dmgTaken = 0; P.mpFloorPct = 1; // B-117: clean-slate contract (the B-087 lesson — newRun resets every per-run field)

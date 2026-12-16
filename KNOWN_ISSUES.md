@@ -5,6 +5,15 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] The armor desc's "for 8 s" is the last hand-written copy of a
+  table-adjacent number (cycle 89, B-121 audit) — ARMOR_DURATION (js/summons.js)
+  is the constant; Bone Armor's class-table desc repeats "8 s" by hand. B-121
+  single-sourced the mana costs (skillMana/skillCostText — the eight cast gates
+  and the three display sites read one rule); the duration copy was recorded,
+  not chased (bounded scope — one string, one constant). Same divergence class
+  as B-121: a future armor-duration retune desyncs the displayed text from the
+  cast. The lever is a `duration` field on the skill table + a sibling of
+  skillCostText — a one-place change when the next balance pass touches armor.
 - [low] Deep-floor attrition is MEASURED, not judged (cycle 85, B-115/B-116)
   — the project's first balance-telemetry dataset: depths 5-10 have NO
   potion vendor (the shrine wanders depths 1&4 only, the peddler 2&6

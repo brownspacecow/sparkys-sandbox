@@ -424,6 +424,11 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       cycle's determinism sweep (mrand/mpick confined to cosmetic +
       validated position jitter) and DOM-contract sweep (84/84 static refs
       resolve, no duplicate ids) came back clean.
+      Cycle 89 (B-121/B-122) single-sourced the skill mana costs
+      and the XP curve's base — the balance pass's mana-cost and progression
+      levers are now one-place edits (the B-112 divergence class closed on the
+      cast/display pair the B-116 lever names: "the bolt cost — js/classes.js
+      + its cast gate").
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*

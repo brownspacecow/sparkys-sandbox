@@ -7,9 +7,10 @@
 
 let minions = [];
 
-const SUMMON_MANA = 12;
-const ARMOR_MANA = 20;
-const EXPLOSION_MANA = 14;
+// B-121: the mana costs lived here as module constants — they now read the
+// class table through skillMana() (the one rule; the B-112/B-055 divergence
+// class). ARMOR_DURATION stays: it is a duration, not a cost, and the desc's
+// "for 8 s" copy is recorded as a watch item (KNOWN_ISSUES).
 const ARMOR_DURATION = 8;
 
 function maxMinions() {
@@ -23,6 +24,8 @@ function maxMinions() {
 // ---------- summon skeleton ----------
 function castSummon(aimX, aimY) {
   if (!P.alive) return;
+  const sk = skillOf(GAME.classId, "summon"); // B-121: the mana cost reads the table (B-112 gate shape — unlock 1, inert today)
+  if (!sk || P.level < sk.unlock) { if (sk) UI.toast(sk.name + " unlocks at level " + sk.unlock); return; }
   if (P.summonCd > 0) return;
   const a = Math.atan2(aimY - P.y, aimX - P.x);
   P.faceX = Math.cos(a); P.faceY = Math.sin(a);
@@ -30,8 +33,10 @@ function castSummon(aimX, aimY) {
     UI.toast("Your choir is at full strength (" + maxMinions() + ")");
     return;
   }
-  if (P.mp < SUMMON_MANA) { UI.toast("Not enough mana"); return; }
-  P.mp -= SUMMON_MANA;
+  const v = activeVariant("summon"); // B-019: rune-attuned forms (B-121: hoisted above the cost gate — a pure read)
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.summonCd = 1.2;
   // spawn on a free tile near the player
   let sx = P.x, sy = P.y;
@@ -42,7 +47,7 @@ function castSummon(aimX, aimY) {
       if (!isSolid(GAME.dun, tx, ty)) { sx = tx; sy = ty; break; }
     }
   }
-  spawnMinion(sx, sy, activeVariant("summon")); // B-019: rune-attuned forms
+  spawnMinion(sx, sy, v); // B-019: rune-attuned forms
   AudioEngine.sfx.summon();
   burstParticles(sx, sy, "#d8d2b8", 18, 2.4);
   addText(sx, sy - 0.8, "rise", "#d8d2b8", false);
@@ -281,8 +286,9 @@ function castBoneArmor() {
   const v = activeVariant("armor");
   const ossuary = v && v.id === "ossuary";
   const shroud = v && v.id === "emberShroud";
-  if (P.mp < ARMOR_MANA) { UI.toast("Not enough mana"); return; }
-  P.mp -= ARMOR_MANA;
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
+  P.mp -= cost;
   P.armorCd = 12;
   P.armorT = ARMOR_DURATION;
   P.armorAbsorb = Math.round((25 + P.level * 4) * (ossuary ? 1.6 : 1));
@@ -345,12 +351,13 @@ function castCorpseExplosion() {
     if (d2 < bd) { bd = d2; bi = i; }
   }
   if (bi < 0) { UI.toast("No corpse in range"); return; }
-  if (P.mp < EXPLOSION_MANA) { UI.toast("Not enough mana"); return; }
-  const v = activeVariant("explosion"); // B-019: rune-attuned forms
+  const v = activeVariant("explosion"); // B-019: rune-attuned forms (B-121: hoisted above the cost gate — a pure read)
+  const cost = skillMana(sk, v); // B-121: the table is the one rule
+  if (P.mp < cost) { UI.toast("Not enough mana"); return; }
   const shatter = v && v.id === "shatterBlast";
   const c = corpses[bi];
   corpses.splice(bi, 1);
-  P.mp -= EXPLOSION_MANA;
+  P.mp -= cost;
   P.explCd = 3;
   const dmg = Math.round((10 + P.level * 2.5 + GAME.depth * 1.5) * (shatter ? 1.5 : 1));
   corpseBlastAt(c.x, c.y, dmg, true);

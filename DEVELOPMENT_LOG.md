@@ -9418,3 +9418,154 @@ cycles 67/83/86/87; native tooltips: cycle 88) — a future instruction surface
 user-facing text should be checked against the pointer:coarse rule at authoring
 time. Standing next-evidence sources: real-device feedback, human playtest
 sessions, and real-run ledger data accumulating through B-117's fields.
+
+---
+
+## Cycle 89 — 2026-12-16 — B-121 + B-122: the skill mana costs and the XP curve's base become single-source — the divergence pair the B-116 balance lever points at is now a one-place edit; the listener/timer + declaration-collision sweeps come back clean
+
+**Changed:**
+- **B-121 implemented (js/classes.js, js/world.js, js/summons.js, js/ui.js):**
+  `skillMana(sk, v)` + `skillCostText(sk)` in classes.js are the one rule for
+  skill mana costs. Every skill that charges mana carries a `mana` field
+  (bolt 8 / nova 16 / summon 12 / armor 20 / explosion 14 / shot 0 / volley 10
+  / windstep 6 / impale 14; the four cost-bearing variants carry their own —
+  scatter 8, pierce 8, emberwrap 16, pyre 22). The eight cast gates CHARGE the
+  table (the literals 8/10/6/14 in world.js, the ternary `pyre ? 22 : 16` in
+  castNova, and the SUMMON_MANA/ARMOR_MANA/EXPLOSION_MANA constants in
+  summons.js — deleted — all read `skillMana` now; a variant's own mana
+  overrides when present, the skill's otherwise). The three display sites
+  (syncSkillBadge's two titles, renderClassControls) DISPLAY the table through
+  `skillCostText` — the hand-written "· N mana" desc suffixes are gone, the
+  generated suffixes byte-identical (33/33 A/B). Melee skills (strike, rend)
+  carry no mana field: no cost concept, no suffix. Duskshot's arrow is
+  mana: 0 — "no mana" is identity, zero renders as its own text. The
+  activeVariant() hoists above the cost gates are pure-read moves (verified
+  pure: weaponRunes + level gate, no side effects — the attunement toasts
+  live in recalcStats' diff, untouched). castSummon gains the B-112 gate shape
+  (unlock 1 — inert today) so the mana read has its sk; the choir-cap check
+  keeps its slot before the mana check. castCorpseExplosion keeps the
+  corpse-range check before the mana gate.
+- **B-122 implemented (js/world.js, js/main.js):** `XP_BASE = 40` — the XP
+  curve's base threshold was hardcoded three times (the P initializer, the
+  gainXp curve, newRun's level-1 reset). All three read the constant now.
+- No other game code touched. index.html untouched.
+
+**Why:**
+- The backlog's actionable queue stayed empty (recorded cycles 82-88) and the
+  standing guidance forbids manufacturing scope — so the cycle ran two
+  systematic sweeps of surfaces the companion practice had never covered
+  (the listener/timer lifecycles; the named-constant literal drift), which is
+  where B-121/B-122 surfaced.
+- The constant-drift sweep walked every named literal constant against its
+  occurrences in other files. Most hits were small-integer false positives
+  (PICKUP_RANGE/INV_MAX/GROUND_CLICK_R/CROWN_STEP triaged clean — single
+  rules, unrelated literals elsewhere), but the mana costs were a real
+  divergence pair: every cost lived TWICE — as a literal/constant inside the
+  cast function (the enforcement) and as hand-written "· N mana" text inside
+  the desc (the display feeding the skill-bar tooltips and the menu controls
+  card). Neither read the other; a future edit to one silently desynced the
+  other — the B-055/B-112 class. The project's OWN recorded lever names the
+  pair: KNOWN_ISSUES B-116 lists "the bolt cost (js/classes.js + its cast
+  gate)" among the recorded levers for the deep-floor potion economy — the
+  next balance pass is exactly the edit that would desync it, and the v1.0
+  pillar (balance via death telemetry) makes that pass imminent. B-121 makes
+  it a one-place edit.
+- The XP_BASE triple (B-122) is the same class on the progression curve: the
+  balance pass that reshapes progression edits the curve's base in one place
+  instead of desyncing newRun's level-1 threshold from the curve (a desync
+  there silently mis-prices the FIRST level-up — the one every new run sees).
+- Judgment: ARMOR_DURATION stays a constant — it is a duration, not a cost —
+  but its desc copy ("absorbing plate for 8 s") is the same class and recorded
+  as a watch item (KNOWN_ISSUES) rather than expanding this cycle's scope.
+- Judgment: the menu controls-card + skill-bar titles keep the kbd lines and
+  the variant attunement notes untouched — only the mana suffix moved to the
+  generated rule (the cycle-87/88 reference-screen judgment extends).
+
+**Results:**
+- A/B probe (node vm, git-show true A/B): **240/240 pass** —
+  - Byte-identity: every skill + variant desc (33 entries: 11 skills + 22
+    variants) — HEAD's authored text === WT's stripped desc + generated
+    suffix, byte for byte; every non-desc field (name/glyph/key/unlock/cd/
+    rune) unchanged; entry count exact.
+  - Enforcement equivalence: all nine HEAD costs (the four world.js literals,
+    the nova ternary's 16/22, the three summons.js constants — regex-extracted
+    from HEAD) === the WT table's mana values.
+  - Invariant: every cast skill carries a mana field; melee carry none;
+    shot is exactly 0.
+  - skillMana resolution: base / variant override (pyre 22) / explicit variant
+    (emberwrap 16) / variant-without-mana falls back to parent (12) / null-sk
+    safe / no-cost skill null.
+  - skillCostText contract: 8 / 0 / null / null-sk.
+  - XP_BASE: one definition (= 40), curve + P literal + newRun all read it,
+    no stray literals left; HEAD's bases were 40 (the values match — pure
+    divergence prevention, the B-112 pattern).
+- Live probes (localhost server, window-error hook empty throughout):
+  - Menu controls card byte-exact (Strike no suffix / Bolt "· 8 mana" /
+    Nova "· 16 mana").
+  - Skill-bar titles across ALL THREE classes byte-exact (ember 3, bone 4 —
+    Rend no suffix, ranger 4 — "· no mana" on the arrow).
+  - Live charge math, synchronous exact deltas: ember bolt 8.00 / nova 16.00;
+    bone summon 12.00 (minion spawned) / armor 20.00 (armorT 8 =
+    ARMOR_DURATION) / explosion 14.00 (injected corpse); ranger volley 10.00
+    / windstep 6.00 / impale 14.00. Refusal paths clean (mp < cost: no charge,
+    no projectile; the level-1 probe incidentally re-proved the B-112 gates —
+    bolt/nova refuse below their unlock with no side effect).
+  - A full run played after the changes (playing, depth 1, xpNeed 40 via the
+    newRun XP_BASE path), 0 errors, screenshot vision-clean.
+- Listener/timer lifecycle sweep — CLEAN (recorded so it is not re-reviewed):
+  - Every addEventListener site (44 across js/ + index.html's inline script)
+    installs ONCE at init (UI.init, core input, Render resize, audio's
+    one-shot installRecovery, the B-120 matchMedia listener) — zero
+    removeEventListener sites, and none needed: no listener is installed
+    per-run or per-render. The per-node tooltip listeners (attachTooltip)
+    die with their nodes on the innerHTML re-render (the B-078 surface).
+  - Timer lifecycles: the banner timer clears before reassignment
+    (clearTimeout(this._bannerTO)); the toast timers are fire-and-forget
+    removals (orphans no-op on detached nodes; the >4 cap bounds the DOM);
+    the B-113 hold timer has its holdCancel clears; the audio bell/ambient
+    timers are self-rescheduling systems cycle 57 audited.
+  - The death/victory overlay timers (1 s / 1.4 s delayed showDeath/
+    showVictory) are race-safe by construction: the state is "dead"/
+    "victory" for the window, handleGlobalKeys does not run in those states
+    (main.js:664's state gate), frame() discards every click outside
+    "playing" (B-050), and pauseGame/toggleMap/toggleInventory are all
+    state-guarded — nothing can change the state or the screen inside the
+    window. quitToMenu is unreachable from "dead" (its button lives on the
+    pause screen, reachable only from "playing").
+  - Ambient lifecycle: stopAmbient at death/victory/quit, setZone at
+    loadDepth — the promotion rebirth rides loadDepth. Clean.
+- Cross-file declaration-collision sweep — CLEAN: 321 top-level names across
+  17 files (the shared global scope of a no-build-step codebase), ZERO
+  collisions. The one dynamic id construction ("sk-" + skill id) re-verified
+  consistent.
+- node --check 18/18 clean. Standing gate sequence 3/3 PASS on the fix build
+  (stock baseline — the emberfall.* keys cleared at the sequence start per
+  the protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 34.8 wall-s,
+    errorCount 0, warns [] (no stall warns), maxCrowns 3 / maxClears 3 (the
+    promotion ladder walked), 3 organic deaths, peddlerVisits 1 /
+    shrineVisits 3, elemHitsTaken 93, buys 4, storageRestored true, audio ok.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 0 errors, warns [],
+    tier normal booted straight through gate A's residue (the B-102
+    isolation intact), peddlerVisits 1 / shrineVisits 1, elemHitsTaken 2,
+    storageRestored true.
+  - Gate C (defaults, 30 min): 108,000 steps, 173.4 wall-s, errorCount 0,
+    22 descents, depth 10, 2 organic NG+ promotions (torment @799 s,
+    hell @1,525 s — the recorded non-stall info lines, the only warns),
+    peddlerVisits 5 / gambles 5 / shrineVisits 6, elemHitsTaken 173 /
+    resDrops 2 / maxRes 47, gearPicks 13 / identifies 11 / sockets 7 /
+    equips 31 / buys 13 / salvages 1, storageRestored true, audio ok — every
+    standing criterion green. The table-reading cast paths ran the whole
+    sweep (every cast the bot makes now charges through skillMana).
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116 (deep-floor potion economy) and B-099 (monster resists)
+wait on the human-signal balance pass — and B-121 just made that pass's
+mana-cost levers (the bolt cost et al.) one-place edits, with the XP curve's
+base likewise single-sourced (B-122); B-031 (per-champion inspect) and
+B-023b (set pity) wait on playtest signal; B-020/B-063 wait on hardware.
+New watch item: the armor desc's "for 8 s" is the last hand-written copy of a
+table-adjacent number (ARMOR_DURATION) — the same class, recorded not chased
+(bounded scope). Standing next-evidence sources: real-device feedback, human
+playtest sessions, and real-run ledger data accumulating through B-117's
+fields.
