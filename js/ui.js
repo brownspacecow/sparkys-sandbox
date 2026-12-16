@@ -254,11 +254,15 @@ const UI = {
       "Deepest descent: <b>" + (b.depth || "—") + "</b> &nbsp;·&nbsp; Most gold: <b>" + (b.gold || "—") +
       "</b> &nbsp;·&nbsp; Runs: <b>" + (b.runs || 0) + "</b>" +
       (b.kings ? " &nbsp;·&nbsp; Kings felled: <b>" + b.kings + "</b>" : ""); // B-005
-    // B-011: the ledger digest — the balance report's player-facing face
+    // B-011: the ledger digest — the balance report's player-facing face.
+    // B-131: the kings count rides ledgerKings (via the report's kings
+    // field) — the old "N wins" read the outcome-victory counter, dead since
+    // B-037 (promotions replaced the victory); a player who felled kings and
+    // died saw "0 wins" — the menu and the chronicle now tell the same truth.
     if (this.el.menuLedger) {
       const r = telemetryReport();
       this.el.menuLedger.textContent = r.n >= 1
-        ? "ledger — " + r.n + " run" + (r.n === 1 ? "" : "s") + " · " + r.wins + " win" + (r.wins === 1 ? "" : "s") +
+        ? "ledger — " + r.n + " run" + (r.n === 1 ? "" : "s") + " · " + r.kings + " king" + (r.kings === 1 ? "" : "s") + " felled" +
           " · avg depth " + r.avgDepth + (r.topKiller ? " · slain most by " + r.topKiller[0] : "")
         : "";
     }

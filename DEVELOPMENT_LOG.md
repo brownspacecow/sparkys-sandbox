@@ -10391,3 +10391,152 @@ effects; B-020/B-063 wait on hardware. The ledger instrument is now
 tamper-complete at BOTH levels (elements — B-109 — and fields — B-129), so
 the next human-run ledger + gate data starts from a read path that cannot
 be poisoned by a corrupt record.
+
+---
+
+## Cycle 96 — 2026-12-16 — B-130 + B-131: the codex/chronicle cluster's companion practice — the "six fixed fates" prose meets its nine-uniques table, and the ledger's dead wins counter retires (the B-059 dead-feeder class on the two player-facing read sites B-059 missed)
+
+**Changed:**
+- **B-130 (js/codex.js):** the Uniques section's prose "Six fixed fates — one
+  for every kind of greed" is now derived from the live table: `UNIQUES.length`
+  fixed fates across `Object.keys(slotCounts).length` kinds of greed, with the
+  per-slot multiplicity derived too ("some kinds wear up to N names" when any
+  slot carries more than one). The stale comment ("a collection of six") went
+  with it.
+- **B-131 (js/telemetry.js + js/chronicle.js + js/ui.js):** `ledgerKings(log)`
+  is the new one rule — kings felled = Σ `clears` (B-060) + one per LEGACY
+  victory record (pre-B-037 era); it rides `telemetryReport`'s return as a
+  new additive `kings` field, and BOTH player-facing read sites now read it:
+  the chronicle summary's "N kings felled" line and the menu ledger line
+  (formerly "N wins"). The console balance digest's `wins` text/count stays
+  untouched (recorded judgment below).
+
+**Why:**
+- The cycle's audit was the companion practice on the codex/chronicle
+  cluster — the reference screens the cycle-49/75 audits touched, but the
+  B-098/B-037-era changes since then had never been swept against their
+  prose. Two real warts surfaced, both of the project's own recorded classes:
+- **B-130 is the B-054/B-121 stale-prose class, in its most direct form.**
+  B-098 (cycle 71) added three elemental chase uniques (The Last Furnace,
+  The Frozen Hour, Eye of the Tempest) to the six original slot uniques —
+  nine now. The codex's section HEADER derives the count ("0 / 9" on a fresh
+  bestiary) while the paragraph right under it still read "Six fixed fates"
+  — the stale line sat directly beneath the live counter contradicting it.
+  The codex header's own promise ("every number and name here is rendered
+  from the LIVE game tables … so the codex can never drift from the game it
+  describes") was violated by exactly this line. The cycle-75 companion
+  practice reviewed the elements section B-105 added and did not re-sweep
+  the pre-existing sections — the gap this cycle closed.
+- **B-131 is the B-059 dead-feeder class on the two sites B-059 missed.**
+  B-037 made `logRunEnd("victory")` unreachable (the King's fall promotes;
+  `GAME.onVictory` is documented UNREACHABLE in main.js), so a count read
+  from `outcome === "victory"` can never move again for any record the game
+  can still write. B-059 (cycle 51) fixed the HOF Swiftest King card's
+  feeder (promotions now fold a feat record) — but the chronicle summary's
+  "N kings felled" and the menu ledger line's "N wins" were missed: a player
+  who felled two kings via promotion and then died saw "0 kings felled" /
+  "0 wins" — the menu and the chronicle contradicting the per-row ×N-kings
+  chip (B-060) that rides the SAME records. The feeders exist: `clears` on
+  every B-060-era record, and legacy victory records (pre-B-037 ledgers
+  still inside the 60-run window) each count one king.
+
+**Results:**
+- HEAD reproduction first (the standing discipline), on the local server
+  with a synthetic mixed-era ledger (legacy victory + clears=2 + clears=1 +
+  plain daily death):
+  - codex: header "The Uniques 0 / 9" + paragraph "Six fixed fates — one for
+    every kind of greed." — the contradiction, live;
+  - menu line: "ledger — 4 runs · 1 win · avg depth 7.3 · slain most by Husk"
+    — the three promotion kings invisible, only the legacy victory counted;
+  - chronicle summary: "the ledger remembers the last 4 runs · 1 king felled ·
+    1 daily descent" — same dead feeder.
+- node --check 18/18 clean.
+- WT flip (cache-disabled reload — the cycle-95 methodology note proved
+  load-bearing again: the first reload served the OLD telemetry.js, caught
+  by the `typeof ledgerKings` symbol check before any behavior read):
+  - menu line: "ledger — 4 runs · 4 kings felled · avg depth 7.3 · slain
+    most by Husk" ✓ (1+2+1, the legacy victory counted once);
+  - chronicle summary: "…4 kings felled · 1 daily descent" ✓;
+  - codex: "9 fixed fates across 6 kinds of greed — some kinds wear up to 2
+    names." under the header's "0 / 9" — the contradiction gone, every number
+    table-derived ✓; all nine unique rows still render ✓;
+  - ledgerKings unit probes 5/5 exact against hand computation: empty → 0,
+    legacy victory → 1, clears-only → 3, mixed-era → 4, no-clears-field era
+    record → 0 (honest about its sample);
+  - the chronicle's per-row end column KEEPS the legacy "👑 The King falls"
+    branch (a pre-B-037 victory record in the window still reads honestly —
+    era-honesty preserved, nothing reinterpreted).
+- Normal-page regression green: empty ledger → menu line empty + chronicle
+  "no run has ended yet"; a REAL run through the real Descend button →
+  forced death through the real hurtPlayer funnel → death screen → Rise
+  Again → the REAL record renders "ledger — 1 run · 0 kings felled · avg
+  depth 1.0 · slain most by Cinder Imp" (0 is the honest read for a depth-1
+  death); the codex pause-path opens, its back button returns to the frozen
+  `paused` state (the B-028 contract); 0 errors; screenshot vision-clean.
+- Standing gate sequence (stock baseline — emberfall.* keys cleared at the
+  sequence start per the cycle-76/77 protocol):
+  - Gate A (?soak=1&promote=3&minutes=8): 28,800 steps, 33.0 wall-s, 0
+    errors, warns [], maxCrowns 3 / maxClears 3, 3 organic deaths, pv/g/sv
+    1/1/3, elemHitsTaken 96, storageRestored true. PASS.
+  - Gate B (?soak=1&daily=1&minutes=4): 14,401 steps, 15.8 wall-s, 0 errors,
+    warns [], tier normal booted through gate A's residue (B-102 isolation
+    intact), pv/g/sv 1/1/1, storageRestored true. PASS.
+  - Gate C (defaults, 30 min): 108,000 steps, 169.4 wall-s, 0 errors, the
+    one warn the recorded non-stall NG+ info line (promotion — tier hell,
+    clears 2 @1457 s — the normal signature), depth 10, 22 descents, 1
+    organic promotion, pv/g/sv 5/5/6, gambles 5, resDrops 4 / maxRes 30
+    (the B-128-complete res-path criterion), gearPicks 7 / identifies 5 /
+    sockets 8 / equips 32, storageRestored true. PASS.
+  - Death sweep (?soak=1&die=1&promote=1&minutes=8 — the B-111 rule: this
+    cycle touches ledger read paths, so it runs alongside): 28,800 steps,
+    31.6 wall-s, 0 errors, warns [], 14 runs finished, 14 forced deaths
+    through the real hurtPlayer funnel, the promotion ladder walked ACROSS
+    deaths (maxCrowns 1), storageRestored true — every one of the 14
+    logRunEnd writes rode the modified telemetryReport (new kings field)
+    clean. PASS.
+  - The sequence is 4/4. The soak harness has zero coupling to the changed
+    surfaces (its own report(); verified by grep), and gate A's 3 finished
+    runs exercised the new report field organically.
+
+**Judgments recorded:**
+- The console balance digest's `wins` count and text are NOT changed: the
+  report is the developer-facing B-116/B-099 instrument, and "wins" there
+  means "ledger records that ended in victory" — still a coherent,
+  era-honest concept over legacy/synthetic records, and the balance pass
+  reads the raw fields (including `clears`), not the digest text. The
+  additive `kings` field gives any future consumer the honest count without
+  redefining the old one.
+- The era-gap honesty: records from the B-037..B-060 window carry no clears
+  field, so kings felled in that window are uncountable — the count is
+  honest about its sample (the B-117 convention) and self-heals as the
+  60-run window rolls. No reader gates a line on clears presence here
+  because the lines already existed pre-B-060 and the per-row chip (B-060)
+  set the precedent: absent field = contributes zero, not "unknown".
+- The codex line derives the slot multiplicity instead of hardcoding "two":
+  a future unique that triples a slot's names would read "up to 3" with no
+  edit — the header's promise, applied to the last hand-written number in
+  the section.
+- The HOF store shape gap (cycle 95's recorded KNOWN_ISSUES low) stays
+  recorded and unchased — this cycle's audit re-confirmed it is the only
+  remaining unguarded read surface, and the lever stands.
+- Cluster audit completeness (recorded so it is not re-reviewed): every
+  remaining codex claim was verified against the live tables this cycle —
+  rarity affix counts (rollItem: magic 1–2, rare 3–4, unique + bonus at
+  depth ≥ 4 ✓), champion affix counts (depth ≥ 4 ? 2 : 1 ✓), stoneskin ×1.9
+  / swift ×1.32 / burn linger 1.4 s ✓, the imp's Normal-fire chip
+  (elemFracFor's max(f, 0.25) ✓ — the codex's "even on Normal" claim is
+  TRUE), the tier elem shares (45%/75% from TIERS ✓), the 75% resist cap
+  (recalcStats ✓), the 35% warden floor (wardenFrac ✓), the per-Clock elem
+  lean (+0.05 ✓), the zone bands (zoneName ✓), the number tints (hitTint ✓),
+  the socket-identify-first rule (socketRuneOnItem ✓), the promotion prose
+  (B-054 ✓). The chronicle's chips (daily/tier/kings) and the HOF card
+  feeders (B-059 promotion feat ✓) re-verified. The cluster is
+  review-clean on top of B-130/B-131.
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116/B-099 wait on the human-signal balance pass (the ledger
+now carries an honest kings count for the next pass to read), B-031/B-023b
+wait on playtest signal, B-127 waits on a balance pass that retunes variant
+effects, B-020/B-063 wait on hardware. The reference screens now agree with
+every table they describe, and the ledger's player-facing counts are alive
+again — the next human-run ledger + gate data reads honestly end to end.

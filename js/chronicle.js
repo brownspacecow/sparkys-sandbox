@@ -140,11 +140,15 @@ function renderChronicle() {
     return;
   }
 
-  // summary — the ledger window's counts (labelled as recent: the window rolls)
-  const wins = log.filter((r) => r.outcome === "victory").length;
+  // summary — the ledger window's counts (labelled as recent: the window rolls).
+  // B-131: the kings count rides ledgerKings (telemetry.js) — the
+  // outcome-victory feeder died at B-037 (promotions replaced the victory),
+  // so the summary's "kings felled" read a counter that could never move
+  // again; clears (B-060) + legacy victory records are the honest feeders.
+  const kings = ledgerKings(log);
   const dailies = log.filter((r) => r.mode === "daily").length;
   html += '<div id="chronicle-summary">the ledger remembers the last ' + log.length + " run" + (log.length === 1 ? "" : "s") +
-    " · " + wins + " king" + (wins === 1 ? "" : "s") + " felled · " + dailies + " daily descent" + (dailies === 1 ? "" : "s") + "</div>";
+    " · " + kings + " king" + (kings === 1 ? "" : "s") + " felled · " + dailies + " daily descent" + (dailies === 1 ? "" : "s") + "</div>";
 
   // recent runs — newest first
   const rows = log.slice(-CHRON_RECENT).reverse();

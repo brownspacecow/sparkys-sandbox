@@ -115,12 +115,22 @@ function renderCodex() {
   h += '<div class="cx-p">Anything beyond common drops <b>unidentified</b> — click it with a scroll of ' +
     "identification read to reveal its stats. Gear can carry sockets (◊): seat runes into them (below).</div>";
 
-  // ---------- the uniques (B-029: a collection of six) ----------
+  // ---------- the uniques (B-029: faced-or-not) ----------
   // Names, slots and flavors all come from the UNIQUES table; the mark
   // keys on the name (identifyItem stamps exactly what the table holds).
+  // B-130: the count line derives from the table too — the "six fixed
+  // fates" prose went stale the moment B-098 added three elemental chase
+  // uniques (nine now), and the stale line sat right under the section
+  // header's own live "0 / 9" counter contradicting it (the header's
+  // promise: every number rendered from the live tables).
   h += cxHead("The Uniques", bestiaryProgress("uniques", UNIQUES.map((u) => u.n)), UNIQUES.length);
-  h += '<div class="cx-p">Six fixed fates — one for every kind of greed. They fall under their base type ' +
-    "until a scroll reads the name.</div>";
+  const uSlotCounts = {};
+  for (const u of UNIQUES) uSlotCounts[u.slot] = (uSlotCounts[u.slot] || 0) + 1;
+  const uSlotKinds = Object.keys(uSlotCounts).length;
+  const uMaxPerSlot = Math.max(...Object.values(uSlotCounts));
+  h += '<div class="cx-p">' + UNIQUES.length + " fixed fates across " + uSlotKinds + " kinds of greed" +
+    (uMaxPerSlot > 1 ? " — some kinds wear up to " + uMaxPerSlot + " names" : "") +
+    ". They fall under their base type until a scroll reads the name.</div>";
   for (const u of UNIQUES) {
     h += '<div class="cx-row"><span class="cx-glyph" style="color:' + RARITY_COLOR.unique + '">◆</span>' +
       '<span class="cx-name" style="color:' + RARITY_COLOR.unique + '">' + u.n + "</span>" +

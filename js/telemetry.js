@@ -60,6 +60,23 @@ function loadRunLog() {
   } catch (e) { return []; }
 }
 
+// The ledger's honest "kings felled" count — one rule, the chronicle summary
+// and the menu ledger line both read it (B-131). The outcome-victory feeder
+// DIED at B-037 (the King's fall promotes; logRunEnd("victory") is
+// unreachable), so a count read from `outcome === "victory"` is dead for
+// every record the game can still write — the B-059 dead-feeder class on the
+// player-facing read sites (B-059 fixed the HOF card; these two lines were
+// missed). Kings felled live on the records now: `clears` (B-060) counts the
+// promotions a run felled before it ended, and a LEGACY victory record
+// (pre-B-037) counts one king each — both eras, one sum. The two terms never
+// double-count a record (a clears-bearing record's outcome can no longer be
+// victory; a victory record predates the clears field). Records from the
+// B-037..B-060 era carry no clears field: the count is honest about its
+// sample (the B-117 convention) and self-heals as the 60-run window rolls.
+function ledgerKings(log) {
+  return log.reduce((a, r) => a + (r.clears || 0) + (r.outcome === "victory" ? 1 : 0), 0);
+}
+
 // Describe a finished run's cause of death from (how, source entity).
 // `how` is "hit" (a blow landed) or "burn" (a DoT ticked out); src is the
 // monster object when known (null for e.g. an unattributed ember-rain drop).
@@ -147,7 +164,7 @@ function logRunEnd(outcome, cause) {
 function telemetryReport() {
   const log = loadRunLog();
   const n = log.length;
-  if (!n) return { n: 0, wins: 0, deaths: 0, avgDepth: "—", topKiller: null, text: "no runs logged yet", byClass: {}, topKillers: [], depthHist: {}, attrition: null };
+  if (!n) return { n: 0, wins: 0, kings: 0, deaths: 0, avgDepth: "—", topKiller: null, text: "no runs logged yet", byClass: {}, topKillers: [], depthHist: {}, attrition: null };
   const wins = log.filter((r) => r.outcome === "victory").length;
   const deaths = log.filter((r) => r.outcome !== "victory");
   const dailies = log.filter((r) => r.mode === "daily").length; // B-012
@@ -211,7 +228,8 @@ function telemetryReport() {
       attrition.avgDmgTaken + " dmg taken · avg mana floor " + attrition.avgMpFloorPct + "%";
   }
   return {
-    n, wins, deaths: deaths.length, dailies, text, byClass,
+    n, wins, kings: ledgerKings(log), // B-131: kings ride ledgerKings; `wins` stays as the era-honest victory count (the balance digest's concept — the console text keeps it)
+    deaths: deaths.length, dailies, text, byClass,
     topKillers: killers, depthHist, attrition,
     avgDepth: (log.reduce((s, r) => s + r.depth, 0) / n).toFixed(1),
     topKiller: killers.length ? killers[0] : null,
@@ -219,6 +237,6 @@ function telemetryReport() {
 }
 
 window.EmberfallTelemetry = {
-  loadRunLog, logRunEnd, describeCause, telemetryReport,
+  loadRunLog, logRunEnd, describeCause, telemetryReport, ledgerKings,
   report: () => { const r = telemetryReport(); console.log(r.text); return r; },
 };

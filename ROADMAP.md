@@ -467,7 +467,15 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       (runRecord, the B-109 rule completed), so the balance instrument's
       read path cannot be poisoned by a corrupt record; gate sequence 4/4
       including the B-111 death sweep (14 forced deaths, every logRunEnd
-      write rode the new filter).
+      write rode the new filter). Cycle 96 (B-130/B-131) ran the companion
+      practice on the codex/chronicle cluster — the stale "Six fixed
+      fates" prose now derives from the nine-uniques table (the line sat
+      under its own "0 / 9" header counter contradicting it), and the
+      ledger's dead wins counter retired: ledgerKings (Σ clears + legacy
+      victories) now feeds BOTH player-facing king counts (the chronicle
+      summary + the menu line — the B-059 dead-feeder class on the two
+      sites B-059 missed); every other codex claim audited clean against
+      the live tables; gate sequence 4/4 with the death sweep.
       Remaining: the balance pass itself
       once real-run attrition data accumulates (the B-116/B-099 gates), audio
       sign-off (human ears), touch tuning from real-device feedback.)*
