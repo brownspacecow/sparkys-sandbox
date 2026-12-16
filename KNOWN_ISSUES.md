@@ -22,7 +22,14 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   vendor beat (the NPC placement block in js/main.js), a depth-scaled
   potion rate (dropLoot, js/world.js), the mana-regen constant (js/world.js
   updatePlayer), the bolt cost (js/classes.js + its cast gate). Full
-  numbers + method: DEVELOPMENT_LOG cycle 85.
+  numbers + method: DEVELOPMENT_LOG cycle 85. Cycle-86 addendum (B-117):
+  the in-game ledger now accumulates the attrition data itself — every
+  finished run records potions drunk/found/bought, dmgTaken (both damage
+  paths — blow + burn DoT) and the mana floor, and the balance report
+  carries the aggregate (gated on records that carry the fields) — so
+  real runs feed the future pass directly instead of the dataset being
+  rebuilt from constants each time. The entry stays open for the HUMAN
+  tuning signal; B-117 moved no rate, cost, or chance.
 - [low] A Duskshot arrow carrying GEAR fire damage tints silver, not orange
   (cycle 75, B-104 audit) — the arrow projectile carries `fire: false`
   (identity: ranger arrows never burn) and the gear's fire rolls ride
@@ -310,6 +317,25 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   risk if a future environment lacks emoji fonts.
 
 ## Resolved
+
+- [low] **The pack's persistent hint taught "Right-click: drop" on phones —
+  a phantom instruction the touch player could not execute** (found + fixed
+  cycle 86, B-118, by the cycle's audit). The B-091 class (phantom
+  mouse/key hints on touch devices — cycle 67 fixed the skill/belt key
+  hints) had one survivor: the inventory panel's persistent hint line.
+  B-113 (cycle 83) added the touch drop gesture and its one-shot hint, but
+  the persistent line stayed mouse-only — so after the one-shot spent, a
+  phone's only persistent drop instruction was one no phone can perform.
+  Fix: the drop segment follows the pointer that CAN drop — "Right-click:
+  drop" on fine pointers, "Hold: drop" on pointer:coarse (the recorded
+  B-091/B-113 from-first-frame signal; updateInv is event-driven, so the
+  per-open matchMedia read is no hotter than the panel's own renders).
+  Teaching the working gesture beats hiding the segment: the B-113
+  one-shot hint and the persistent line now teach the same truth.
+  Verified: live — fine pointer reads "Right-click: drop"; CDP touch
+  emulation flips pointer:coarse and the line flips to "Hold: drop"; every
+  other hint segment untouched; restoring the emulation restores the fine
+  text exactly. See DEVELOPMENT_LOG cycle 86.
 
 - [low] **The shrine/peddler's 46px click radius preceded the monster hit-test — a
   monster standing next to an NPC could steal attack clicks and open the panel

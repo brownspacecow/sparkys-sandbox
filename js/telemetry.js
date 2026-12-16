@@ -83,6 +83,20 @@ function logRunEnd(outcome, cause) {
     killer: c.label,
     killerBase: c.base,
     variants: activeVariantLoadout(),
+    // B-117: the per-run attrition economy — the v1.0 pillar's "balance via
+    // death telemetry" instrument, the in-game accumulation side of the
+    // cycle-85 dataset (which was built from constants + playtest records).
+    // found ≠ bought: the walk-over drop supply and the shrine's gold→potion
+    // conversion (B-116's subject) count separately. Pre-B-117 records carry
+    // none of these fields — every reader guards (the B-109 convention).
+    potsDrunkHp: P.potsDrunkHp || 0,
+    potsDrunkMp: P.potsDrunkMp || 0,
+    potsFoundHp: P.potsFoundHp || 0,
+    potsFoundMp: P.potsFoundMp || 0,
+    potsBoughtHp: P.potsBoughtHp || 0,
+    potsBoughtMp: P.potsBoughtMp || 0,
+    dmgTaken: Math.round(P.dmgTaken || 0),
+    mpFloorPct: Math.round((typeof P.mpFloorPct === "number" ? P.mpFloorPct : 1) * 100),
   };
   const log = loadRunLog();
   log.push(rec);
@@ -104,7 +118,7 @@ function logRunEnd(outcome, cause) {
 function telemetryReport() {
   const log = loadRunLog();
   const n = log.length;
-  if (!n) return { n: 0, wins: 0, deaths: 0, avgDepth: "—", topKiller: null, text: "no runs logged yet", byClass: {}, topKillers: [], depthHist: {} };
+  if (!n) return { n: 0, wins: 0, deaths: 0, avgDepth: "—", topKiller: null, text: "no runs logged yet", byClass: {}, topKillers: [], depthHist: {}, attrition: null };
   const wins = log.filter((r) => r.outcome === "victory").length;
   const deaths = log.filter((r) => r.outcome !== "victory");
   const dailies = log.filter((r) => r.mode === "daily").length; // B-012
@@ -144,9 +158,32 @@ function telemetryReport() {
   text += "\nper run avg: lvl " + avg((r) => r.level).toFixed(1) +
     " · " + avg((r) => r.kills).toFixed(0) + " kills · " + avg((r) => r.gold).toFixed(0) + " gold · " +
     Math.floor(avgT / 60) + "m" + String(avgT % 60).padStart(2, "0") + "s";
+  // B-117: the attrition line — rendered ONLY when at least one record carries
+  // the fields (a pre-B-117 ledger must not read as "0 damage taken"; the
+  // B-109 convention, extended to missing fields). Averages ride the recorded
+  // runs only, so a mixed ledger's numbers stay honest about their sample.
+  const attr = log.filter((r) => typeof r.dmgTaken === "number");
+  let attrition = null;
+  if (attr.length) {
+    const an = attr.length;
+    const asum = (f) => attr.reduce((s, r) => s + (r[f] || 0), 0);
+    attrition = {
+      runs: an,
+      drunkHp: asum("potsDrunkHp"), drunkMp: asum("potsDrunkMp"),
+      foundHp: asum("potsFoundHp"), foundMp: asum("potsFoundMp"),
+      boughtHp: asum("potsBoughtHp"), boughtMp: asum("potsBoughtMp"),
+      avgDmgTaken: Math.round(asum("dmgTaken") / an),
+      avgMpFloorPct: Math.round(asum("mpFloorPct") / an),
+    };
+    text += "\nattrition (" + an + " recorded run" + (an === 1 ? "" : "s") + "): avg " +
+      (attrition.drunkHp / an).toFixed(1) + " hp + " + (attrition.drunkMp / an).toFixed(1) +
+      " mp potions drunk · " + attrition.foundHp + " hp / " + attrition.foundMp + " mp found · " +
+      attrition.boughtHp + " hp / " + attrition.boughtMp + " mp bought · avg " +
+      attrition.avgDmgTaken + " dmg taken · avg mana floor " + attrition.avgMpFloorPct + "%";
+  }
   return {
     n, wins, deaths: deaths.length, dailies, text, byClass,
-    topKillers: killers, depthHist,
+    topKillers: killers, depthHist, attrition,
     avgDepth: (log.reduce((s, r) => s + r.depth, 0) / n).toFixed(1),
     topKiller: killers.length ? killers[0] : null,
   };

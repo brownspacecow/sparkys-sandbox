@@ -471,7 +471,16 @@ const UI = {
       "<div><span>Fire resist</span><b" + (s.resFire > 0 ? ' style="color:#ff9a4d"' : "") + ">" + s.resFire + "%</b></div>" +
       "<div><span>Frost resist</span><b" + (s.resFrost > 0 ? ' style="color:#9fd8ff"' : "") + ">" + s.resFrost + "%</b></div>" +
       "<div><span>Shock resist</span><b" + (s.resShock > 0 ? ' style="color:#ffe14d"' : "") + ">" + s.resShock + "%</b></div>" +
-      "<div class='inv-hint'>Click item: identify (scroll) / equip · With a rune in hand: click gear to socket · Right-click: drop · Scrolls: " + P.scrolls + "</div>";
+      // B-118: the drop segment follows the pointer that CAN drop — "Right-click"
+      // is a phantom instruction on a phone (the B-091 class), and B-113's hold
+      // gesture is the touch answer: the one-shot hint teaches it on the first
+      // pack open, and this persistent line keeps teaching it after that.
+      // pointer:coarse is the same from-first-frame signal B-113/B-091 use;
+      // updateInv is event-driven, so the per-open read is no hotter than the
+      // panel's own renders.
+      "<div class='inv-hint'>Click item: identify (scroll) / equip · With a rune in hand: click gear to socket · " +
+      ((window.matchMedia && matchMedia("(pointer:coarse)").matches) ? "Hold: drop" : "Right-click: drop") +
+      " · Scrolls: " + P.scrolls + "</div>";
   },
 
   showTooltip(it, x, y) {

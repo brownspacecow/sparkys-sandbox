@@ -9062,3 +9062,130 @@ players look for a vendor that isn't there?"). B-099's gate ("a balance pass
 first") can now be SCOPED from the cycle-85 dataset when that pass is
 commissioned. Standing next-evidence sources: real-device feedback, human
 playtest sessions, the in-game ledger (localStorage) real runs accumulate.
+
+---
+
+## Cycle 86 — 2026-12-16 — B-117 + B-118: the ledger learns attrition — per-run potion/damage/mana telemetry for the v1.0 balance pillar, and the pack's drop hint follows the pointer (the balance-via-death-telemetry instrument gains its accumulation side; the phone's phantom right-click instruction retires)
+
+**Changed:**
+- js/world.js — B-117: eight run-scoped attrition fields on the P schema
+  (potsDrunkHp/Mp, potsFoundHp/Mp, potsBoughtHp/Mp, dmgTaken, mpFloorPct)
+  and instrumentation at every funnel: drinkPotion (the only drain site, both
+  branches), updateGround's walk-over pickup (found), hurtPlayer's thru branch
+  AND updatePlayer's burn tick (the two sites of "life actually lost" — burns
+  bypass hurtPlayer, so an uncounted DoT would understate every attrition
+  death), updatePlayer's regen line (the mana-floor sample, alive-only).
+- js/items.js — buyShopItem's potion branch (bought — counted separately from
+  found: the shrine's gold→potion conversion is B-116's subject).
+- js/main.js — newRun's reset lines (the clean-slate contract, the B-087
+  lesson — every per-run field resets).
+- js/telemetry.js — logRunEnd records all eight fields; telemetryReport gains
+  the attrition line + an attrition aggregate, gated on records that CARRY
+  the fields (a pre-B-117 ledger must not read as "0 damage taken" — the
+  B-109 convention extended to missing fields); averages ride the recorded
+  runs only, so a mixed ledger stays honest about its sample.
+- js/ui.js — B-118: the inventory hint's drop segment follows the pointer —
+  "Right-click: drop" on fine pointers, "Hold: drop" on pointer:coarse (the
+  B-091 phantom-instruction class; B-113's hold gesture is the touch answer
+  and the persistent line keeps teaching it after the one-shot hint spends).
+- Docs: this section; BACKLOG (B-117/B-118 done, table re-ranked);
+  KNOWN_ISSUES (the attrition entry annotated with the new accumulation
+  instrument; B-118 recorded in Resolved); ROADMAP (the v1.0 cycle note).
+
+**Why:**
+- The backlog's actionable queue stayed empty (recorded cycles 82–85) and the
+  standing guidance forbids manufacturing scope — but the v1.0 milestone's
+  named remaining work is "balance via death telemetry," and cycle 85 had
+  just established the instrument's shape: its dataset was built from
+  constants + playtest records BECAUSE the in-game ledger carried no
+  attrition fields at all. The ledger is where real runs accumulate (the
+  standing next-evidence source of cycles 73/85). B-117 is the accumulation
+  side: every finished run now records the numbers the eventual balance pass
+  (B-116's gate, B-099's scoping) starts from — the potion economy on all
+  three paths (drunk / found / bought), life actually lost across BOTH
+  damage paths, and the mana low-water mark (cycle 85's C1 "did mana go
+  dry?" question as one number).
+- Judgment: this is measurement infrastructure, NOT tuning — no rate, cost,
+  or drop chance moves (the standing rule untouched: bot data is not balance
+  evidence; the 2026-12-15 legit run proved the game clearable as-is). The
+  fields are the data a human-signal-gated pass reads; exactly cycle 85's
+  dataset, but accumulating in the game's own store from every real run.
+- B-118 was found by this cycle's audit: the inventory's persistent hint
+  taught "Right-click: drop" on EVERY device — a phantom instruction on
+  phones (the B-091 defect class, which cycle 67 fixed for the skill/belt key
+  hints but which predates B-113's touch drop). B-113 added the one-shot
+  hold hint but left the persistent line mouse-only, so after the one-shot
+  spent, the phone's only persistent drop instruction was one it could not
+  execute. The fix follows the recorded B-091/B-113 convention (pointer:coarse,
+  the from-first-frame signal) and teaches the gesture that works instead of
+  hiding the segment.
+
+**Results:**
+- node --check 18/18 clean. Live probes (localhost server, window-error hook
+  empty throughout):
+  - Clean slate: a fresh run starts 0/0/0/0/0/0/0/1 (the newRun reset lines
+    verified — the counters ride the sibling of P.kills/P.gold).
+  - drinkPotion: hp and mp each increment exactly; the empty-belt and
+    full-hp refusals do NOT increment (the refusal paths return before the
+    counter — recorded, probed).
+  - Walk-over pickup: found hp + mp increment exactly (real ground-potion
+    shapes, 0.45-tile radius), belt rides along, ground clears.
+  - buyShopItem: bought increments exactly; gold arithmetic exact
+    (200−25−20=155); the belt-full refusal does not increment; a scroll buy
+    does not touch the potion counters.
+  - dmgTaken: the invuln path is uncounted; the blow delta equals the
+    expected thru EXACTLY (25/25 — the defRed math); the burn DoT delta
+    equals the hp lost EXACTLY (4.8088… both sides — the two sites' one rule
+    holds numerically, the B-074/B-077 divergence class prevented at birth).
+  - mpFloorPct: tracks the low-water mark (set to 2/30 → floor 0.0673 =
+    2.02/30; regen refills mp but the floor holds the sample).
+  - Death → ledger: the record carries all eight fields with exact values
+    (dmgTaken 100029 = 25 blow + 5 burn + 99999 fatal; mpFloorPct 7 =
+    round(0.0673×100)); persisted to the ledger store; Rise Again through
+    the real #btn-again resets every field to 0/1.
+  - Mixed ledger (the test origin's real history: 2 legacy pre-B-117 records
+    + 1 recorded run): the attrition line reads "(1 recorded run)" — the
+    averages ride the recorded sample only; the chronicle renders clean with
+    new-field records present; a legacy-ONLY ledger suppresses the line
+    (attrition null) and the snapshot/restore round-trip is byte-identical.
+  - B-118: fine pointer → "Right-click: drop"; CDP touch emulation flips
+    pointer:coarse live → "Hold: drop"; every other hint segment unchanged;
+    restoring the emulation restores the fine text exactly.
+- Standing gate A (?soak=1&promote=3&minutes=8, stock storage — the
+  emberfall.* keys cleared at the sequence start per the B-102 protocol
+  note): 28,800 steps, 45.7 wall-seconds, errorCount 0, warns [] (no stall
+  warns), maxCrowns 3 / maxClears 3 (the promote ladder walked), peddlerVisits
+  1 / gambles 1 / shrineVisits 2 (the cycle-72 criteria), elemHitsTaken 50 /
+  elemDealt 20 / resDrops 2 / maxRes 32 (the cycle-73 gate-A criterion),
+  gearPicks 2 / identifies 2 / equips 1 / buys 5, storageRestored true,
+  audio ok. The gate's own death rode logRunEnd's new-field path clean
+  (errorCount covers the console-digest path, which now carries the attrition
+  line); B-102's isolation then unwound the run's residue, as designed.
+  Normal-page regression green: Soak undefined, run starts, counters live and
+  clean, screenshot vision-clean (full HUD, orbs 55/30, depth banner, shrine
+  tooltip, minimap).
+- Judgment calls recorded: (1) found ≠ bought as SEPARATE counters — cycle
+  85's C2 measured the compensation path dying at the vendor gap; a combined
+  counter would hide exactly the number B-116's gate asks about. (2) dmgTaken
+  accumulates at both damage sites inline with cross-comments rather than a
+  shared helper — the two lines are one one-line rule at the two places life
+  is lost, and a helper would add indirection without preventing divergence;
+  recorded here so a future third site unifies them. (3) mpFloorPct is a
+  fraction of the pool (normalized against maxMp, which gear changes
+  mid-run), stored as an integer percent in the ledger. (4) The attrition
+  line's gate is field-presence, not a version marker — a record either
+  carries the fields or it doesn't (the B-109 convention extended; no schema
+  version needed). (5) The chronicle's recent-runs table is untouched — scope
+  discipline: the ledger RECORD carries the data; the table's columns are a
+  design decision for the future balance pass, not this cycle. (6) The hint
+  fix teaches the working gesture rather than hiding the segment — a coarse
+  pointer with no hold-gesture knowledge reads a dead line either way; the
+  B-113 one-shot hint and this line now teach the same truth.
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116 (deep-floor potion economy) and B-099 (monster resists,
+balance pass first) now BOTH have a measured evidence base (cycle 85) AND an
+in-game accumulation instrument (B-117): real runs on any tier now feed the
+attrition data the pass starts from. Standing next-evidence sources:
+real-device feedback, human playtest sessions, and real-run ledger data
+accumulating through B-117's fields.

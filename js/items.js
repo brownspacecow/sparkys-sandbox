@@ -376,6 +376,9 @@ function buyShopItem(id) {
     if (P.potions[id] >= SHOP_POTION_CAP) { UI.toast("Potion belt is full"); return false; }
     P.gold -= row.price;
     P.potions[id]++;
+    // B-117: bought ≠ found — the shrine's gold→potion conversion path counts
+    // separately from the walk-over drop supply (B-116's compensation question).
+    if (id === "hp") P.potsBoughtHp++; else P.potsBoughtMp++;
   }
   AudioEngine.sfx.gold();
   UI.toast("Bought " + row.name, "#e8c34d");

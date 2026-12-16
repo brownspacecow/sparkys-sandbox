@@ -8,6 +8,15 @@ const P = {
   hp: 1, mp: 1, level: 1, xp: 0, xpNeed: 40,
   gold: 0, kills: 0,
   potions: { hp: 3, mp: 2 }, potionCd: 0,
+  // B-117: per-run attrition telemetry — the v1.0 pillar's "balance via death
+  // telemetry" raw material. Every counter is run-scoped (reset in newRun),
+  // recorded by logRunEnd, and read by the balance report. Pre-B-117 ledger
+  // records carry none of these fields — every reader guards (B-109's rule).
+  potsDrunkHp: 0, potsDrunkMp: 0, // potions consumed (drinkPotion — the only drain site)
+  potsFoundHp: 0, potsFoundMp: 0, // potions picked up walk-over (updateGround)
+  potsBoughtHp: 0, potsBoughtMp: 0, // potions bought at the shrine (buyShopItem — the gold→potion path B-116 measures)
+  dmgTaken: 0, // life actually lost to damage — blow + burn DoT, the two sites cross-commented
+  mpFloorPct: 1, // lowest fraction of the mana pool seen this run (the C1 "did mana go dry?" question as a number)
   scrolls: 0, pickupItem: null,           // B-007: identify scrolls + walk-to-pickup target
   descendOnArrival: false,                // B-034: walk-to-stair order — arrival descends
   runes: {},                              // B-007b: held runes by id (rune pouch)
@@ -544,12 +553,14 @@ function drinkPotion(which) {
     if (P.potions.hp <= 0) return;
     if (P.hp >= P.stats.maxHp) { UI.toast("Life already full"); return; }
     P.potions.hp--;
+    P.potsDrunkHp++; // B-117: attrition telemetry
     P.hp = Math.min(P.stats.maxHp, P.hp + Math.round(P.stats.maxHp * 0.4));
     burstParticles(P.x, P.y, "#ff4d6b", 12, 1.6);
   } else {
     if (P.potions.mp <= 0) return;
     if (P.mp >= P.stats.maxMp) { UI.toast("Mana already full"); return; }
     P.potions.mp--;
+    P.potsDrunkMp++; // B-117: attrition telemetry
     P.mp = Math.min(P.stats.maxMp, P.mp + Math.round(P.stats.maxMp * 0.5));
     burstParticles(P.x, P.y, "#6f8cff", 12, 1.6);
   }
@@ -613,6 +624,7 @@ function hurtPlayer(dmg, src, elem, elemFrac) {
   if (src) P.lastHurtBy = src; // B-011: remember the blow's author for the ledger
   if (thru > 0) {
     P.hp -= thru;
+    P.dmgTaken += thru; // B-117: the blow side of the "life actually lost" rule — the burn DoT's tick in updatePlayer carries the other site (one rule, both damage paths, the B-074/B-077 lesson)
     P.hitFlash = 0.3;
     GAME.hitStop = Math.max(GAME.hitStop, 0.09);
     if (src && GAME.dun && isFinite(src.x) && isFinite(src.y)) { // knockback away from the attacker
@@ -996,6 +1008,9 @@ function updateGround(dt) {
           continue;
         }
         P.potions[g.potionType]++;
+        // B-117: found ≠ bought — the walk-over supply and the shrine's
+        // gold→potion conversion (B-116's subject) count separately.
+        if (g.potionType === "hp") P.potsFoundHp++; else P.potsFoundMp++;
         AudioEngine.sfx.pickup("common");
         UI.toast((g.potionType === "hp" ? "Health" : "Mana") + " potion");
         UI.updateBelt();
@@ -1186,7 +1201,9 @@ function updatePlayer(dt, dun) {
   P.slowT = Math.max(0, P.slowT - dt);
   if (P.burnT > 0) {
     P.burnT -= dt;
-    P.hp -= P.burnDps * dt;
+    const burnHit = P.burnDps * dt;
+    P.hp -= burnHit;
+    P.dmgTaken += burnHit; // B-117: the burn side of the "life actually lost" rule (the blow site is hurtPlayer's thru branch) — burns bypass hurtPlayer, so an uncounted DoT would understate every attrition death
     if (Math.random() < dt * 7 && particles.length < 650) {
       particles.push({ x: P.x + mrand(-0.2, 0.2), y: P.y + mrand(-0.2, 0.2), vx: 0, vy: -0.8, life: 0.35, maxLife: 0.35, color: "#ff8a3d", size: 2 });
     }
@@ -1198,6 +1215,11 @@ function updatePlayer(dt, dun) {
     }
   }
   P.mp = Math.min(P.stats.maxMp, P.mp + dt * (1.1 + P.level * 0.12));
+  // B-117: mana-floor telemetry — the lowest fraction of the pool this run
+  // ever saw (sampled only while alive: updatePlayer returns early on death,
+  // and the ledger freezes the value with everything else at the death frame).
+  const mpFrac = P.mp / P.stats.maxMp;
+  if (mpFrac < P.mpFloorPct) P.mpFloorPct = mpFrac;
 
   // facing: target, else mouse
   if (P.target && !P.target.dead) {

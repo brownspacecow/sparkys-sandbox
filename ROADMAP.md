@@ -408,9 +408,14 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       sweeping death → ledger → Rise Again at scale (15 deaths, 0 errors,
       real killer attributions) and walking the promotion ladder ACROSS
       deaths for the first time; gates A/B/C re-run green (4/4 for the
-      sequence), zero game code touched. Remaining: balance via
-      death telemetry once real runs accumulate, audio sign-off (human
-      ears), touch tuning from real-device feedback.)*
+      sequence), zero game code touched. Cycle 86 (B-117) shipped the
+      ledger's accumulation side — every finished run now records the
+      attrition economy (potions drunk / found / bought, life lost across
+      both damage paths, the mana floor), so "balance via death telemetry"
+      has its in-game instrument and real runs feed the future balance
+      pass directly. Remaining: the balance pass itself once real-run
+      attrition data accumulates (the B-116/B-099 gates), audio sign-off
+      (human ears), touch tuning from real-device feedback.)*
 
 ## Cycle protocol (infinite improvement loop)
 

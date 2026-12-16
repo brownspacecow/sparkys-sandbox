@@ -98,6 +98,8 @@ function newRun(classId, mode) {
   GAME.clears = 0; GAME.crowns = 0; // B-037: NG+ counters start fresh with every run
   P.level = 1; P.xp = 0; P.xpNeed = 40;
   P.gold = 0; P.kills = 0;
+  P.potsDrunkHp = P.potsDrunkMp = P.potsFoundHp = P.potsFoundMp = 0; // B-117: the attrition counters start clean
+  P.potsBoughtHp = P.potsBoughtMp = P.dmgTaken = 0; P.mpFloorPct = 1; // B-117: clean-slate contract (the B-087 lesson — newRun resets every per-run field)
   P.potions = { hp: 3, mp: 2 };
   P.potionCd = 0;
   P.scrolls = 2; // B-007: two scrolls to open with — the identify loop must be teachable
