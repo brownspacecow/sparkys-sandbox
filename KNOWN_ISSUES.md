@@ -5,6 +5,24 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
 
 ## Active
 
+- [low] Deep-floor attrition is MEASURED, not judged (cycle 85, B-115/B-116)
+  — the project's first balance-telemetry dataset: depths 5-10 have NO
+  potion vendor (the shrine wanders depths 1&4 only, the peddler 2&6
+  gambles gear — main.js's NPC placement block), hp-potion drop supply
+  scales ×3.7 depth 1→10 while the pressure index (monster count × dmg
+  scale) scales ×6.5 with tier dmg ×1.45/×2.1 on top, and the bolt-spam
+  mana economy is structurally potion-dependent (regen sustains ≤21.6% of
+  spam drain at any level; the L2 bolt budget runs −8.7 bolts/floor).
+  Deliberately not chased: every lever is balance tuning on bot-driven
+  data (the standing rule — "the soak bot's survival is NOT balance
+  evidence"), and the 2026-12-15 legit speedrun proved the game clearable
+  as-is (Bone Choir, all difficulties, 0 deaths). If a HUMAN playtest
+  flags deep-floor attrition as unfair ("do players look for a vendor
+  that isn't there?"), the levers are recorded in B-116: a deep-floor
+  vendor beat (the NPC placement block in js/main.js), a depth-scaled
+  potion rate (dropLoot, js/world.js), the mana-regen constant (js/world.js
+  updatePlayer), the bolt cost (js/classes.js + its cast gate). Full
+  numbers + method: DEVELOPMENT_LOG cycle 85.
 - [low] A Duskshot arrow carrying GEAR fire damage tints silver, not orange
   (cycle 75, B-104 audit) — the arrow projectile carries `fire: false`
   (identity: ranger arrows never burn) and the gear's fire rolls ride
@@ -149,7 +167,11 @@ Format: `[severity] description — context/workaround`. Severity: high/med/low.
   ×1.8) are tuned on paper against depth-1..10 scaling, not playtested —
   the single constants live in the `TIERS` table (js/monsters.js); the
   ledger tracks `tier` per run, so real tuning data accumulates from the
-  first Torment/Hell playtest.
+  first Torment/Hell playtest. Cycle-85 addendum: the first Torment/Hell
+  playtests are recorded (2026-12-15, bot-driven — both hard tiers cleared;
+  not tuning evidence per the standing rule), and the cycle-85 attrition
+  ledger (B-115) is the first structured balance dataset a pass can start
+  from; the entry stays open for HUMAN-run tuning data.
 - [low] Tier damage scales monster/boss damage, auras' burn DoTs, nova and
   ember rain — but NOT the frost slow / storm zap strengths or potion
   drop rates (deliberate cycle-19 scope: Normal stays byte-identical and

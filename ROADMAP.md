@@ -76,6 +76,12 @@ zero external assets (all art is vector/canvas, all audio is procedural).
       Cycle 84 (B-114) answered the first playtest signal — the monster
       hit-test now runs before the NPC click radius, so fighting beside
       the shrine/peddler no longer opens the panel instead of attacking.
+      Cycle 85 (B-115) measured the potion/mana economy against the
+      recorded playtest attrition data — the first balance-telemetry
+      dataset (the bolt-spam economy is structurally potion-dependent;
+      depths 5-10 have no potion vendor while the pressure index scales
+      ×6.5) — recorded as B-116, gated on human-playtest signal; zero
+      game code.
       Onboarding landed cycle 26 (B-024) — contextual first-run
       hints for the post-cycle-9 loot systems — and cycle 27 (B-026)
       extended it to the combat/depth half (champion wakes, warden floors,

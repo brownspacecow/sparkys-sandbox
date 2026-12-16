@@ -8928,3 +8928,137 @@ now recorded AND probe-verified — the next playtest should confirm that
 fighting beside an NPC reads right (the panel no longer steals combat
 clicks). Standing next-evidence sources: real-device feedback, real-run
 ledger telemetry, further playtest sessions.
+
+---
+
+## Cycle 85 — 2026-12-16 — the attrition ledger — the potion/mana economy measured against the recorded playtest attrition data (B-115; the project's first balance-telemetry dataset; zero game code)
+
+**Changed:**
+- Nothing in js/ or index.html — this is a measurement + telemetry cycle.
+  Every game constant was EXTRACTED from the shipped source by regex (each
+  extraction asserted; the script lives in the cycle's scratch per the repo's
+  no-committed-harness convention, with the full method recorded below so any
+  future cycle can rebuild it), and the three 2026-12-15 playtest records'
+  prose balance observations were turned into hard numbers.
+- Docs: this section; BACKLOG.md (B-115 done; B-116 recorded as the gated
+  candidate with the measured evidence base; the table re-ranked);
+  KNOWN_ISSUES.md (a new active entry carrying the measured numbers; the
+  tier-numbers entry annotated with the first recorded tier playtests);
+  ROADMAP.md (the v1.0 cycle note).
+
+**Why:**
+- The backlog's actionable queue was empty (recorded cycles 82–84) and the
+  standing guidance forbids manufacturing scope — but the repo's newest real
+  signal is the 2026-12-15 playtest trio, and it is BALANCE signal: C1 "mana
+  attrition is real for bolt-spam builds early (mp potions drop thin on depths
+  1-2)" (playtest session), and C2 the legit speedrun's class asymmetry —
+  Emberblade ×4 attempts died of potion attrition ("potion exhaustion at
+  floors 8-9 and the King"), Duskshot ×2 of mid-floor attrition, Bone Choir ×1
+  cleared ALL DIFFICULTIES with 0 deaths behind the skeleton wall. The v1.0
+  pillar names "balance via death telemetry," and the session record itself
+  wrote "these are the kind of numbers real-run ledger telemetry should
+  accumulate."
+- Judgment: the repo's own rule governs — bot-driven data is not tuning
+  evidence (recorded since cycle 40: "the soak bot's survival is NOT balance
+  evidence"; the playtest records label their own observations "single data
+  point, not verdicts"). The highest-ROI move was therefore MEASURE FIRST —
+  the cycle-72/76 dead-branch discipline applied to the balance half of the
+  project: convert the prose observations into reproducible numbers tied to
+  the shipped constants, so the eventual balance pass — whenever human signal
+  arrives — starts from data instead of memory. Had the measurement found a
+  structural DEFECT (a broken funnel, an unreachable supply path) it would
+  have shipped this cycle; it found structural FACTS instead — recorded,
+  gated, not chased.
+
+**Results — the measurement:**
+- Methodology anchor FIRST: the retuneMinion curve recomputed at the recorded
+  skeleton-wall conditions (lvl 17 / depth 10 / Hell) gives 393 hp per
+  skeleton × maxMinions(17)=5 = 1,965 total — the legit speedrun record's
+  "≈ 393 hp each × 5 ≈ 1965 hp of tank" EXACTLY. The extraction + formula
+  chain was verified against an independent recorded observation before any
+  claim was made with it.
+- Extracted constants (all asserted at runtime): potion drops 0.14/kill
+  regular, 0.5 champion, 62/38 hp/mp split, belt cap 8 (SHOP_POTION_CAP);
+  heals 40%/50% of max; mana regen 1.1 + 0.12×lvl/s; shop hp 25g / mp 20g;
+  +mp affix 6–16 (minDepth 1) + Whisper of the Hollow +18; class pools (ember
+  30+5/L mp, bone 48+8/L, dusk 36+6/L); champion chance 6%+1.2%/depth
+  (brute-discounted: ×(1 − bruteShare×0.75)); depth scale hp ×(1+0.22d) dmg
+  ×(1+0.14d); count min(8+3d, 34); tiers hp 1/1.9/3.1, dmg 1/1.45/2.1, gold
+  1/1.35/1.8 (normal/torment/hell); gold 3–9 ×(1+0.35d), 55% regular / 100%
+  champion purses. Observed kill paces (the three records): 12.4 / 17.9 /
+  21.8 kills/floor; floor paces 10.8 s (trained) / 42.7 s (legit normal) /
+  44.4 s (legit all).
+- **C1 CONFIRMED — the bolt economy is structurally potion-dependent.** Bolt
+  spam costs 8 mana / 0.55 s cd = 14.55 mana/s sustained; regen sustains only
+  9.2% of that at L2 and 21.6% even at L17 — NO level makes spam self-funding.
+  Per-floor bolt budget (pool + regen + found mp potions, 42.7 s legit-pace
+  floor) vs 22 monsters/floor at the ember pace: **L2: 13 bolts (−8.7
+  deficit) · L5: 17 (−4.3) · L8: 22 (+0.2)** — the bolt economy never reaches
+  a surplus with margin before L8, and then only exactly at monster count
+  (zero headroom for packs, boss windups, kiting). Floors 1–2 hold 25
+  monsters and yield 1.60 expected mp potions = 3.5 extra bolts at the L2
+  pool of 35: "mp potions drop thin on depths 1-2" is arithmetically true.
+- **C2 CONFIRMED as a structural fact — the attrition spiral, and where its
+  compensation path dies.** hp-potion drop supply scales 1.13 → 4.19/floor
+  (depth 1→10, ×3.7) while the pressure index (monster count × dmg scale)
+  scales 12.5 → 81.6 (×6.5) — and on Torment+/Hell the tier dmg multipliers
+  (×1.45/×2.1) stack on top. The gold side DOES scale (52 → 572 g/floor) and
+  the shrine converts it (2.1 → 22.9 hp potions if all gold is spent) — but
+  the shrine wanders depths **1 & 4 only** (main.js `d === 1 || d === 4`,
+  B-021's recorded beat) and the peddler (depths 2 & 6) gambles for GEAR,
+  never potions: **depths 5–10 have NO potion vendor.** The gold→potion
+  compensation path dies exactly where the spiral peaks; deep-floor gold
+  accumulates without a sink (its remaining purposes: the bestGold record and
+  the depth-6 peddler). NG+ resets depth to 1, so the vendor returns richer
+  (tier gold ×1.35/×1.8) — the spiral restarts each promotion by design.
+- Class asymmetry, measured mechanism: the Choir's mana drain is
+  replacement-only (12 mp per skeleton, cap 1+⌊L/4⌋ — low sustained cost) and
+  its attrition wall is MINION hp (the 393×5 anchor); Duskshot's basic shot
+  costs 0 mana (skills burst-only); the Emberblade's answer to a dry pool is
+  melee Strike — trading mana attrition for hp attrition, the exact chain the
+  legit run recorded ("melee attrition — potion exhaustion"). The measurement
+  does not verdict the asymmetry (bot data), but it shows the mechanism is
+  real and class-shaped, not noise.
+- Cross-check (order-of-magnitude, not precision): the model's expected
+  potions found over depths 1–8 at the ember pace totals 31.0 — the session's
+  recorded run drank exactly 31 (drunk ≤ found + 5 starting belt + shrine
+  buys; consistent, not a claim — the equality is coincidence).
+- Judgment calls recorded: (1) NO game code touched — the facts are real, but
+  every lever (a deep-floor vendor beat, a depth-scaled potion rate, a mana
+  regen bump, a bolt-cost change) is balance tuning on bot-driven data, which
+  the standing rule forbids without human signal; the legit run proved the
+  game clearable as-is (Choir, all difficulties, 0 deaths). (2) The shrine
+  beat is recorded-intentional (B-021's own rationale — salvage must stay
+  usable, gold must have somewhere to go; both true at depths 1/4); changing
+  it is a design decision, not a bug fix. (3) The measurement script stays in
+  scratch (repo convention: no committed harnesses beside soak.js); the
+  regex-extraction method and every constant are recorded above so the
+  measurement is rebuildable from this log alone. (4) Supply keys on monster
+  count (11–34/floor), which the three observed kill paces bracket — no
+  fabricated pace. (5) The tier playtests the "tier numbers tuned on paper"
+  entry awaited have now happened (bot-driven, both hard tiers cleared) — the
+  entry stays open for HUMAN-run tuning data; this cycle's dataset is the
+  first structured input a future balance pass can start from.
+- Audit (cycle 85, standing): node --check 18/18 clean; tree clean at HEAD
+  fb59f68 (docs-only since cycle 84's code commit e873973); newRun's reset
+  surface re-verified field-by-field against the playtest's "restart-state
+  leak" note — `bossT` does not exist anywhere in js/ (the leak was the
+  playtester's in-page bot variable, NOT game state; newRun is comprehensive,
+  B-087 included); the walk-over potion pickup funnel re-read clean (B-066
+  throttle, B-097 fullTold, SHOP_POTION_CAP single source, splice-on-pickup);
+  the shop buy funnel clean (cap check, exact price, no charge on refusal).
+  Live-build smoke on the deployed page: menu → Descend → state "playing",
+  depth 1, runTime advancing, window-error array EMPTY, screenshot
+  vision-clean (full HUD, orbs 56/36 Duskshot on the persisted class
+  selection, skill bar with lock badges, minimap, depth banner) — the cycle
+  shipped docs-only, so the standing gate was not re-run (identical code to
+  cycle 84's gate-A PASS + the 00:02 UTC playtest's 0-error sessions).
+
+**Next priorities:** unchanged in shape — the backlog's actionable queue
+stays empty. B-116 (deep-floor potion economy: depths 5–10 vendor gap + the
+measured attrition spiral) now carries the first measured evidence base and
+waits on human-playtest signal ("does depth 5–10 attrition feel unfair? do
+players look for a vendor that isn't there?"). B-099's gate ("a balance pass
+first") can now be SCOPED from the cycle-85 dataset when that pass is
+commissioned. Standing next-evidence sources: real-device feedback, human
+playtest sessions, the in-game ledger (localStorage) real runs accumulate.
